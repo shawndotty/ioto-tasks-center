@@ -81,6 +81,11 @@ export class TaskCreationModal extends Modal {
 			this.nameInput.inputEl.addClass('ioto-tasks-center__modal-input');
 			this.nameInput.inputEl.focus();
 			this.nameInput.inputEl.addEventListener('keydown', (event) => {
+				// 中文输入法上屏中：Enter 是选词，不能提交（同 list-edit-textarea.ts:23-25）
+				// eslint-disable-next-line @typescript-eslint/no-deprecated -- keyCode 229 是旧 IME 上屏的既有判据，无替代
+				if (event.isComposing || event.keyCode === 229) {
+					return;
+				}
 				if (event.key === 'Enter') {
 					event.preventDefault();
 					this.confirm();
