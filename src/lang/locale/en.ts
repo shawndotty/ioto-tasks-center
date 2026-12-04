@@ -726,6 +726,8 @@ const en = {
 		'Entry templates are disabled or not configured. Configure them in settings first.',
 	'notice.entryTemplate.noTemplateForProject':
 		'No entry template is available for the current project.',
+	'notice.entryTemplate.createdFromEntry':
+		'Created entry template "{0}". Entry templates are now enabled.',
 	'command.insertEntryTemplate': 'Insert entry template in task view',
 	'command.markAllTasksDone': 'Mark all tasks in current file as done',
 	'notice.markAllTasksDone.done': 'Marked {0} task(s) as done.',
@@ -987,6 +989,8 @@ const en = {
 	'view.iotoTaskView.contextMenu.repeatTask': 'Mark as repeat task',
 	'view.iotoTaskView.contextMenu.unrepeatTask': 'Unmark repeat task',
 	'view.iotoTaskView.contextMenu.duplicateTask': 'Duplicate task',
+	'view.iotoTaskView.contextMenu.createTemplateFromEntry':
+		'Create entry template from this task',
 	'view.iotoTaskView.contextMenu.moveToFile': 'Move to…',
 	// Batch card menu ([[Plan-20261104-060428]] C12): shown when >1 card is selected
 	'view.iotoTaskView.contextMenu.pinTasks': 'Pin {0} tasks',

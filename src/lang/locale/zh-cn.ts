@@ -662,6 +662,8 @@ const zhCN = {
 		'条目模板未启用或未配置，请先在设置中配置。',
 	'notice.entryTemplate.noTemplateForProject':
 		'当前项目没有可用的条目模板。',
+	'notice.entryTemplate.createdFromEntry':
+		'已创建条目模板「{0}」，并已启用条目模板。',
 	'command.insertEntryTemplate': '在任务视图中插入条目模板',
 	'command.markAllTasksDone': '把当前文件中的所有任务都标记为完成',
 	'notice.markAllTasksDone.done': '已将 {0} 个任务标记为完成。',
@@ -898,6 +900,7 @@ const zhCN = {
 	'view.iotoTaskView.contextMenu.repeatTask': '标记为重复任务',
 	'view.iotoTaskView.contextMenu.unrepeatTask': '取消重复',
 	'view.iotoTaskView.contextMenu.duplicateTask': '创建任务副本',
+	'view.iotoTaskView.contextMenu.createTemplateFromEntry': '基于此条目创建条目模板',
 	'view.iotoTaskView.contextMenu.moveToFile': '移动到…',
 	// 卡片右键菜单的批量文案（[[Plan-20261104-060428]] C12）：多选（≥2）时出现
 	'view.iotoTaskView.contextMenu.pinTasks': '固定 {0} 项任务',

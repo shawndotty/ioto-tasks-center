@@ -116,6 +116,11 @@ export interface TaskNoteEditing {
 	 */
 	duplicateTasks?(lines: readonly number[]): void;
 	/**
+	 * 右键菜单：基于此条目创建条目模板（[[Plan-20261204-063321]] §2.3）。
+	 * 只写插件设置、不改笔记正文，故**只读态也注入**；**缺省 = 菜单项置灰**。
+	 */
+	createTemplateFromEntry?(lines: readonly number[]): void;
+	/**
 	 * 右键菜单：把该组任务移动到另一个任务文件（同上）。
 	 * **缺省 = 菜单项置灰**（只读 / 不支持内联编辑时不可写）。
 	 */

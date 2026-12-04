@@ -286,6 +286,8 @@ export default class IOTOTasksCenter extends Plugin {
 					() => this.settings.recentTaskCount,
 					() => this.resolveExportOptions(),
 					() => this.settings.entryTemplateConfig,
+					() => this.settings.tasksRootPath,
+					(config) => this.updateEntryTemplateConfig(config),
 					() => this.settings.showTaskViewDeleteButtonOnDesktop,
 					() => this.settings.mobileSectionActionsVisible,
 					() => ({

@@ -62,6 +62,15 @@ export interface TaskViewHost extends Component {
 	readonly recentTaskCountProvider: () => number;
 	readonly exportOptionsProvider: () => TaskViewExportOptions;
 	readonly entryTemplateProvider: () => EntryTemplateConfig;
+	/**
+	 * 条目模板编辑用：当前 tasks 根目录（设置页同款项目候选口径）。
+	 * 窄回调，不让视图 import plugin 类（[[Plan-20261204-063321]] §2.5）。
+	 */
+	readonly tasksRootPathProvider: () => string;
+	/** 落库 + 规范化 + 广播到已开视图（= `plugin.updateEntryTemplateConfig`）。 */
+	readonly updateEntryTemplateConfig: (
+		config: EntryTemplateConfig,
+	) => Promise<void>;
 	readonly deleteButtonOnDesktopProvider: () => boolean;
 	/** 手机端是否显示 Section 标题栏图标（[[Plan-20261019-202817]] §3.5）。 */
 	readonly mobileSectionActionsVisibleProvider: () => boolean;
@@ -432,6 +441,8 @@ export interface TaskViewHost extends Component {
 	/** 文末新增同级 Section（默认标题）并进入该节标题编辑态。 */
 	addSection(): Promise<void>;
 	insertEntryTemplate(): Promise<void>;
+	/** 卡片右键「基于此条目创建条目模板」（[[Plan-20261204-063321]] §2.5）。 */
+	createEntryTemplateFromEntry(lines: readonly number[]): Promise<void>;
 	// ---- 薄代理方法：笔记级右键菜单的视图动作（[[Plan-20261103-155712]]）----
 	/** 与命令面板 `itc-insert-entry-template` 同一门禁（`file !== null && supportsInlineEdit()`）。 */
 	canInsertEntryTemplate(): boolean;

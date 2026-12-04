@@ -249,6 +249,7 @@ import {
 	canSwapSelectedTask,
 	canTogglePrimarySection,
 	canToggleSelectedTaskPin,
+	createEntryTemplateFromEntry,
 	duplicateSelectedTask,
 	duplicateTask,
 	duplicateTasks,
@@ -472,6 +473,11 @@ export class IOTOTaskView extends TextFileView {
 	readonly exportOptionsProvider: () => TaskViewExportOptions;
 	/** 条目模板配置（只读快照，触发时取一次）。 */
 	readonly entryTemplateProvider: () => EntryTemplateConfig;
+	/** 条目模板编辑的项目候选口径 + 配置落库（[[Plan-20261204-063321]] §2.5）。 */
+	readonly tasksRootPathProvider: () => string;
+	readonly updateEntryTemplateConfig: (
+		config: EntryTemplateConfig,
+	) => Promise<void>;
 	/** 桌面端是否显示工具栏「删除」按钮（移动端恒显示，见 `refreshDeleteButtonVisibility`）。 */
 	readonly deleteButtonOnDesktopProvider: () => boolean;
 	/** 手机端是否显示 Section 标题栏图标（[[Plan-20261019-202817]] §3.5）。 */
@@ -540,6 +546,10 @@ export class IOTOTaskView extends TextFileView {
 		recentTaskCountProvider: () => number,
 		exportOptionsProvider: () => TaskViewExportOptions,
 		entryTemplateProvider: () => EntryTemplateConfig,
+		tasksRootPathProvider: () => string,
+		updateEntryTemplateConfig: (
+			config: EntryTemplateConfig,
+		) => Promise<void>,
 		deleteButtonOnDesktopProvider: () => boolean,
 		mobileSectionActionsVisibleProvider: () => boolean,
 		taskFileLinkPolicyProvider: () => {
@@ -556,6 +566,8 @@ export class IOTOTaskView extends TextFileView {
 		this.recentTaskCountProvider = recentTaskCountProvider;
 		this.exportOptionsProvider = exportOptionsProvider;
 		this.entryTemplateProvider = entryTemplateProvider;
+		this.tasksRootPathProvider = tasksRootPathProvider;
+		this.updateEntryTemplateConfig = updateEntryTemplateConfig;
 		this.deleteButtonOnDesktopProvider = deleteButtonOnDesktopProvider;
 		this.mobileSectionActionsVisibleProvider =
 			mobileSectionActionsVisibleProvider;
@@ -996,6 +1008,7 @@ export class IOTOTaskView extends TextFileView {
 	canAddTask(): boolean { return canAddTask(this); }
 	canInsertEntryTemplate(): boolean { return canInsertEntryTemplate(this); }
 	async insertEntryTemplate(): Promise<void> { await insertEntryTemplate(this); }
+	async createEntryTemplateFromEntry(lines: readonly number[]): Promise<void> { await createEntryTemplateFromEntry(this, lines); }
 	resolveCurrentProjectNames(): string[] { return resolveCurrentProjectNames(this); }
 	resolveCurrentSubject(): string { return resolveCurrentSubject(this); }
 	async runTask(): Promise<void> { await runTask(this); }

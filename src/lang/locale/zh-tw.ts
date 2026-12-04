@@ -663,6 +663,8 @@ const zhTW = {
 		'條目範本未啟用或未設定，請先在設定中設定。',
 	'notice.entryTemplate.noTemplateForProject':
 		'目前專案沒有可用的條目範本。',
+	'notice.entryTemplate.createdFromEntry':
+		'已建立條目範本「{0}」，並已啟用條目範本。',
 	'command.insertEntryTemplate': '在任務檢視中插入條目範本',
 	'command.markAllTasksDone': '把當前檔案中的所有任務都標記為完成',
 	'notice.markAllTasksDone.done': '已將 {0} 個任務標記為完成。',
@@ -899,6 +901,7 @@ const zhTW = {
 	'view.iotoTaskView.contextMenu.repeatTask': '標記為重複任務',
 	'view.iotoTaskView.contextMenu.unrepeatTask': '取消重複',
 	'view.iotoTaskView.contextMenu.duplicateTask': '建立任務副本',
+	'view.iotoTaskView.contextMenu.createTemplateFromEntry': '基於此條目建立條目範本',
 	'view.iotoTaskView.contextMenu.moveToFile': '移動到…',
 	// 卡片右鍵選單的批次文案（[[Plan-20261104-060428]] C12）：多選（≥2）時出現
 	'view.iotoTaskView.contextMenu.pinTasks': '固定 {0} 項任務',

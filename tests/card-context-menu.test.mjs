@@ -73,6 +73,7 @@ function baseOptions(overrides = {}) {
 		onRepeat: () => {},
 		onMarkDone: () => {},
 		onDuplicate: () => {},
+		onCreateTemplateFromEntry: () => {},
 		onMoveToFile: () => {},
 		onDelete: () => {},
 		...overrides,
@@ -81,7 +82,7 @@ function baseOptions(overrides = {}) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-test('单选（targets 长度 1）：五项文案与改前逐字一致，顺序含一条分隔线', () => {
+test('单选（targets 长度 1）：七项文案，顺序含一条分隔线', () => {
 	const menu = createFakeMenu();
 	buildCardContextMenu(menu, baseOptions());
 
@@ -90,6 +91,7 @@ test('单选（targets 长度 1）：五项文案与改前逐字一致，顺序�
 		'Mark as repeat task',
 		'---',
 		'Duplicate task',
+		'Create entry template from this task',
 		'Move to…',
 		'Delete task',
 	]);
@@ -109,7 +111,7 @@ test('单选已固定 / 已重复：标题与图标翻转（二态不变）', ()
 	assert.equal(entries[1].icon, 'repeat-2');
 });
 
-test('多选（targets 长度 3）：六项都带条数，删除复用工具栏键', () => {
+test('多选（targets 长度 3）：八项，批量项带条数，删除复用工具栏键', () => {
 	const menu = createFakeMenu();
 	buildCardContextMenu(menu, baseOptions({ targets: [3, 7, 11] }));
 
@@ -119,6 +121,7 @@ test('多选（targets 长度 3）：六项都带条数，删除复用工具栏�
 		'Mark 3 tasks as done',
 		'---',
 		'Duplicate 3 tasks',
+		'Create entry template from this task',
 		'Move to… (3)',
 		'Delete 3',
 	]);
@@ -136,15 +139,38 @@ test('多选且已固定 / 已重复：批量取消文案', () => {
 	assert.equal(entries[1].title, 'Unmark repeat for 2 tasks');
 });
 
-test('writable:false → 六项全部置灰（分隔线不计）', () => {
+test('writable:false（单选）→ 其余项置灰，唯「基于此条目创建条目模板」不置灰', () => {
 	const menu = createFakeMenu();
-	buildCardContextMenu(menu, baseOptions({ targets: [3, 7], writable: false }));
+	buildCardContextMenu(menu, baseOptions({ writable: false }));
 
 	const entries = entriesOf(menu);
 	assert.equal(entries.length, 6);
 	for (const entry of entries) {
+		if (entry.title === 'Create entry template from this task') {
+			assert.equal(entry.disabled, false, entry.title);
+			continue;
+		}
 		assert.equal(entry.disabled, true, entry.title);
 	}
+});
+
+test('新项置灰：回调缺省 或 多选（回调只接单行）', () => {
+	const menu1 = createFakeMenu();
+	buildCardContextMenu(
+		menu1,
+		baseOptions({ onCreateTemplateFromEntry: undefined }),
+	);
+	const single = entriesOf(menu1).find(
+		(entry) => entry.title === 'Create entry template from this task',
+	);
+	assert.equal(single.disabled, true);
+
+	const menu2 = createFakeMenu();
+	buildCardContextMenu(menu2, baseOptions({ targets: [3, 7] }));
+	const many = entriesOf(menu2).find(
+		(entry) => entry.title === 'Create entry template from this task',
+	);
+	assert.equal(many.disabled, true);
 });
 
 test('点击回调收到完整 targets 数组；onPin / onRepeat 收到相反方向', async () => {
@@ -161,6 +187,8 @@ test('点击回调收到完整 targets 数组；onPin / onRepeat 收到相反方
 				received.push(['repeat', lines, repeated]),
 			onMarkDone: (lines) => received.push(['done', lines]),
 			onDuplicate: (lines) => received.push(['duplicate', lines]),
+			onCreateTemplateFromEntry: (lines) =>
+				received.push(['createTemplate', lines]),
 			onMoveToFile: (lines) => received.push(['move', lines]),
 			onDelete: (lines) => received.push(['delete', lines]),
 		}),
@@ -173,6 +201,7 @@ test('点击回调收到完整 targets 数组；onPin / onRepeat 收到相反方
 	entries[3].click();
 	entries[4].click();
 	entries[5].click();
+	entries[6].click();
 
 	assert.deepEqual(received, []);
 	await wait(80);
@@ -181,6 +210,7 @@ test('点击回调收到完整 targets 数组；onPin / onRepeat 收到相反方
 		['repeat', [3, 7, 11], true],
 		['done', [3, 7, 11]],
 		['duplicate', [3, 7, 11]],
+		['createTemplate', [3, 7, 11]],
 		['move', [3, 7, 11]],
 		['delete', [3, 7, 11]],
 	]);

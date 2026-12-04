@@ -1,9 +1,10 @@
 /**
  * 任务卡右键菜单（[[Plan-20261023-104335]] §4.6，批量语义见 [[Plan-20261104-060428]] C5）。
  *
- * 五项：固定任务 / 取消固定 → 标记为重复任务 / 取消重复 → 分隔线
- * → 创建任务副本 → 移动到… → 删除（顺序由 Johnny 拍板，[[Research-20261023-090756]] §八 #3 /
- * [[Plan-20261023-145916]] §二 #4）。
+ * 单选七项：固定任务 / 取消固定 → 标记为重复任务 / 取消重复 → 分隔线
+ * → 创建任务副本 → 基于此条目创建条目模板 → 移动到… → 删除
+ * （顺序由 Johnny 拍板，[[Research-20261023-090756]] §八 #3 / [[Plan-20261023-145916]] §二 #4；
+ * 多选八项，多一项「标记为完成」）。
  *
  * 作用对象是**目标行集合** `targets`：长度 1 = 既有单选语义（文案逐字不变），
  * ≥2 = 批量（文案带条数，动作一次落盘）。构造（`buildCardContextMenu`）与弹出
@@ -21,7 +22,7 @@ import { t } from '../../lang/helpter';
 
 // 与 `views/tasks-center/menus.ts:42` 同因：菜单项点击后同步移除浮层会让本次点按
 // 「穿透」到下方元素，且写入触发的 modify 会销毁作为锚点的卡片元素 → 浮层卸不掉。
-// 三项统一走这条延迟（M7），50ms 对用户无感。
+// 菜单项统一走这条延迟（M7），50ms 对用户无感。
 const MENU_ACTION_DEFER_DELAY_MS = 50;
 
 export interface CardContextMenuOptions {
@@ -41,6 +42,11 @@ export interface CardContextMenuOptions {
 	/** 标记为完成（仅多选注入；单向，反向入口是卡片 checkbox） */
 	onMarkDone: (lines: readonly number[]) => void;
 	onDuplicate: (lines: readonly number[]) => void;
+	/**
+	 * 基于此条目创建条目模板（[[Plan-20261204-063321]] §2.2）：只写插件设置，不改笔记正文。
+	 * **缺省 = 置灰；只读态也注入**（本菜单唯一不随 `writable` 置灰的一项）。
+	 */
+	onCreateTemplateFromEntry?(lines: readonly number[]): void;
 	/** 跨任务文件搬运（[[Plan-20261031-205655]] §四.8）：显式行号，不依赖选中态。 */
 	onMoveToFile: (lines: readonly number[]) => void;
 	onDelete: (lines: readonly number[]) => void;
@@ -140,7 +146,20 @@ export function buildCardContextMenu(
 			.onClick(() => defer(() => options.onDuplicate(targets))),
 	);
 
-	// ⑥ 移动到其他任务文件（跨文件搬运，与命令面板同入口）
+	// ⑥ 基于此条目创建条目模板（[[Plan-20261204-063321]]）
+	// 🔴 置灰条件**不含 writable**：本操作只写插件设置、不改笔记正文，只读态可用。
+	// 这是本菜单里唯一不随 `writable` 置灰的一项。
+	menu.addItem((item) =>
+		item
+			.setTitle(t('view.iotoTaskView.contextMenu.createTemplateFromEntry'))
+			.setIcon('layout-template')
+			.setDisabled(many || !options.onCreateTemplateFromEntry)
+			.onClick(() =>
+				defer(() => options.onCreateTemplateFromEntry?.(targets)),
+			),
+	);
+
+	// ⑦ 移动到其他任务文件（跨文件搬运，与命令面板同入口）
 	menu.addItem((item) =>
 		item
 			.setTitle(
@@ -155,7 +174,7 @@ export function buildCardContextMenu(
 			.onClick(() => defer(() => options.onMoveToFile(targets))),
 	);
 
-	// ⑦ 删除任务（复用既有文案键；走 requestDelete 的二次确认链 / 多选批量确认）
+	// ⑧ 删除任务（复用既有文案键；走 requestDelete 的二次确认链 / 多选批量确认）
 	menu.addItem((item) =>
 		item
 			.setTitle(

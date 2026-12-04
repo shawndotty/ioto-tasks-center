@@ -542,6 +542,11 @@ export function buildEditingController(view: TaskViewHost): TaskNoteEditing {
 					},
 				}
 			: {}),
+		// 🔴 必须在 `...(inlineEdit ? {...} : {})` **之外**：本操作只写插件设置、
+		// 不改笔记正文，只读态也要可用（决策 #4）；放进门内会让菜单项按缺省置灰。
+		createTemplateFromEntry: (lines) => {
+			void view.createEntryTemplateFromEntry(lines);
+		},
 	};
 }
 

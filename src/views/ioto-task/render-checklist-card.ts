@@ -450,6 +450,8 @@ export function renderChecklistGroup(options: {
 				onRepeat: (lines, on) => editing.setTasksRepeat?.(lines, on),
 				onMarkDone: (lines) => editing.markTasksDone?.(lines),
 				onDuplicate: (lines) => editing.duplicateTasks?.(lines),
+				onCreateTemplateFromEntry: (lines) =>
+					editing.createTemplateFromEntry?.(lines),
 				onMoveToFile: (lines) => editing.moveTasksToFile?.(lines),
 				onDelete: (lines) => editing.deleteCards?.(lines),
 			});

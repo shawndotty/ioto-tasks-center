@@ -45,9 +45,16 @@ import { isTemplateAvailableForProject } from '../../tasks-center/batch-task-tem
 import { extractListPropertyValuesFromContent } from '../../tasks-center/task-creation';
 import {
 	buildEntryTemplateLines,
+	createEntryTemplateId,
 	extractEntryTemplateVariables,
 	renderEntryTemplate,
 } from '../../tasks-center/task-entry-template';
+import {
+	buildEntryTemplateSeed,
+	entryTemplateNameForDate,
+} from '../../tasks-center/entry-template-from-entry';
+import { resolveAvailableProjectNames } from '../../ui/settings-tab/helpers';
+import { EntryTemplateEditModal } from '../../ui/entryTemplateEditModal';
 import {
 	EntryTemplateSelectModal,
 	EntryTemplateVariablesModal,
@@ -851,6 +858,78 @@ export async function duplicateTask(
 	view.renderNote(view.data, { animateRecentSwap: true });
 	view.applySelection(plan.duplicateLine);
 	new Notice(t('notice.iotoTaskView.duplicateCreated'));
+}
+
+/**
+ * 右键菜单「基于此条目创建条目模板」（[[Plan-20261204-063321]] §2.4）：
+ * 弹既有 `EntryTemplateEditModal` 并按当前卡预填，确认后写进 `entryTemplateConfig`。
+ * 只写插件设置、不改笔记正文，不重绘 Task View（保留选中态）。
+ */
+export async function createEntryTemplateFromEntry(
+	view: TaskViewHost,
+	lines: readonly number[],
+): Promise<void> {
+	const file = view.file;
+	const targetLine = lines[0];
+	if (!file || lines.length !== 1 || targetLine === undefined) {
+		return; // 菜单已置灰 / 多选只接单行：兜底
+	}
+
+	// ① 卡片可能正在内联编辑，不落盘会取到旧字节
+	await view.flushInlineEdits();
+
+	// ② 快照锚点原文：非任务行直接放弃（stale data-line）
+	const originalLine = view.lineAt(targetLine);
+	if (splitTaskLine(originalLine) === null) {
+		return;
+	}
+
+	// ③ 弹窗是长窗口：用最新 `view.data` 二次定位，防行号漂移把别的卡片做成模板
+	const data = view.data;
+	const rawLines = data.split('\n');
+	let anchor = targetLine;
+	if (rawLines[anchor] !== originalLine) {
+		anchor = rawLines.indexOf(originalLine);
+		if (anchor < 0) {
+			new Notice(t('notice.iotoTaskView.commitConflict'));
+			await view.reloadFromVault();
+			return;
+		}
+	}
+
+	// ④ 种子 + 可用项目列表（设置页同款口径）
+	const seed = buildEntryTemplateSeed(
+		data,
+		anchor,
+		view.resolveCurrentProjectNames()[0] ?? '',
+		entryTemplateNameForDate(new Date()),
+	);
+	if (!seed) {
+		return;
+	}
+	const availableProjects = resolveAvailableProjectNames(
+		view.app,
+		view.tasksRootPathProvider(),
+	);
+
+	// ⑤ 取消 → 零写盘、零 Notice；`create` + 非空正文不会被 `- [ ] ` 覆盖
+	const result = await new EntryTemplateEditModal(
+		view.app,
+		{ id: createEntryTemplateId(), ...seed },
+		availableProjects,
+		'create',
+	).openAndGetValue();
+	if (!result) {
+		return;
+	}
+
+	// ⑥ 写配置：内部规范化 + saveSettings + 广播到已开视图，不整树重绘
+	const config = view.entryTemplateProvider();
+	await view.updateEntryTemplateConfig({
+		enabled: true,
+		templates: [...config.templates, result],
+	});
+	new Notice(t('notice.entryTemplate.createdFromEntry', [result.name]));
 }
 
 /** 命令入口（`itc-duplicate-task`）：从 `selectedLine` 取行号，与 pin 家族同构。 */
