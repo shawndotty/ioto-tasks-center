@@ -10,9 +10,12 @@ const jiti = createJiti(import.meta.url, {
 		obsidian: new URL('./stubs/obsidian.mjs', import.meta.url).pathname,
 	},
 });
-const { buildEntryTemplateSeed, entryTemplateNameForDate } = await jiti.import(
-	'../src/tasks-center/entry-template-from-entry.ts',
-);
+const {
+	buildEntryTemplateSeed,
+	buildEntryTemplateSeedForLines,
+	canCreateTemplateFromLines,
+	entryTemplateNameForDate,
+} = await jiti.import('../src/tasks-center/entry-template-from-entry.ts');
 
 const seed = (content, line, project = '项目甲', name = '条目模板-20261204') =>
 	buildEntryTemplateSeed(content, line, project, name);
@@ -93,4 +96,99 @@ test('非任务行 → null', () => {
 
 test('空壳块（无正文无控制项）→ null（不产出空壳模板）', () => {
 	assert.equal(seed('- [ ] ', 0), null);
+});
+
+/* ---------------- 多选层级门禁（[[Plan-20261205-082459]]） ---------------- */
+
+const HIERARCHY = [
+	'- [ ] A',
+	'- [ ] A1',
+	'  - [ ] A1a',
+	'- [ ] B',
+	'  - [ ] B1',
+].join('\n');
+
+test('门禁：两个顶层 → true', () => {
+	assert.equal(canCreateTemplateFromLines(HIERARCHY, [0, 3]), true);
+});
+
+test('门禁：父 + 子 → true', () => {
+	assert.equal(canCreateTemplateFromLines(HIERARCHY, [0, 1]), true);
+});
+
+test('门禁：父 + 孙但缺中间父 → false', () => {
+	assert.equal(canCreateTemplateFromLines(HIERARCHY, [0, 2]), false);
+});
+
+test('门禁：顶层 A + 别家子任务 B1 → false', () => {
+	assert.equal(canCreateTemplateFromLines(HIERARCHY, [0, 4]), false);
+});
+
+test('门禁：孤立子任务 + 另一顶层 → false', () => {
+	assert.equal(canCreateTemplateFromLines(HIERARCHY, [1, 4]), false);
+});
+
+test('门禁：多选含 stale 行 / 空集合 → false', () => {
+	assert.equal(canCreateTemplateFromLines(HIERARCHY, [0, 999]), false);
+	assert.equal(canCreateTemplateFromLines(HIERARCHY, []), false);
+});
+
+test('门禁：单选子任务 → true（零回归）', () => {
+	assert.equal(canCreateTemplateFromLines(HIERARCHY, [2]), true);
+	assert.equal(canCreateTemplateFromLines(HIERARCHY, [4]), true);
+});
+
+/* ---------------- 多行种子 ---------------- */
+
+const seedLines = (content, lines, project = '项目甲') =>
+	buildEntryTemplateSeedForLines(
+		content,
+		lines,
+		project,
+		'条目模板-20261205',
+	);
+
+test('多行种子：两个顶层 → 两条任务行，首行 [ ]', () => {
+	const result = seedLines('- [ ] A\n- [ ] B', [0, 1]);
+	assert.ok(result);
+	assert.deepEqual(result.content.split('\n'), [
+		'- [ ] A',
+		'- [ ] B',
+	]);
+	assert.deepEqual(result.projects, ['项目甲']);
+});
+
+test('多行种子：父子同选 → 子不重复、块间无空行', () => {
+	const result = seedLines('- [x] A\n  - [x] A1\n- [x] B', [0, 1, 2]);
+	assert.ok(result);
+	const lines = result.content.split('\n');
+	assert.equal(lines.length, 3);
+	assert.equal(lines.filter((line) => line.includes('A1')).length, 1);
+	assert.ok(lines.every((line) => line.length > 0));
+	assert.equal(lines[0], '- [ ] A');
+});
+
+test('多行种子：depends / pin / repeat 被剥，turns 保留', () => {
+	const content = [
+		'- [x] A #ioto/pin #ioto/depends/2 #ioto/turns/200 depends：[[乙]]',
+		'  - [x] A1 #ioto/repeat',
+	].join('\n');
+	const result = seedLines(content, [0, 1]);
+	assert.ok(result);
+	assert.ok(!result.content.includes('pin'));
+	assert.ok(!result.content.includes('repeat'));
+	assert.ok(!result.content.includes('depends'));
+	assert.ok(result.content.includes('#ioto/turns/200'));
+});
+
+test('多行种子：单行委托既有函数（零回归）', () => {
+	const content = '- [x] A #ioto/turns/200';
+	assert.deepEqual(
+		seedLines(content, [0])?.content,
+		buildEntryTemplateSeed(content, 0, '项目甲', '条目模板-20261205')?.content,
+	);
+});
+
+test('多行种子：空壳 → null', () => {
+	assert.equal(seedLines('- [ ] \n- [ ] ', [0, 1]), null);
 });

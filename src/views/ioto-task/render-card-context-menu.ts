@@ -10,6 +10,10 @@
  * ≥2 = 批量（文案带条数，动作一次落盘）。构造（`buildCardContextMenu`）与弹出
  * （`showCardContextMenu`）拆开，前者纯逻辑可直接单测。
  *
+ * 「基于此条目创建条目模板」的多选由**层级门禁**决定（[[Plan-20261205-082459]]）：
+ * 选中集合必须是完整祖先链并集，含孤立子任务则置灰；不随 `many` 一律拦。
+ * 只读态单选仍可用（该项不随 `writable` 置灰）。
+ *
  * 只吃 `TaskNoteEditing` 级别的回调，**不碰 `TaskViewHost`**：渲染层拿不到 host
  * （`render-note.ts` → `render-sections.ts` → `render-checklist-card.ts` 全程只透传
  * `editing`，且 `render-note-types.ts` 是零业务出边的叶子模块）。回调缺省 = 该项
@@ -47,6 +51,11 @@ export interface CardContextMenuOptions {
 	 * **缺省 = 置灰；只读态也注入**（本菜单唯一不随 `writable` 置灰的一项）。
 	 */
 	onCreateTemplateFromEntry?(lines: readonly number[]): void;
+	/**
+	 * 多选层级门禁谓词（[[Plan-20261205-082459]]）：构造时同步调用，
+	 * 返回 `false` → 置灰（孤立子任务）。缺省 = 不额外拦；单选零回归。
+	 */
+	canCreateTemplateFromEntry?(lines: readonly number[]): boolean;
 	/** 跨任务文件搬运（[[Plan-20261031-205655]] §四.8）：显式行号，不依赖选中态。 */
 	onMoveToFile: (lines: readonly number[]) => void;
 	onDelete: (lines: readonly number[]) => void;
@@ -146,14 +155,23 @@ export function buildCardContextMenu(
 			.onClick(() => defer(() => options.onDuplicate(targets))),
 	);
 
-	// ⑥ 基于此条目创建条目模板（[[Plan-20261204-063321]]）
+	// ⑥ 基于此条目创建条目模板（[[Plan-20261204-063321]] / [[Plan-20261205-082459]]）
 	// 🔴 置灰条件**不含 writable**：本操作只写插件设置、不改笔记正文，只读态可用。
-	// 这是本菜单里唯一不随 `writable` 置灰的一项。
+	// 这是本菜单里唯一不随 `writable` 置灰的一项。多选改由层级门禁决定（去掉 many）。
 	menu.addItem((item) =>
 		item
-			.setTitle(t('view.iotoTaskView.contextMenu.createTemplateFromEntry'))
+			.setTitle(
+				many
+					? t('view.iotoTaskView.contextMenu.createTemplateFromEntries', [
+							String(count),
+						])
+					: t('view.iotoTaskView.contextMenu.createTemplateFromEntry'),
+			)
 			.setIcon('layout-template')
-			.setDisabled(many || !options.onCreateTemplateFromEntry)
+			.setDisabled(
+				!options.onCreateTemplateFromEntry ||
+					options.canCreateTemplateFromEntry?.(targets) === false,
+			)
 			.onClick(() =>
 				defer(() => options.onCreateTemplateFromEntry?.(targets)),
 			),

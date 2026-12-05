@@ -998,6 +998,8 @@ const en = {
 	'view.iotoTaskView.contextMenu.repeatTasks': 'Mark {0} tasks as repeat',
 	'view.iotoTaskView.contextMenu.unrepeatTasks': 'Unmark repeat for {0} tasks',
 	'view.iotoTaskView.contextMenu.duplicateTasks': 'Duplicate {0} tasks',
+	'view.iotoTaskView.contextMenu.createTemplateFromEntries':
+		'Create entry template from {0} tasks',
 	'view.iotoTaskView.contextMenu.moveToFiles': 'Move to… ({0})',
 	'view.iotoTaskView.contextMenu.doneTasks': 'Mark {0} tasks as done',
 	// Blank-area note-level menu ([[Plan-20261103-103716]] C7)

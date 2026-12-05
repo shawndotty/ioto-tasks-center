@@ -121,6 +121,11 @@ export interface TaskNoteEditing {
 	 */
 	createTemplateFromEntry?(lines: readonly number[]): void;
 	/**
+	 * 右键菜单「创建条目模板」的多选层级门禁（[[Plan-20261205-082459]] §2.3）：
+	 * 缺省 = 不额外拦；只读态也注入（与 `createTemplateFromEntry` 同处 `inlineEdit` 门外）。
+	 */
+	canCreateTemplateFromEntry?(lines: readonly number[]): boolean;
+	/**
 	 * 右键菜单：把该组任务移动到另一个任务文件（同上）。
 	 * **缺省 = 菜单项置灰**（只读 / 不支持内联编辑时不可写）。
 	 */

@@ -908,6 +908,7 @@ const zhCN = {
 	'view.iotoTaskView.contextMenu.repeatTasks': '标记 {0} 项任务为重复',
 	'view.iotoTaskView.contextMenu.unrepeatTasks': '取消 {0} 项任务的重复',
 	'view.iotoTaskView.contextMenu.duplicateTasks': '创建 {0} 份任务副本',
+	'view.iotoTaskView.contextMenu.createTemplateFromEntries': '基于这 {0} 项任务创建条目模板',
 	'view.iotoTaskView.contextMenu.moveToFiles': '移动到…（{0} 项）',
 	'view.iotoTaskView.contextMenu.doneTasks': '标记 {0} 项任务为完成',
 	// 空白处右键的笔记级菜单（[[Plan-20261103-103716]] §四.C7）

@@ -18,6 +18,7 @@ import { parseChecklistItems } from './note-checklist';
 import { duplicateBlockLines } from './note-task-duplicate';
 import { splitTaskLine } from './note-task-line';
 import { taskBlockRange } from './note-task-swap';
+import { extractTaskBlocks } from './note-task-transfer';
 
 /** 条目模板种子（新建弹窗的预填字段）。 */
 export interface EntryTemplateSeed {
@@ -84,6 +85,116 @@ export function buildEntryTemplateSeed(
 		return null;
 	}
 
+	return {
+		name: seed.name,
+		content: seed.content,
+		projects: seed.projects,
+	};
+}
+
+/**
+ * 多选层级门禁（[[Plan-20261205-082459]] §2.1）：选中集合必须是若干
+ * 「从缩进 0 根到选中项」的完整祖先链并集，含孤立子任务的多选一律拒绝。
+ *
+ * - 单选（去重后长度 1）→ `true`，零回归（单选孤立子任务仍可建，照旧）；
+ * - 用**原始行号**建 Set：子被父块覆盖时仍算「父已包含」，因此合法；
+ * - 任一选中项到根的路径缺任一级祖先 → `false`；stale data-line → `false`。
+ */
+export function canCreateTemplateFromLines(
+	content: string,
+	lines: readonly number[],
+): boolean {
+	const targets = [...new Set(lines)];
+	if (targets.length === 0) {
+		return false;
+	}
+	if (targets.length === 1) {
+		return true;
+	}
+
+	const items = parseChecklistItems(content, { includeEmpty: true });
+	const selected = new Set<number>(targets);
+
+	for (const line of targets) {
+		const index = items.findIndex((item) => item.line === line);
+		if (index < 0) {
+			return false; // stale data-line
+		}
+		const item = items[index];
+		if (!item) {
+			return false;
+		}
+		let level = item.indentLevel;
+		// 逐级向前找更浅一级的祖先，每一级都必须在选中集合里。
+		for (let i = index - 1; i >= 0; i -= 1) {
+			const ancestor = items[i];
+			if (!ancestor || ancestor.indentLevel >= level) {
+				continue;
+			}
+			if (!selected.has(ancestor.line)) {
+				return false; // 缺任一级祖先 = 孤立
+			}
+			level = ancestor.indentLevel;
+			if (level === 0) {
+				break;
+			}
+		}
+	}
+	return true;
+}
+
+/**
+ * 从 `content` 的 `lines` 那几张卡生成条目模板种子（[[Plan-20261205-082459]] §2.1）。
+ *
+ * - 单行委托 `buildEntryTemplateSeed`（零回归）；
+ * - 多行按行号升序取块，父子同选由 `extractTaskBlocks` 归一（子不重复），
+ *   块间不插空行；控制项按单行同款口径剥除；
+ * - 任一块算不出副本或整体不合法 → `null`，绝不产出半个模板。
+ */
+export function buildEntryTemplateSeedForLines(
+	content: string,
+	lines: readonly number[],
+	currentProject: string,
+	name: string,
+): EntryTemplateSeed | null {
+	const targets = [...new Set(lines)];
+	if (targets.length === 0) {
+		return null;
+	}
+	if (targets.length === 1) {
+		const only = targets[0];
+		return only === undefined
+			? null
+			: buildEntryTemplateSeed(content, only, currentProject, name);
+	}
+
+	const sorted = [...targets].sort((a, b) => a - b);
+	const blocks = extractTaskBlocks(content, sorted);
+	if (blocks.length === 0) {
+		return null;
+	}
+
+	const copyLines: string[] = [];
+	for (const block of blocks) {
+		const copy = duplicateBlockLines(block.blockLines, {
+			includeContinuation: true,
+			dropViewControls: true,
+		});
+		if (copy === null) {
+			return null;
+		}
+		copyLines.push(...copy.copyLines.map(stripDependsControls));
+	}
+
+	const seed: TaskEntryTemplate = {
+		id: '',
+		name,
+		content: copyLines.join('\n'),
+		projects: currentProject ? [currentProject] : [],
+	};
+	if (!isEntryTemplateValid(seed)) {
+		return null;
+	}
 	return {
 		name: seed.name,
 		content: seed.content,

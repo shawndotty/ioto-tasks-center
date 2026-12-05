@@ -74,6 +74,7 @@ function baseOptions(overrides = {}) {
 		onMarkDone: () => {},
 		onDuplicate: () => {},
 		onCreateTemplateFromEntry: () => {},
+		canCreateTemplateFromEntry: () => true,
 		onMoveToFile: () => {},
 		onDelete: () => {},
 		...overrides,
@@ -121,7 +122,7 @@ test('多选（targets 长度 3）：八项，批量项带条数，删除复用�
 		'Mark 3 tasks as done',
 		'---',
 		'Duplicate 3 tasks',
-		'Create entry template from this task',
+		'Create entry template from 3 tasks',
 		'Move to… (3)',
 		'Delete 3',
 	]);
@@ -154,7 +155,7 @@ test('writable:false（单选）→ 其余项置灰，唯「基于此条目创�
 	}
 });
 
-test('新项置灰：回调缺省 或 多选（回调只接单行）', () => {
+test('新项置灰：回调缺省 或 门禁拒绝（孤立子任务）', () => {
 	const menu1 = createFakeMenu();
 	buildCardContextMenu(
 		menu1,
@@ -166,11 +167,39 @@ test('新项置灰：回调缺省 或 多选（回调只接单行）', () => {
 	assert.equal(single.disabled, true);
 
 	const menu2 = createFakeMenu();
-	buildCardContextMenu(menu2, baseOptions({ targets: [3, 7] }));
+	buildCardContextMenu(
+		menu2,
+		baseOptions({
+			targets: [3, 7],
+			canCreateTemplateFromEntry: () => false,
+		}),
+	);
 	const many = entriesOf(menu2).find(
-		(entry) => entry.title === 'Create entry template from this task',
+		(entry) => entry.title === 'Create entry template from 2 tasks',
 	);
 	assert.equal(many.disabled, true);
+});
+
+test('多选层级合法 → 不置灰；谓词缺省 → 不额外拦', () => {
+	const menu1 = createFakeMenu();
+	buildCardContextMenu(menu1, baseOptions({ targets: [3, 7] }));
+	const legal = entriesOf(menu1).find(
+		(entry) => entry.title === 'Create entry template from 2 tasks',
+	);
+	assert.equal(legal.disabled, false);
+
+	const menu2 = createFakeMenu();
+	buildCardContextMenu(
+		menu2,
+		baseOptions({
+			targets: [3, 7],
+			canCreateTemplateFromEntry: undefined,
+		}),
+	);
+	const noPredicate = entriesOf(menu2).find(
+		(entry) => entry.title === 'Create entry template from 2 tasks',
+	);
+	assert.equal(noPredicate.disabled, false);
 });
 
 test('点击回调收到完整 targets 数组；onPin / onRepeat 收到相反方向', async () => {

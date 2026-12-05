@@ -909,6 +909,7 @@ const zhTW = {
 	'view.iotoTaskView.contextMenu.repeatTasks': '標記 {0} 項任務為重複',
 	'view.iotoTaskView.contextMenu.unrepeatTasks': '取消 {0} 項任務的重複',
 	'view.iotoTaskView.contextMenu.duplicateTasks': '建立 {0} 份任務副本',
+	'view.iotoTaskView.contextMenu.createTemplateFromEntries': '基於這 {0} 項任務建立條目範本',
 	'view.iotoTaskView.contextMenu.moveToFiles': '移動到…（{0} 項）',
 	'view.iotoTaskView.contextMenu.doneTasks': '標記 {0} 項任務為完成',
 	// 空白處右鍵的筆記級選單（[[Plan-20261103-103716]] §四.C7）

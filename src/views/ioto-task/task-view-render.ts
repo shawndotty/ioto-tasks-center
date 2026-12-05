@@ -12,6 +12,7 @@ import {
 } from './ioto-task-scroll';
 import { renderTaskNote, getSectionStateKey } from './render-note';
 import { parseSections } from '../../tasks-center/note-structure';
+import { canCreateTemplateFromLines } from '../../tasks-center/entry-template-from-entry';
 import { buildCardDragController } from './task-view-card-drag';
 import { buildSectionDragController } from './task-view-section-drag';
 import type { TaskNoteEditing, TaskNoteLinks } from './render-note-types';
@@ -547,6 +548,9 @@ export function buildEditingController(view: TaskViewHost): TaskNoteEditing {
 		createTemplateFromEntry: (lines) => {
 			void view.createEntryTemplateFromEntry(lines);
 		},
+		// 多选层级门禁：与命令层共用同一纯函数，菜单构造时用实时 view.data 判亮灰。
+		canCreateTemplateFromEntry: (lines) =>
+			canCreateTemplateFromLines(view.data, lines),
 	};
 }
 
