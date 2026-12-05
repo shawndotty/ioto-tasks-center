@@ -1952,6 +1952,39 @@ button:not(.clickable-icon).ioto-tasks-center__status-checklist-popover-item {
 	margin-top: 16px;
 }
 
+/* 移动任务笔记确认窗：出链勾选区。
+   原 toolbar 无样式 + 核心 button 无 margin → 全选/清空与列表三处零间隙；
+   原 label 只有横向 gap:6px → 多条长路径挤成一坨。 */
+.ioto-tasks-center__move-outlinks-toolbar {
+	display: flex;
+	gap: 8px;
+	margin: 0 0 10px;
+}
+
+.ioto-tasks-center__move-outlinks-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	max-height: 240px;
+	overflow-y: auto;
+	padding: 4px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+}
+
+.ioto-tasks-center__move-outlinks-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 8px;
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.ioto-tasks-center__move-outlinks-item:hover {
+	background-color: var(--background-modifier-hover);
+}
+
 .ioto-tasks-center__manage-categories-modal {
 	max-width: 560px;
 }

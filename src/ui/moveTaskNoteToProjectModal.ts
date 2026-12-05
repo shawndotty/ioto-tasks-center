@@ -101,23 +101,24 @@ export class MoveTaskNoteToProjectModal extends Modal {
 				cls: 'ioto-tasks-center__modal-desc',
 			});
 		} else {
-			const toolbar = this.contentEl.createDiv();
-			new ButtonComponent(toolbar)
-				.setButtonText(t('moveTaskNoteToProject.confirm.selectAll'))
-				.onClick(() => this.setAllChecked(true));
-			new ButtonComponent(toolbar)
-				.setButtonText(t('moveTaskNoteToProject.confirm.clearAll'))
-				.onClick(() => this.setAllChecked(false));
+		const toolbar = this.contentEl.createDiv({
+			cls: 'ioto-tasks-center__move-outlinks-toolbar',
+		});
+		new ButtonComponent(toolbar)
+			.setButtonText(t('moveTaskNoteToProject.confirm.selectAll'))
+			.onClick(() => this.setAllChecked(true));
+		new ButtonComponent(toolbar)
+			.setButtonText(t('moveTaskNoteToProject.confirm.clearAll'))
+			.onClick(() => this.setAllChecked(false));
 
-			const listEl = this.contentEl.createDiv();
-			listEl.style.maxHeight = '240px';
-			listEl.style.overflowY = 'auto';
-			for (const path of links) {
-				const labelEl = listEl.createEl('label');
-				labelEl.style.display = 'flex';
-				labelEl.style.alignItems = 'center';
-				labelEl.style.gap = '6px';
-				const checkbox = labelEl.createEl('input', {
+		const listEl = this.contentEl.createDiv({
+			cls: 'ioto-tasks-center__move-outlinks-list',
+		});
+		for (const path of links) {
+			const labelEl = listEl.createEl('label', {
+				cls: 'ioto-tasks-center__move-outlinks-item',
+			});
+			const checkbox = labelEl.createEl('input', {
 					type: 'checkbox',
 				});
 				checkbox.checked = false; // 默认全不勾
