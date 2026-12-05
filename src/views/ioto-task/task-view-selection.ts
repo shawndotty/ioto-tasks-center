@@ -1,3 +1,5 @@
+import { Notice, parseLinktext, TFile } from 'obsidian';
+
 import { t } from '../../lang/helpter';
 import {
 	buildSiblingTaskLine,
@@ -7,7 +9,15 @@ import {
 	buildMultiRemovalEdit,
 	remapLineAfterMultiDelete,
 } from '../../tasks-center/note-task-multi-delete';
+import { trashTaskFile } from '../../tasks-center/task-deletion';
+import {
+	collectEntryLinktexts,
+	resolveEntryLinkedFiles,
+	type EntryLinkedFile,
+	type EntryLinkResolver,
+} from '../../tasks-center/task-entry-linked-files';
 import { ConfirmModal } from '../../ui/confirmModal';
+import { DeleteLinkedNotesModal } from '../../ui/deleteLinkedNotesModal';
 import { commitBlockRange, commitTaskLineAction } from './commit-task-line';
 import {
 	collectCardLines,
@@ -130,13 +140,16 @@ export function restoreSelectionFocusAfterBlurCommit(
  * 卡片里显示几行就删几行），**不级联嵌套子行**；
  * 选择落到「原位置的下一张，否则上一张」。
  */
+/** 单行删除的写盘结果；第三按钮编排只在 `ok` 时才删笔记。 */
+export type TaskLineDeleteStatus = 'ok' | 'conflict' | 'unchanged' | 'no-file';
+
 export async function deleteSelected(
 	view: TaskViewHost,
 	line: number,
-): Promise<void> {
+): Promise<TaskLineDeleteStatus> {
 	const file = view.file;
 	if (!file) {
-		return;
+		return 'no-file';
 	}
 
 	// 坑 1：被删行正是放大行时，先退放大并回收编辑器，再走删除。
@@ -167,11 +180,11 @@ export async function deleteSelected(
 		view.selectedLine = line;
 		await view.reloadFromVault();
 		view.renderNote(view.data);
-		return;
+		return 'conflict';
 	}
 	if (outcome.status !== 'ok') {
 		// unchanged：没删掉任何行，选择不动
-		return;
+		return 'unchanged';
 	}
 
 	// 结构性变更 → 整树重建（不跳顶由 ioto-task-scroll.ts 兜底）。
@@ -181,6 +194,7 @@ export async function deleteSelected(
 	if (nextLine !== null) {
 		view.queryCard( nextLine)?.focus({ preventScroll: true });
 	}
+	return 'ok';
 }
 
 /**
@@ -382,6 +396,21 @@ export function enterPendingDelete(view: TaskViewHost, line: number): void {
 	}
 	view.cancelPendingDelete(false); // 保证单例
 
+	// 同步算候选（metadataCache 查询是同步的，不破坏 pending 建立的原子性）。
+	// 候选只存闭包，不新增 view 字段（写点门禁）。
+	const candidates = view.file
+		? resolveEntryLinkedFiles(
+				collectEntryLinktexts(
+					Array.from(
+						{ length: 1 + view.countContinuationLines(line) },
+						(_, i) => view.lineAt(line + i) ?? '',
+					),
+				),
+				makeEntryLinkResolver(view),
+				view.file.path,
+			)
+		: [];
+
 	const overlay = cardEl.createDiv({
 		cls: 'ioto-task-view__delete-confirm',
 	});
@@ -399,6 +428,19 @@ export function enterPendingDelete(view: TaskViewHost, line: number): void {
 		text: t('view.iotoTaskView.deleteConfirm.confirm'),
 		attr: { type: 'button' },
 	});
+	// 任务描述无可解析链接时**完全不渲染**第三按钮（不是置灰）。
+	if (candidates.length > 0) {
+		const deleteNotes = actions.createEl('button', {
+			cls: 'ioto-task-view__delete-confirm-btn is-delete-note',
+			text: t('view.iotoTaskView.deleteConfirm.deleteWithNotes'),
+			attr: { type: 'button' },
+		});
+		deleteNotes.addEventListener('click', (event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			void confirmDeleteWithNotes(view, line, candidates);
+		});
+	}
 	const cancel = actions.createEl('button', {
 		cls: 'ioto-task-view__delete-confirm-btn',
 		text: t('view.iotoTaskView.deleteConfirm.cancel'),
@@ -431,6 +473,91 @@ export function enterPendingDelete(view: TaskViewHost, line: number): void {
 	cardEl.focus({ preventScroll: true });
 	// 同步工具栏删除按钮的 pending 视觉态（§4.5）。
 	view.refreshDeleteButtonVisibility();
+}
+
+/**
+ * 生产 resolver：剥 `|别名` → `parseLinktext` 切 subpath → `getFirstLinkpathDest`。
+ *
+ * 与 `task-view-render.ts:605-611` 同口径：整串（含 `#标题`）直接丢给
+ * `getFirstLinkpathDest` 会返回 null，必须先切掉 subpath。
+ */
+function makeEntryLinkResolver(view: TaskViewHost): EntryLinkResolver {
+	const sourcePath = view.file?.path ?? '';
+	return (linktext) => {
+		const core = linktext.split('|')[0] ?? '';
+		const { path } = parseLinktext(core);
+		if (!path) {
+			return null;
+		}
+		const target = view.app.metadataCache.getFirstLinkpathDest(
+			path,
+			sourcePath,
+		);
+		if (!target) {
+			return null;
+		}
+		return { path: target.path, basename: target.basename };
+	};
+}
+
+/**
+ * 第三按钮的并列异步出口：先删条目，成功后才逐条删笔记。
+ *
+ * - 1 个候选直删；多个弹勾选窗（默认全选）；取消 → 保留 pending 遮罩；
+ * - 弹窗前后各 flush 一次（抢焦点会触发内嵌编辑器 blur 提交）；
+ * - 只有 `deleteSelected` 返回 `ok` 才删笔记，个别失败不回滚条目。
+ */
+async function confirmDeleteWithNotes(
+	view: TaskViewHost,
+	line: number,
+	candidates: EntryLinkedFile[],
+): Promise<void> {
+	await view.flushInlineEdits();
+
+	let paths: string[];
+	if (candidates.length === 1) {
+		const first = candidates[0];
+		if (!first) {
+			return;
+		}
+		paths = [first.path];
+	} else {
+		const chosen = await new DeleteLinkedNotesModal(view.app, {
+			files: candidates,
+		}).openAndChoose();
+		if (chosen === null) {
+			// X / Esc / 取消：遮罩原样保留，用户还能改点「确认删除」
+			view.queryCard(line)?.focus({ preventScroll: true });
+			return;
+		}
+		paths = chosen;
+	}
+
+	await view.flushInlineEdits();
+	view.cancelPendingDelete(false);
+	const status = await deleteSelected(view, line);
+	if (status !== 'ok' || paths.length === 0) {
+		return;
+	}
+
+	const results = await Promise.allSettled(
+		paths.map(async (path) => {
+			const file = view.app.vault.getAbstractFileByPath(path);
+			if (!(file instanceof TFile)) {
+				throw new Error(`not a TFile: ${path}`);
+			}
+			await trashTaskFile(view.app, file);
+		}),
+	);
+	const okCount = results.filter(
+		(result) => result.status === 'fulfilled',
+	).length;
+	new Notice(
+		t('view.iotoTaskView.deleteConfirm.notesTrashed', [
+			String(okCount),
+			String(results.length - okCount),
+		]),
+	);
 }
 
 /**

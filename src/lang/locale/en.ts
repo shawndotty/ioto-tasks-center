@@ -1015,6 +1015,16 @@ const en = {
 	'view.iotoTaskView.deleteConfirm.confirm': 'Confirm delete',
 	'view.iotoTaskView.deleteConfirm.cancel': 'Cancel',
 	'view.iotoTaskView.deleteConfirm.aria': 'Delete confirmation',
+	'view.iotoTaskView.deleteConfirm.deleteWithNotes': 'Delete with notes',
+	'view.iotoTaskView.deleteConfirm.modalTitle': 'Select notes to delete',
+	'view.iotoTaskView.deleteConfirm.modalDesc':
+		'This entry links {0} resolvable notes. Choose which ones to move to the trash along with the entry.',
+	'view.iotoTaskView.deleteConfirm.selectAll': 'Select all',
+	'view.iotoTaskView.deleteConfirm.clearAll': 'Clear',
+	'view.iotoTaskView.deleteConfirm.modalCancel': 'Cancel',
+	'view.iotoTaskView.deleteConfirm.modalConfirm': 'Delete and trash {0} notes',
+	'view.iotoTaskView.deleteConfirm.notesTrashed':
+		'Entry deleted; {0} notes moved to trash, {1} failed.',
 	'notice.iotoTaskView.commitConflict':
 		'The file changed during editing; this change was discarded.',
 	'notice.iotoTaskView.swapNoPrev': 'Already the first sibling task.',
