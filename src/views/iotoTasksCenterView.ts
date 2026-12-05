@@ -199,6 +199,12 @@ import {
 	openFileInPreview as openFileInPreviewFn,
 	findReusablePreviewLeaf as findReusablePreviewLeafFn,
 } from './tasks-center/task-file-opening';
+import {
+	buildCategoryPickerOptions,
+	changeProjectCategory,
+	planCategoryChange,
+} from '../tasks-center/project-category-edit';
+import { ProjectCategoryPickerModal } from '../ui/projectCategoryPickerModal';
 
 export const IOTO_TASKS_CENTER_VIEW_TYPE = 'IOTOTasksCenter';
 
@@ -717,6 +723,43 @@ export class IOTOTasksCenterView extends ItemView {
 
 	async openProjectSpecByProject(project: ProjectFolderEntry): Promise<void> {
 		return openProjectSpecByProjectFn(this, project);
+	}
+
+	/**
+	 * 项目右键「编辑分类」：算候选 → picker → 写盘 → 收尾（[[Plan-20261205-121037]] S3）。
+	 * 写盘与 Notice 在 changeProjectCategory 里，这里只负责编排与筛选态回退。
+	 */
+	async openProjectCategoryPicker(project: ProjectFolderEntry): Promise<void> {
+		const options = buildCategoryPickerOptions(
+			this.getProjectCategoryOptions(),
+			[...this.projectCategoryByName.values()],
+		);
+		const pick = await new ProjectCategoryPickerModal(this.app, options).pick();
+		const plan = planCategoryChange(pick);
+		if (!plan) {
+			return;
+		}
+
+		const changed = await changeProjectCategory(
+			this.app,
+			this.getTasksRootPath(),
+			project.name,
+			plan,
+			(category) => this.addProjectCategoryOption(category),
+		);
+		if (!changed) {
+			return;
+		}
+
+		await this.refreshFromVaultChange();
+		// 分类筛选态下把项目改到别的分类会让它从当前筛选里消失；确有空态则回退全部分类
+		// （Research §6 #5 默认口径）。
+		if (
+			this.projectCategoryFilter !== null &&
+			!this.getVisibleProjects().some((candidate) => candidate.name === project.name)
+		) {
+			await this.setProjectCategoryFilter(null);
+		}
 	}
 
 	async triggerBatchCreateFromTemplate(): Promise<void> {

@@ -1070,6 +1070,10 @@ const zhCN = {
 	'moveTaskNoteToProject.notice.partial': '已移动到 {0}；同步 {1} 篇，失败 {2} 篇：{3}',
 	'moveTaskNoteToProject.notice.successWithSync': '已把任务笔记移动到 {0}，并同步 {1} 篇出链笔记。',
 	'moveTaskNoteToProject.notice.success': '已把任务笔记移动到 {0}。',
+	'view.projectMenu.editCategory': '编辑分类',
+	'modal.editProjectCategory.title': '编辑项目分类',
+	'modal.editProjectCategory.placeholder': '搜索或选择分类',
+	'projectCenter.notice.categoryUpdated': '项目分类已更新。',
 } as const;
 
 export default zhCN;

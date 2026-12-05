@@ -1071,6 +1071,10 @@ const zhTW = {
 	'moveTaskNoteToProject.notice.partial': '已移動到 {0}；同步 {1} 篇，失敗 {2} 篇：{3}',
 	'moveTaskNoteToProject.notice.successWithSync': '已把任務筆記移動到 {0}，並同步 {1} 篇出鏈筆記。',
 	'moveTaskNoteToProject.notice.success': '已把任務筆記移動到 {0}。',
+	'view.projectMenu.editCategory': '編輯分類',
+	'modal.editProjectCategory.title': '編輯專案分類',
+	'modal.editProjectCategory.placeholder': '搜尋或選擇分類',
+	'projectCenter.notice.categoryUpdated': '專案分類已更新。',
 } as const;
 
 export default zhTW;

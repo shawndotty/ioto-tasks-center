@@ -1191,6 +1191,10 @@ const en = {
 	'moveTaskNoteToProject.notice.partial': 'Moved to {0}; synced {1} linked notes, failed {2}: {3}',
 	'moveTaskNoteToProject.notice.successWithSync': 'Moved task note to {0}; synced {1} linked notes.',
 	'moveTaskNoteToProject.notice.success': 'Moved task note to {0}.',
+	'view.projectMenu.editCategory': 'Edit category',
+	'modal.editProjectCategory.title': 'Edit project category',
+	'modal.editProjectCategory.placeholder': 'Search or choose a category',
+	'projectCenter.notice.categoryUpdated': 'Project category updated.',
 } as const;
 
 export default en;

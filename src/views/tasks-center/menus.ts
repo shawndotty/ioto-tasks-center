@@ -76,6 +76,14 @@ export function showProjectContextMenu(
 	);
 
 	menu.addItem((item) =>
+		item.setTitle(t('view.projectMenu.editCategory')).onClick(() => {
+			runAfterMenuCloses(menu, () => {
+				void view.openProjectCategoryPicker(project);
+			});
+		}),
+	);
+
+	menu.addItem((item) =>
 		item
 			.setTitle(
 				isArchived
