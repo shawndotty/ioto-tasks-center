@@ -3,6 +3,7 @@ import {
 	Notice,
 	Platform,
 	Plugin,
+	type TFile,
 	type Workspace,
 	type WorkspaceWindow,
 } from 'obsidian';
@@ -79,6 +80,7 @@ import {
 	normalizeEntryTemplateConfig,
 } from './tasks-center/task-entry-template';
 import { isTaskNoteFile, buildTaskNoteMenu } from './tasks-center/task-note-menu';
+import { moveTaskNoteToProject } from './tasks-center/task-note-project-move';
 import { markAllTasksDoneInMarkdown } from './tasks-center/mark-all-tasks-done';
 import {
 	IOTO_TASKS_CENTER_VIEW_TYPE,
@@ -296,6 +298,13 @@ export default class IOTOTasksCenter extends Plugin {
 					}),
 					(path) => this.openTaskLinksForPath(path),
 					(style) => void this.updateAppearanceStyle(style),
+					(file: TFile) =>
+						moveTaskNoteToProject(
+							this.app,
+							this.settings.tasksRootPath,
+							file,
+							this.settings.hiddenProjectNames,
+						),
 				),
 		);
 		this.registerView(
@@ -340,6 +349,31 @@ export default class IOTOTasksCenter extends Plugin {
 						this.app,
 						this.settings.tasksRootPath,
 						file,
+					);
+				}
+
+				return true;
+			},
+		});
+		this.addCommand({
+			id: 'itc-move-task-note-to-project',
+			name: t('command.moveTaskNoteToProject'),
+			checkCallback: (checking) => {
+				const file = this.app.workspace.getActiveFile();
+				if (
+					!file ||
+					!isTaskNoteFile(file, this.settings.tasksRootPath) ||
+					file.name === PROJECT_METADATA_FILE_NAME
+				) {
+					return false;
+				}
+
+				if (!checking) {
+					void moveTaskNoteToProject(
+						this.app,
+						this.settings.tasksRootPath,
+						file,
+						this.settings.hiddenProjectNames,
 					);
 				}
 
@@ -1620,6 +1654,32 @@ export default class IOTOTasksCenter extends Plugin {
 					file,
 					leaf,
 				);
+
+				// 跨项目移动是低频笔记级动作：独立菜单项放在两个菜单开关的提前 return
+				// 之前，保证「任务笔记右键设置项」在文件列表 / 标签页 ⋯ / 内部链接右键里
+				// 恒可用（[[Plan-20261205-113955]] §P2 ③）。
+				if (file.name !== PROJECT_METADATA_FILE_NAME) {
+					menu.addItem((item) =>
+						item
+							.setTitle(
+								t('view.iotoTaskView.noteMenu.moveToProject'),
+							)
+							.setIcon('folder-input')
+							.onClick(() => {
+								if (typeof menu.hide === 'function') {
+									menu.hide();
+								}
+								window.setTimeout(() => {
+									void moveTaskNoteToProject(
+										this.app,
+										this.settings.tasksRootPath,
+										file,
+										this.settings.hiddenProjectNames,
+									);
+								}, 50);
+							}),
+					);
+				}
 
 				if (
 					!this.settings.showTaskNoteCoreMenu &&

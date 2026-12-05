@@ -1164,6 +1164,33 @@ const en = {
 	'shortcutHelp.note.section.titleVsBody':
 		'Enter: body = new line, title = save and leave',
 	'shortcutHelp.note.section.tabBodyOnly': 'Tab is passed through in the body only',
+	'command.moveTaskNoteToProject': 'Move task note to another project',
+	'view.iotoTaskView.noteMenu.moveToProject': 'Move note to another project',
+	'moveTaskNoteToProject.picker.title': 'Choose target project',
+	'moveTaskNoteToProject.picker.placeholder': 'Search target project…',
+	'moveTaskNoteToProject.confirm.title': 'Confirm task note move',
+	'moveTaskNoteToProject.confirm.pathChange': 'Path: {0} → {1}',
+	'moveTaskNoteToProject.confirm.projectChange': 'Project: {0} → {1}',
+	'moveTaskNoteToProject.confirm.projectMulti': 'Project: {0} projects → 1 ({1})',
+	'moveTaskNoteToProject.confirm.outgoingTitle': 'Also update Project in linked notes',
+	'moveTaskNoteToProject.confirm.outgoingDesc':
+		'Select notes whose Project should also be changed to the target project. Only links resolving to existing files are listed.',
+	'moveTaskNoteToProject.confirm.outgoingEmpty': 'No linked notes found.',
+	'moveTaskNoteToProject.confirm.selectAll': 'Select all',
+	'moveTaskNoteToProject.confirm.clearAll': 'Clear',
+	'moveTaskNoteToProject.confirm.moveOnly': 'Move task note only',
+	'moveTaskNoteToProject.confirm.moveAndSync': 'Move and sync {0} notes',
+	'moveTaskNoteToProject.notice.rootMissing': 'Task root folder not found.',
+	'moveTaskNoteToProject.notice.notTaskNote': 'This file is not a task note.',
+	'moveTaskNoteToProject.notice.alreadyThere': 'The task note is already in this project.',
+	'moveTaskNoteToProject.notice.nameConflict': 'A file with the same name already exists in the target project.',
+	'moveTaskNoteToProject.notice.targetHidden': 'The target project is archived.',
+	'moveTaskNoteToProject.notice.targetNotFound': 'Target project not found.',
+	'moveTaskNoteToProject.notice.noCandidates': 'No available target projects. Create or unarchive a project first.',
+	'moveTaskNoteToProject.notice.failed': 'Failed to move task note: {0}',
+	'moveTaskNoteToProject.notice.partial': 'Moved to {0}; synced {1} linked notes, failed {2}: {3}',
+	'moveTaskNoteToProject.notice.successWithSync': 'Moved task note to {0}; synced {1} linked notes.',
+	'moveTaskNoteToProject.notice.success': 'Moved task note to {0}.',
 } as const;
 
 export default en;

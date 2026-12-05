@@ -53,7 +53,11 @@ export class QuadrantProjectPickerModal extends FuzzySuggestModal<QuadrantProjec
 	}
 
 	onClose(): void {
-		this.resolve(null);
+		// 核心 `FuzzySuggestModal.selectSuggestion` 是「先 close() 再 onChooseItem()」。
+		// Modal 无动画时 `onClose()` 同步触发，若在此立刻 resolve(null)，会把紧随其后的
+		// onChooseItem 选择结果吞掉（pick() 恒返回 null，表现为「选了项目却没反应」）。
+		// 延到微任务，让同步的 onChooseItem 先 resolve；取消路径仍正常拿到 null。
+		queueMicrotask(() => this.resolve(null));
 	}
 
 	private resolve(value: QuadrantProjectOption | null): void {

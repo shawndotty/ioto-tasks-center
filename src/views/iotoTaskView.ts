@@ -489,6 +489,8 @@ export class IOTOTaskView extends TextFileView {
 	};
 	/** 查看任务笔记的相关链接（[[Plan-20261103-103716]] §四.C6）：窄回调，不吃 settings。 */
 	readonly openTaskLinks: (taskPath: string) => void;
+	/** 把当前任务笔记移动到其他项目（由 plugin 注入，避免视图 import plugin 类）。 */
+	readonly moveTaskNoteToProject: (file: TFile) => Promise<void>;
 	/** 落盘 + 广播外观设置（≠ `applyAppearanceStyle`，那个只切类）。 */
 	readonly setAppearanceStyleSetting: (
 		style: TaskViewAppearanceStyle,
@@ -558,6 +560,7 @@ export class IOTOTaskView extends TextFileView {
 		},
 		openTaskLinks: (taskPath: string) => void,
 		setAppearanceStyleSetting: (style: TaskViewAppearanceStyle) => void,
+		moveTaskNoteToProject: (file: TFile) => Promise<void>,
 	) {
 		super(leaf);
 		this.allowNoFile = false;
@@ -574,6 +577,7 @@ export class IOTOTaskView extends TextFileView {
 		this.taskFileLinkPolicyProvider = taskFileLinkPolicyProvider;
 		this.openTaskLinks = openTaskLinks;
 		this.setAppearanceStyleSetting = setAppearanceStyleSetting;
+		this.moveTaskNoteToProject = moveTaskNoteToProject;
 
 		// 视图级热键：Mod+F（任务搜索）/ Mod+Enter（切换选中卡完成态）。
 		//
@@ -1009,6 +1013,13 @@ export class IOTOTaskView extends TextFileView {
 	canInsertEntryTemplate(): boolean { return canInsertEntryTemplate(this); }
 	async insertEntryTemplate(): Promise<void> { await insertEntryTemplate(this); }
 	async createEntryTemplateFromEntry(lines: readonly number[]): Promise<void> { await createEntryTemplateFromEntry(this, lines); }
+	canMoveToProject(): boolean {
+		return this.file !== null && this.supportsInlineEdit();
+	}
+	async moveCurrentTaskNoteToProject(): Promise<void> {
+		if (!this.file) return;
+		await this.moveTaskNoteToProject(this.file);
+	}
 	resolveCurrentProjectNames(): string[] { return resolveCurrentProjectNames(this); }
 	resolveCurrentSubject(): string { return resolveCurrentSubject(this); }
 	async runTask(): Promise<void> { await runTask(this); }

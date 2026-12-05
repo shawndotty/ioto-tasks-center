@@ -65,6 +65,9 @@ export interface NoteContextMenuOptions {
 	canInsertEntryTemplate: boolean;
 	/** 与命令面板 `itc-mark-all-tasks-done` 同一门禁（= `view.canMarkAllTasksDone()`） */
 	canMarkAllTasksDone: boolean;
+	/** 移动到其他项目：无文件 / 只读时置灰（不隐藏），避免「点了没反应」 */
+	canMoveToProject: boolean;
+	onMoveToProject: () => void;
 	/** 当前外观档（= `view.appearanceStyleProvider()`）：父项标题与「（当前）」后缀都用它 */
 	appearanceStyle: TaskViewAppearanceStyle;
 	onExportImage: () => void;
@@ -217,6 +220,14 @@ export function buildNoteContextMenu(
 			run: options.onMarkAllTasksDone,
 		});
 	}
+	// 低频笔记级动作：夹在「标记所有任务为完成」与「搜索任务」之间（计划 §P2 ②）。
+	// 🔴 置灰而非隐藏：无文件 / 只读态下也要解释「为什么不能移动」。
+	viewActions.push({
+		title: t('view.iotoTaskView.noteMenu.moveToProject'),
+		icon: 'folder-input',
+		disabled: !options.canMoveToProject,
+		run: options.onMoveToProject,
+	});
 	viewActions.push({
 		title: t('view.iotoTaskView.noteMenu.searchTasks'),
 		icon: 'search',
@@ -380,6 +391,8 @@ export function showNoteContextMenu(
 		exporting: view.isExporting,
 		canInsertEntryTemplate: view.canInsertEntryTemplate(),
 		canMarkAllTasksDone: view.canMarkAllTasksDone(),
+		canMoveToProject: view.canMoveToProject(),
+		onMoveToProject: () => void view.moveCurrentTaskNoteToProject(),
 		appearanceStyle: view.appearanceStyleProvider(),
 		onExportImage: () => void view.exportAsImage(),
 		onCopyImage: () => void view.copyImageToClipboard(),

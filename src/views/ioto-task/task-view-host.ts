@@ -451,6 +451,10 @@ export interface TaskViewHost extends Component {
 	/** 命令面板「复制任务视图图片到剪贴板」的同一实现（恒 PNG，桌面回退 Electron）。 */
 	copyImageToClipboard(): Promise<void>;
 	resolveCurrentProjectNames(): string[];
+	/** 任务笔记右键「移动到其他项目」门禁（无文件 / 只读 → 置灰，不隐藏）。 */
+	canMoveToProject(): boolean;
+	/** 任务笔记右键「移动到其他项目」执行（委派给 plugin 编排）。 */
+	moveCurrentTaskNoteToProject(): Promise<void>;
 	runTask(): Promise<void>;
 	canMarkAllTasksDone(): boolean;
 	markAllTasksDone(): Promise<void>;

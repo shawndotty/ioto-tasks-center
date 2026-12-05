@@ -1,4 +1,4 @@
-import { Menu, Notice } from 'obsidian';
+import { Menu, Notice, TFile } from 'obsidian';
 
 import type { IOTOTasksCenterView } from '../iotoTasksCenterView';
 import { t } from '../../lang/helpter';
@@ -8,6 +8,7 @@ import type {
 } from '../../tasks-center/types';
 
 import { TASK_PRIORITY_VALUES } from '../../tasks-center/task-priority';
+import { moveTaskNoteToProject } from '../../tasks-center/task-note-project-move';
 import type { TaskCreationType } from '../../tasks-center/task-template-config';
 import type { TaskListTimeFilter } from '../../settings';
 import { TaskNameModal } from '../../ui/taskNameModal';
@@ -400,6 +401,28 @@ export function showTaskPriorityMenu(
 		}),
 	);
 	menu.addSeparator();
+
+	// 把当前任务笔记移动到其他项目（[[Plan-20261205-113955]] §P2 ③）。
+	// 文件列表 / 标签页 ⋯ / 内部链接右键的同名入口在 main.ts 的 file-menu 事件里，
+	// 两处只做「拿文件 → 调同一个 orchestrator」，不在这里复制写盘逻辑。
+	const noteFile = view.app.vault.getAbstractFileByPath(task.path);
+	if (noteFile instanceof TFile) {
+		menu.addItem((item) =>
+			item
+				.setTitle(t('view.iotoTaskView.noteMenu.moveToProject'))
+				.onClick(() => {
+					runMenuAction(() => {
+						void moveTaskNoteToProject(
+							view.app,
+							view.getTasksRootPath(),
+							noteFile,
+							view.getHiddenProjectNames(),
+						);
+					});
+				}),
+		);
+		menu.addSeparator();
+	}
 
 	menu.addItem((item) => {
 		item.setTitle(t('view.taskMenu.addSubtask'));

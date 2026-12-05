@@ -102,6 +102,8 @@ function baseOptions(overrides = {}) {
 		exporting: false,
 		canInsertEntryTemplate: true,
 		canMarkAllTasksDone: true,
+		canMoveToProject: true,
+		onMoveToProject: () => {},
 		onExportImage: () => {},
 		onCopyImage: () => {},
 		onInsertEntryTemplate: () => {},
@@ -117,12 +119,12 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // ---- 菜单构造（19 条） ----
 
-test('未标记、无优先级：顶层 12 项 + 5 分隔线（含折叠组、视图动作组与主题组）', () => {
+test('未标记、无优先级：顶层 13 项 + 5 分隔线（含折叠组、视图动作组与主题组）', () => {
 	const menu = createFakeMenu();
 	buildNoteContextMenu(menu, baseOptions());
 
 	const entries = entriesOf(menu);
-	assert.equal(entries.length, 12);
+	assert.equal(entries.length, 13);
 	assert.equal(menu.items.filter((entry) => entry.separator).length, 5);
 	assert.deepEqual(
 		entries.map((entry) => entry.title),
@@ -136,6 +138,7 @@ test('未标记、无优先级：顶层 12 项 + 5 分隔线（含折叠组、�
 			'Copy as image',
 			'Insert entry template',
 			'Mark all tasks as done',
+			'Move note to another project',
 			'Search tasks',
 			'Task view & priority matrix theme: Glass',
 			'Delete current task note',
@@ -199,7 +202,7 @@ test('无 setSubmenu 且无优先级：标题项禁用 + 平铺 4 档', () => {
 	buildNoteContextMenu(menu, baseOptions({ priority: null }));
 
 	const entries = entriesOf(menu);
-	assert.equal(entries.length, 21);
+	assert.equal(entries.length, 22);
 	assert.equal(menu.items.filter((entry) => entry.separator).length, 5);
 	assert.deepEqual(
 		entries.map((entry) => entry.title),
@@ -217,6 +220,7 @@ test('无 setSubmenu 且无优先级：标题项禁用 + 平铺 4 档', () => {
 			'Copy as image',
 			'Insert entry template',
 			'Mark all tasks as done',
+			'Move note to another project',
 			'Search tasks',
 			'Task view & priority matrix theme: Glass',
 			'Glass (current)',
@@ -235,7 +239,7 @@ test('无 setSubmenu 且已设优先级：平铺取消项与 4 档', () => {
 	buildNoteContextMenu(menu, baseOptions({ priority: 2 }));
 
 	const entries = entriesOf(menu);
-	assert.equal(entries.length, 22);
+	assert.equal(entries.length, 23);
 	assert.equal(menu.items.filter((entry) => entry.separator).length, 6);
 	assert.deepEqual(
 		entries.map((entry) => entry.title),
@@ -254,6 +258,7 @@ test('无 setSubmenu 且已设优先级：平铺取消项与 4 档', () => {
 			'Copy as image',
 			'Insert entry template',
 			'Mark all tasks as done',
+			'Move note to another project',
 			'Search tasks',
 			'Task view & priority matrix theme: Glass',
 			'Glass (current)',
@@ -325,7 +330,7 @@ test('无续写区：只隐藏续写项，Section 项仍在', () => {
 	buildNoteContextMenu(menu, baseOptions({ hasContinuations: false }));
 
 	const titles = entriesOf(menu).map((entry) => entry.title);
-	assert.equal(titles.length, 11);
+	assert.equal(titles.length, 12);
 	assert.equal(menu.items.filter((entry) => entry.separator).length, 5);
 	assert.ok(!titles.includes('Collapse / expand all continuations'));
 	assert.ok(titles.includes('Collapse / expand all sections'));
@@ -336,13 +341,13 @@ test('无 Section：只隐藏 Section 项，续写项仍在', () => {
 	buildNoteContextMenu(menu, baseOptions({ hasSections: false }));
 
 	const titles = entriesOf(menu).map((entry) => entry.title);
-	assert.equal(titles.length, 11);
+	assert.equal(titles.length, 12);
 	assert.equal(menu.items.filter((entry) => entry.separator).length, 5);
 	assert.ok(!titles.includes('Collapse / expand all sections'));
 	assert.ok(titles.includes('Collapse / expand all continuations'));
 });
 
-test('两者都不可用：折叠组整组消失、视图动作组与主题组仍在（10 项 + 4 分隔线）', () => {
+test('两者都不可用：折叠组整组消失、视图动作组与主题组仍在（11 项 + 4 分隔线）', () => {
 	const menu = createFakeMenu();
 	buildNoteContextMenu(
 		menu,
@@ -359,6 +364,7 @@ test('两者都不可用：折叠组整组消失、视图动作组与主题组�
 		'Copy as image',
 		'Insert entry template',
 		'Mark all tasks as done',
+		'Move note to another project',
 		'Search tasks',
 		'---',
 		'Task view & priority matrix theme: Glass',
@@ -416,24 +422,25 @@ test('折叠组后紧跟视图动作组：折叠组夹在核心任务与视图�
 
 // ---- 视图动作组（7 条，[[Plan-20261103-155712]] C4） ----
 
-test('N1 视图动作组：五项相邻，顺序为导图→复制→插入模板→标记全部→搜索，上下各一条分隔线', () => {
+test('N1 视图动作组：六项相邻，顺序为导图→复制→插入模板→标记全部→移动→搜索，上下各一条分隔线', () => {
 	const menu = createFakeMenu();
 	buildNoteContextMenu(menu, baseOptions());
 
 	const titles = titlesOf(menu);
 	const exportIndex = titles.indexOf('Export as image');
-	assert.deepEqual(titles.slice(exportIndex - 1, exportIndex + 6), [
+	assert.deepEqual(titles.slice(exportIndex - 1, exportIndex + 7), [
 		'---',
 		'Export as image',
 		'Copy as image',
 		'Insert entry template',
 		'Mark all tasks as done',
+		'Move note to another project',
 		'Search tasks',
 		'---',
 	]);
 });
 
-test('N2 视图动作组：图标分别为 image-down / clipboard-copy / layout-template / check / search', () => {
+test('N2 视图动作组：图标分别为 image-down / clipboard-copy / layout-template / check / folder-input / search', () => {
 	const menu = createFakeMenu();
 	buildNoteContextMenu(menu, baseOptions());
 
@@ -446,6 +453,10 @@ test('N2 视图动作组：图标分别为 image-down / clipboard-copy / layout-
 	assert.equal(
 		entryByTitle(menu, 'Mark all tasks as done').item.icon,
 		'check',
+	);
+	assert.equal(
+		entryByTitle(menu, 'Move note to another project').item.icon,
+		'folder-input',
 	);
 	assert.equal(entryByTitle(menu, 'Search tasks').item.icon, 'search');
 	assert.equal(entryByTitle(menu, 'Task view & priority matrix theme: Glass').item.icon, 'palette');
@@ -493,6 +504,7 @@ test('N4 exporting 置灰：导出 / 复制随 exporting 翻转，插入 / 标�
 		'Copy as image',
 		'Insert entry template',
 		'Mark all tasks as done',
+		'Move note to another project',
 		'Search tasks',
 		'Task view & priority matrix theme: Glass',
 	]) {
@@ -500,12 +512,13 @@ test('N4 exporting 置灰：导出 / 复制随 exporting 翻转，插入 / 标�
 	}
 });
 
-test('N5 点击视图动作五项：各自回调恰好一次（延迟执行）', async () => {
+test('N5 点击视图动作六项：各自回调恰好一次（延迟执行）', async () => {
 	const calls = {
 		exportImage: 0,
 		copyImage: 0,
 		insertTemplate: 0,
 		markAll: 0,
+		moveToProject: 0,
 		search: 0,
 	};
 	const menu = createFakeMenu();
@@ -516,6 +529,7 @@ test('N5 点击视图动作五项：各自回调恰好一次（延迟执行）',
 			onCopyImage: () => (calls.copyImage += 1),
 			onInsertEntryTemplate: () => (calls.insertTemplate += 1),
 			onMarkAllTasksDone: () => (calls.markAll += 1),
+			onMoveToProject: () => (calls.moveToProject += 1),
 			onSearchTasks: () => (calls.search += 1),
 		}),
 	);
@@ -524,12 +538,14 @@ test('N5 点击视图动作五项：各自回调恰好一次（延迟执行）',
 	entryByTitle(menu, 'Copy as image').item.click();
 	entryByTitle(menu, 'Insert entry template').item.click();
 	entryByTitle(menu, 'Mark all tasks as done').item.click();
+	entryByTitle(menu, 'Move note to another project').item.click();
 	entryByTitle(menu, 'Search tasks').item.click();
 	assert.deepEqual(calls, {
 		exportImage: 0,
 		copyImage: 0,
 		insertTemplate: 0,
 		markAll: 0,
+		moveToProject: 0,
 		search: 0,
 	});
 	await wait(80);
@@ -538,6 +554,7 @@ test('N5 点击视图动作五项：各自回调恰好一次（延迟执行）',
 		copyImage: 1,
 		insertTemplate: 1,
 		markAll: 1,
+		moveToProject: 1,
 		search: 1,
 	});
 });
@@ -566,7 +583,8 @@ test('N7 位置约束：新项紧跟插入模板，「搜索任务」仍压视�
 	const titles = entriesOf(menu).map((entry) => entry.title);
 	const insertIndex = titles.indexOf('Insert entry template');
 	assert.equal(titles.indexOf('Mark all tasks as done'), insertIndex + 1);
-	assert.equal(titles.indexOf('Search tasks'), insertIndex + 2);
+	assert.equal(titles.indexOf('Move note to another project'), insertIndex + 2);
+	assert.equal(titles.indexOf('Search tasks'), insertIndex + 3);
 	// 两个写盘项都必须排在「删除当前任务」之前（搜索压尾规则的实质）；
 	// 搜索之后只剩主题组（只写插件设置）与删除，末项仍是删除。
 	const rawTitles = titlesOf(menu);
@@ -574,6 +592,25 @@ test('N7 位置约束：新项紧跟插入模板，「搜索任务」仍压视�
 	assert.equal(rawTitles[searchIndex + 1], '---');
 	assert.equal(rawTitles[searchIndex + 2], 'Task view & priority matrix theme: Glass');
 	assert.equal(rawTitles[rawTitles.length - 1], 'Delete current task note');
+});
+
+test('N8 canMoveToProject=false：移动项置灰而非隐藏，删除仍居末位', () => {
+	const menu = createFakeMenu();
+	buildNoteContextMenu(menu, baseOptions({ canMoveToProject: false }));
+
+	const rawTitles = titlesOf(menu);
+	assert.ok(rawTitles.includes('Move note to another project'));
+	assert.equal(
+		entryByTitle(menu, 'Move note to another project').item.disabled,
+		true,
+	);
+	assert.equal(rawTitles[rawTitles.length - 1], 'Delete current task note');
+	for (let i = 1; i < rawTitles.length; i += 1) {
+		assert.ok(
+			!(rawTitles[i] === '---' && rawTitles[i - 1] === '---'),
+			`consecutive separators at ${i}`,
+		);
+	}
 });
 
 // ---- 主题组（4 条，[[Plan-20261104-130657]] §5.4） ----
