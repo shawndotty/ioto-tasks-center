@@ -152,23 +152,15 @@ export function onEditorEnter(
 	return true;
 }
 
+/**
+ * 编辑态空文档按 Backspace：吞掉，不删条目（[[Research-20261205-110453]]）。
+ * 用户删空描述是为了从头重写，不是删条目；删条目走选择态两步确认 /
+ * 工具栏 / 右键 / 卡片动作按钮。返回 true 让宿主 preventDefault + stopPropagation，
+ * 不调 runLineAction → 编辑器不销毁、editingLine 保持，光标停在空文档可继续输入。
+ */
 export function onEditorDeleteEmpty(view: TaskViewHost): boolean {
-	const line = view.editingLine;
-	if (line === null) {
-		return false;
-	}
-	const originalLine = view.editingOriginalLine;
-	window.setTimeout(() => {
-		void runLineAction(
-			view,
-			line,
-			originalLine,
-			() => '',
-			line > 0 ? line - 1 : null,
-			{ swallowContinuations: true, animateRecentSwap: true },
-		);
-	}, 0);
-	return true;
+	// 宿主仅在 doc.length===0 且卡片编辑态时调用；防御性保留编辑态守卫。
+	return isCardEditing(view.editingKind) && view.editingLine !== null;
 }
 
 export function onEditorIndent(view: TaskViewHost, delta: number): boolean {
