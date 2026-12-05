@@ -233,13 +233,14 @@ export async function moveTaskNoteToProject(
 		return;
 	}
 
+	const currentProject = file.parent?.name ?? '';
 	const visibleProjects = filterHiddenProjectEntries(
 		listing.projects,
 		hiddenProjectNames,
 	);
-	const candidates: QuadrantProjectOption[] = visibleProjects.map(
-		(project) => ({ name: project.name }),
-	);
+	const candidates: QuadrantProjectOption[] = visibleProjects
+		.filter((project) => project.name !== currentProject)
+		.map((project) => ({ name: project.name }));
 	if (candidates.length === 0) {
 		new Notice(t('moveTaskNoteToProject.notice.noCandidates'));
 		return;
@@ -253,7 +254,6 @@ export async function moveTaskNoteToProject(
 	).pick();
 	if (!picked) return;
 
-	const currentProject = file.parent?.name ?? '';
 	const sharedInput: PlanTaskNoteMoveInput = {
 		sourcePath: file.path,
 		basename: file.basename,
