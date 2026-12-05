@@ -8739,12 +8739,14 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 	}
 }
 
-/* 删除确认第三按钮「同时删除笔记」：次级描边，不抢 `.is-confirm` 的实心主位。
-   放在主题覆盖块之后，选择器提到 0,3,0 才不会被 simple / morandi 的
-   `.ioto-task-view.is-simple .ioto-task-view__delete-confirm-btn` 盖掉（Plan-20261205-200823 P4）。 */
+/* 删除确认第三按钮「同时删除笔记」：与「取消」同级的次级实心按钮，不抢 `.is-confirm`
+   的 accent 主位。必须显式写 background（不能留 transparent，否则看起来像纯文字），
+   且选择器提到 0,3,0 才不会被 simple / morandi 的
+   `.ioto-task-view.is-simple .ioto-task-view__delete-confirm-btn` 盖掉（Plan-20261205-200823 P4）。
+   2026-12-05 修复背景透明：Report-20261205-202736。 */
 .ioto-task-view .ioto-task-view__delete-confirm-btn.is-delete-note {
-	background: transparent;
-	color: var(--text-muted);
+	background: var(--interactive-normal);
+	color: var(--text-normal);
 	border-color: var(--background-modifier-border);
 }
 
