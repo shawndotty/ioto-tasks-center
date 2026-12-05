@@ -1974,6 +1974,7 @@ button:not(.clickable-icon).ioto-tasks-center__status-checklist-popover-item {
 
 .ioto-tasks-center__move-outlinks-item {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
 	padding: 6px 8px;
@@ -1983,6 +1984,14 @@ button:not(.clickable-icon).ioto-tasks-center__status-checklist-popover-item {
 
 .ioto-tasks-center__move-outlinks-item:hover {
 	background-color: var(--background-modifier-hover);
+}
+
+/* 成果出链的类型标签：小字弱强调，与路径留间距；窄屏允许整行换行。 */
+.ioto-tasks-center__move-outcome-tag {
+	margin-inline-start: 4px;
+	font-size: 0.85em;
+	color: var(--text-muted);
+	white-space: nowrap;
 }
 
 .ioto-tasks-center__manage-categories-modal {

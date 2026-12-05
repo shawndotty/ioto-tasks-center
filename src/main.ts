@@ -304,6 +304,7 @@ export default class IOTOTasksCenter extends Plugin {
 							this.settings.tasksRootPath,
 							file,
 							this.settings.hiddenProjectNames,
+							this.settings.outcomeRootPath,
 						),
 				),
 		);
@@ -374,6 +375,7 @@ export default class IOTOTasksCenter extends Plugin {
 						this.settings.tasksRootPath,
 						file,
 						this.settings.hiddenProjectNames,
+						this.settings.outcomeRootPath,
 					);
 				}
 
@@ -1675,6 +1677,7 @@ export default class IOTOTasksCenter extends Plugin {
 										this.settings.tasksRootPath,
 										file,
 										this.settings.hiddenProjectNames,
+										this.settings.outcomeRootPath,
 									);
 								}, 50);
 							}),

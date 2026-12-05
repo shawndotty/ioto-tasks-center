@@ -7,7 +7,7 @@
  * 原子整块替换成单值。`Subject` / `Plan` 保留；出链默认不勾。
  */
 
-import { Notice, TFile, type App } from 'obsidian';
+import { Notice, TFile, TFolder, type App } from 'obsidian';
 
 import { t, type TranslationKey } from '../lang/helpter';
 import { MoveTaskNoteToProjectModal } from '../ui/moveTaskNoteToProjectModal';
@@ -50,6 +50,24 @@ export interface PlanTaskNoteMoveInput {
 	resolvedLinks?: Record<string, Record<string, number>>;
 	/** 源文件 frontmatter 里的 `Project` 现值（多值提示用）。 */
 	previousProjectValues?: readonly string[];
+	/** `settings.outcomeRootPath`，成果根；为空表示不识别任何成果出链。 */
+	outcomeRootPath: string;
+	/** 以候选 `targetPath` 为键的 `getAbstractFileByPath(...) !== null` 预查结果。 */
+	outcomeTargetExists?: Record<string, boolean>;
+}
+
+/** 命中成果根的出链：算好迁移目标与冲突标记，供编排层搬到目标项目。 */
+export interface OutgoingOutcome {
+	/** 出链原路径。 */
+	path: string;
+	/** 父文件夹名（成果类型）；成果直接躺项目根下时为 ''。 */
+	outcomeType: string;
+	/** `<成果根>/<目标项目>/<原类型及子层级>/<文件名>`；无类型时为 ''。 */
+	targetPath: string;
+	/** 需确保存在的类型文件夹；无类型时为 ''。 */
+	folderPath: string;
+	/** 目标路径已有同名文件。 */
+	conflict: boolean;
 }
 
 export interface TaskNoteMovePlan {
@@ -66,6 +84,8 @@ export interface TaskNoteMovePlan {
 	projectValues: string[];
 	previousProjectValues: string[];
 	outgoingLinks: string[];
+	/** 成果类出链清单（与 `outgoingLinks` 同路径口径）。 */
+	outgoingOutcomes: OutgoingOutcome[];
 }
 
 const ERROR_NOTICE_KEYS: Record<TaskNoteMoveErrorCode, TranslationKey> = {
@@ -140,6 +160,49 @@ function collectOutgoingLinks(
 	return [...paths].sort();
 }
 
+/**
+ * 从出链里挑出落在成果根下的笔记，算好搬移目标（决策 1/2）。
+ *
+ * 用 `parts.slice(1)` 保留类型下的历史子文件夹层级；文件名原样保留。
+ * 纯函数不碰 `app`，冲突只接收 `targetExists` 这张布尔表。
+ */
+function collectOutgoingOutcomes(
+	paths: readonly string[],
+	outcomeRootPath: string,
+	targetProject: string,
+	targetExists: Readonly<Record<string, boolean>>,
+): OutgoingOutcome[] {
+	const root = normalizeVaultPath(outcomeRootPath);
+	if (!root) return [];
+
+	const outcomes: OutgoingOutcome[] = [];
+	for (const path of paths) {
+		if (!isPathInsideRoot(path, root)) continue;
+		const rel = normalizeVaultPath(path).slice(root.length + 1);
+		const parts = rel.split('/');
+		if (parts.length < 3) {
+			// 成果直接躺在项目根下，无类型文件夹：只改属性 + 提示，不物理搬移。
+			outcomes.push({
+				path,
+				outcomeType: '',
+				targetPath: '',
+				folderPath: '',
+				conflict: false,
+			});
+			continue;
+		}
+		const targetPath = `${root}/${targetProject}/${parts.slice(1).join('/')}`;
+		outcomes.push({
+			path,
+			outcomeType: parts[1] ?? '',
+			targetPath,
+			folderPath: `${root}/${targetProject}/${parts.slice(1, -1).join('/')}`,
+			conflict: targetExists[targetPath] === true,
+		});
+	}
+	return outcomes;
+}
+
 /** 纯逻辑：算好路径 / 新文件名 / 属性补丁 / 出链清单 / 错误码，全程只读。 */
 export function planTaskNoteMove(
 	input: PlanTaskNoteMoveInput,
@@ -151,6 +214,12 @@ export function planTaskNoteMove(
 	const currentProject = input.currentProject.trim();
 	const previousProjectValues = [...(input.previousProjectValues ?? [])];
 	const outgoingLinks = collectOutgoingLinks(input);
+	const outgoingOutcomes = collectOutgoingOutcomes(
+		outgoingLinks,
+		input.outcomeRootPath,
+		targetProject,
+		input.outcomeTargetExists ?? {},
+	);
 
 	const taskType = inferTaskType(basename, currentProject);
 	const fileName = rebuildTaskFileName(
@@ -173,6 +242,7 @@ export function planTaskNoteMove(
 		projectValues: [targetProject],
 		previousProjectValues,
 		outgoingLinks,
+		outgoingOutcomes,
 	};
 
 	// 源文件门禁与根配置优先；随后 `target-same` / `name-conflict` 优先于
@@ -226,6 +296,7 @@ export async function moveTaskNoteToProject(
 	tasksRootPath: string,
 	file: TFile,
 	hiddenProjectNames: readonly string[] = [],
+	outcomeRootPath: string,
 ): Promise<void> {
 	const listing = listProjectFolders(app, tasksRootPath);
 	if (listing.status !== 'success') {
@@ -266,6 +337,7 @@ export async function moveTaskNoteToProject(
 		targetExists: false,
 		resolvedLinks: app.metadataCache.resolvedLinks,
 		previousProjectValues: readProjectValues(app, file),
+		outcomeRootPath,
 	};
 
 	// 第一遍先拿目标路径判同名；`target-same` 不弹确认、直接 no-op Notice。
@@ -274,10 +346,19 @@ export async function moveTaskNoteToProject(
 		new Notice(t('moveTaskNoteToProject.notice.alreadyThere'));
 		return;
 	}
+	// 候选成果的目标路径不依赖任务笔记自身同名判定，先用第一遍 plan 的结果预查冲突，
+	// 让两次 plan 的 `conflict` 一致（Research §4.2：纯函数只收布尔表）。
+	const outcomeTargetExists: Record<string, boolean> = {};
+	for (const outcome of plan.outgoingOutcomes) {
+		if (!outcome.targetPath) continue;
+		outcomeTargetExists[outcome.targetPath] =
+			app.vault.getAbstractFileByPath(outcome.targetPath) !== null;
+	}
 	plan = planTaskNoteMove({
 		...sharedInput,
 		targetExists:
 			app.vault.getAbstractFileByPath(plan.targetPath) !== null,
+		outcomeTargetExists,
 	});
 	if (plan.code) {
 		new Notice(t(ERROR_NOTICE_KEYS[plan.code]));
@@ -314,7 +395,9 @@ export async function moveTaskNoteToProject(
 	}
 
 	let synced = 0;
+	let migrated = 0;
 	const failed: string[] = [];
+	const skippedNoType: string[] = [];
 	for (const path of choice.selectedOutlinks) {
 		const outlinkFile = app.vault.getAbstractFileByPath(path);
 		if (!(outlinkFile instanceof TFile)) {
@@ -322,16 +405,80 @@ export async function moveTaskNoteToProject(
 			continue;
 		}
 		try {
-			await rewriteTaskFrontmatter(app, outlinkFile, (content) =>
+			let target: TFile = outlinkFile;
+			const outcome = plan.outgoingOutcomes.find((o) => o.path === path);
+			if (outcome) {
+				// 决策 2：冲突判定先于 mkdir / rename，绝不覆盖目标同名成果。
+				if (outcome.conflict) {
+					failed.push(path);
+					continue;
+				}
+				if (outcome.outcomeType) {
+					const folder = app.vault.getAbstractFileByPath(outcome.folderPath);
+					if (!(folder instanceof TFolder)) {
+						await app.vault.adapter.mkdir(outcome.folderPath);
+					}
+					try {
+						await app.fileManager.renameFile(outlinkFile, outcome.targetPath);
+					} catch {
+						failed.push(path);
+						continue;
+					}
+					const movedOutcome = app.vault.getAbstractFileByPath(outcome.targetPath);
+					if (!(movedOutcome instanceof TFile)) {
+						failed.push(path);
+						continue;
+					}
+					target = movedOutcome;
+				} else {
+					// 决策 1：成果直接躺项目根下、无类型 → 只改属性 + 提示，不物理搬移。
+					skippedNoType.push(path);
+				}
+			}
+			// 先 rename 成功、再改 Project，避免「属性已指向新项目、文件还在旧项目」脏状态。
+			await rewriteTaskFrontmatter(app, target, (content) =>
 				upsertListPropertyValues(content, 'Project', plan.projectValues),
 			);
-			synced += 1;
+			if (outcome) migrated += 1;
+			else synced += 1;
 		} catch {
 			failed.push(path);
 		}
 	}
 
-	if (failed.length > 0) {
+	// 只要本次勾选含成果，就用带迁移计数的文案；否则沿用原文案与参数个数。
+	const selectedOutcomeCount = plan.outgoingOutcomes.filter((o) =>
+		choice.selectedOutlinks.includes(o.path),
+	).length;
+	const noTypeSuffix =
+		skippedNoType.length > 0
+			? t('moveTaskNoteToProject.notice.outcomeNoTypeSkipped', [
+					String(skippedNoType.length),
+				])
+			: '';
+	if (selectedOutcomeCount > 0) {
+		if (failed.length > 0) {
+			new Notice(
+				t('moveTaskNoteToProject.notice.partialWithOutcomes', [
+					picked.name,
+					String(synced),
+					String(migrated),
+					String(failed.length),
+					failed.join(', '),
+					noTypeSuffix,
+				]),
+			);
+		} else {
+			new Notice(
+				t('moveTaskNoteToProject.notice.successWithOutcomes', [
+					picked.name,
+					String(synced),
+					String(migrated),
+					noTypeSuffix,
+				]),
+			);
+		}
+	} else if (failed.length > 0) {
 		new Notice(
 			t('moveTaskNoteToProject.notice.partial', [
 				picked.name,

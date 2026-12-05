@@ -425,6 +425,7 @@ export function showTaskPriorityMenu(
 							view.getTasksRootPath(),
 							noteFile,
 							view.getHiddenProjectNames(),
+							view.getOutcomeRootPath(),
 						);
 					});
 				}),

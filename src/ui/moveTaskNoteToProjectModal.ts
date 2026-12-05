@@ -14,6 +14,15 @@ import { ButtonComponent, Modal, type App } from 'obsidian';
 import { t } from '../lang/helpter';
 
 /** 只依赖纯逻辑层的输出形状，避免 Modal 反向 import 编排模块造成值级环。 */
+/** 与编排层 `OutgoingOutcome` 同形状；只复制字段，不 import 编排模块。 */
+export interface OutgoingOutcomeView {
+	path: string;
+	outcomeType: string;
+	targetPath: string;
+	folderPath: string;
+	conflict: boolean;
+}
+
 export interface MoveTaskNoteToProjectPlanView {
 	sourcePath: string;
 	targetPath: string;
@@ -22,6 +31,7 @@ export interface MoveTaskNoteToProjectPlanView {
 	projectValues: string[];
 	previousProjectValues: string[];
 	outgoingLinks: string[];
+	outgoingOutcomes: OutgoingOutcomeView[];
 }
 
 export interface MoveTaskNoteToProjectModalOptions {
@@ -131,6 +141,16 @@ export class MoveTaskNoteToProjectModal extends Modal {
 					this.refreshSyncButtonText();
 				});
 				labelEl.createSpan({ text: path });
+				const outcome = plan.outgoingOutcomes.find((o) => o.path === path);
+				if (outcome?.outcomeType) {
+					labelEl.createSpan({
+						cls: 'ioto-tasks-center__move-outcome-tag',
+						text: t(
+							'moveTaskNoteToProject.confirm.outgoingOutcomeTag',
+							[outcome.outcomeType],
+						),
+					});
+				}
 				this.checkboxes.set(path, checkbox);
 			}
 		}
@@ -167,10 +187,18 @@ export class MoveTaskNoteToProjectModal extends Modal {
 	}
 
 	private refreshSyncButtonText(): void {
+		const outcomeCount = this.options.plan.outgoingOutcomes.filter(
+			(o) => o.targetPath && this.checked.has(o.path),
+		).length;
 		this.syncButton?.setButtonText(
-			t('moveTaskNoteToProject.confirm.moveAndSync', [
-				String(this.checked.size),
-			]),
+			outcomeCount > 0
+				? t('moveTaskNoteToProject.confirm.moveAndSyncWithOutcomes', [
+						String(this.checked.size),
+						String(outcomeCount),
+					])
+				: t('moveTaskNoteToProject.confirm.moveAndSync', [
+						String(this.checked.size),
+					]),
 		);
 	}
 

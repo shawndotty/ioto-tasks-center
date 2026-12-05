@@ -27,6 +27,8 @@ function baseInput(overrides = {}) {
 		targetProject: 'B',
 		projectNames: ['A', 'B', 'C'],
 		targetExists: false,
+		outcomeRootPath: '4-成果',
+		outcomeTargetExists: {},
 		...overrides,
 	};
 }
@@ -207,4 +209,79 @@ test('sourcePath / tasksRootPath 带反斜杠与尾斜杠时归一化后再判�
 	assert.equal(plan.ok, true);
 	assert.equal(plan.sourcePath, '3-任务/A/A-主题-开发.md');
 	assert.equal(plan.targetPath, '3-任务/B/B-主题-开发.md');
+});
+
+// ---- 成果出链元数据（Plan-20261205-173820 §P0；编排搬迁走真机） ----
+
+function withOutgoingOutcomes(paths, overrides = {}) {
+	const source = '3-任务/A/A-主题-开发.md';
+	return baseInput({
+		resolvedLinks: {
+			[source]: Object.fromEntries(paths.map((p) => [p, 1])),
+		},
+		...overrides,
+	});
+}
+
+test('成果出链：标准 4-成果/项目/类型/文件 → 算出类型、搬移目标与类型文件夹', () => {
+	const path = '4-成果/A/Research/X.md';
+	const plan = planTaskNoteMove(withOutgoingOutcomes([path]));
+	assert.deepEqual(plan.outgoingOutcomes, [
+		{
+			path,
+			outcomeType: 'Research',
+			targetPath: '4-成果/B/Research/X.md',
+			folderPath: '4-成果/B/Research',
+			conflict: false,
+		},
+	]);
+});
+
+test('成果出链：2-输出 等根外路径不进成果清单，但仍留在普通出链里', () => {
+	const path = '2-输出/A/草稿.md';
+	const plan = planTaskNoteMove(withOutgoingOutcomes([path]));
+	assert.deepEqual(plan.outgoingOutcomes, []);
+	assert.deepEqual(plan.outgoingLinks, [path]);
+});
+
+test('成果出链：成果直接放项目根下（parts<3）→ 无类型、无搬移目标', () => {
+	const path = '4-成果/A/X.md';
+	const plan = planTaskNoteMove(withOutgoingOutcomes([path]));
+	assert.deepEqual(plan.outgoingOutcomes, [
+		{ path, outcomeType: '', targetPath: '', folderPath: '', conflict: false },
+	]);
+});
+
+test('成果出链：类型下含子文件夹 → 保留原层级', () => {
+	const path = '4-成果/A/报告/子目录/X.md';
+	const plan = planTaskNoteMove(withOutgoingOutcomes([path]));
+	assert.equal(plan.outgoingOutcomes[0].outcomeType, '报告');
+	assert.equal(plan.outgoingOutcomes[0].targetPath, '4-成果/B/报告/子目录/X.md');
+	assert.equal(plan.outgoingOutcomes[0].folderPath, '4-成果/B/报告/子目录');
+});
+
+test('成果出链：outcomeTargetExists 命中目标 → conflict=true', () => {
+	const path = '4-成果/A/Research/X.md';
+	const plan = planTaskNoteMove(
+		withOutgoingOutcomes([path], {
+			outcomeTargetExists: { '4-成果/B/Research/X.md': true },
+		}),
+	);
+	assert.equal(plan.outgoingOutcomes[0].conflict, true);
+});
+
+test('成果出链：自定义 outcomeRootPath → 识别与搬移目标都走自定义根', () => {
+	const path = '我的成果/A/Report/Y.md';
+	const plan = planTaskNoteMove(
+		withOutgoingOutcomes([path], { outcomeRootPath: '我的成果' }),
+	);
+	assert.deepEqual(plan.outgoingOutcomes, [
+		{
+			path,
+			outcomeType: 'Report',
+			targetPath: '我的成果/B/Report/Y.md',
+			folderPath: '我的成果/B/Report',
+			conflict: false,
+		},
+	]);
 });
