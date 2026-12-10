@@ -757,6 +757,8 @@ const zhTW = {
 	'command.searchTaskView': '在任務視圖中搜尋',
 	'command.toggleAllContinuationFolds': '摺疊 / 展開全部續寫區',
 	'command.toggleAllSubtaskFolds': '摺疊 / 展開全部子任務',
+	'command.collapseAllSubtasks': '摺疊全部子任務',
+	'command.expandAllSubtasks': '展開全部子任務',
 	'command.toggleAllSectionFolds': '摺疊 / 展開全部 Section',
 	'command.exportTaskViewImage': '匯出任務檢視為圖片',
 	'command.copyTaskViewImage': '複製任務檢視圖片到剪貼簿',

@@ -13,18 +13,24 @@ const { renderTaskTabs } = await jiti.import(
 );
 const en = (await jiti.import('../src/lang/locale/en.ts')).default;
 
-test('regular tabs show the batch edit button before presentation settings', () => {
+test('regular tabs show batch edit, all-subtask-fold and presentation settings in order', () => {
 	const container = new FakeElement();
 	renderTaskTabs(createView(), container);
 
 	const settings = container.children[0].children[1];
-	const [batchEditButton, settingsButton] = settings.children;
+	const [batchEditButton, foldButton, settingsButton] = settings.children;
 
 	assert.equal(batchEditButton.cls, 'ioto-tasks-center__tab-batch-edit-button');
 	assert.equal(batchEditButton.type, 'button');
 	assert.ok(batchEditButton.ariaLabel);
 	assert.equal(batchEditButton.title, batchEditButton.ariaLabel);
 	assert.equal(batchEditButton.iconName, 'check-square');
+	assert.equal(
+		foldButton.cls,
+		'ioto-tasks-center__tab-all-subtask-fold-button',
+	);
+	assert.equal(foldButton.type, 'button');
+	assert.equal(foldButton.disabled, true);
 	assert.equal(settingsButton.cls, 'ioto-tasks-center__tab-settings-button');
 });
 
@@ -36,7 +42,7 @@ test('batch edit button delegates to the existing toggle and settings still open
 	const settings = container.children[0].children[1];
 	settings.children[0].listeners.click();
 	const event = { source: 'settings-button' };
-	settings.children[1].listeners.click(event);
+	settings.children[2].listeners.click(event);
 
 	assert.equal(view.toggleCalls, 1);
 	assert.equal(view.settingsEvent, event);
@@ -47,7 +53,7 @@ test('batch edit button stays visible in batch mode and becomes an active x togg
 	renderTaskTabs(createView({ isBatchEditMode: true }), container);
 
 	const settings = container.children[0].children[1];
-	const [batchEditButton, settingsButton] = settings.children;
+	const [batchEditButton, , settingsButton] = settings.children;
 
 	assert.equal(
 		batchEditButton.cls,
@@ -60,13 +66,17 @@ test('batch edit button stays visible in batch mode and becomes an active x togg
 	assert.equal(settingsButton.cls, 'ioto-tasks-center__tab-settings-button');
 });
 
-test('compact layout also shows the batch edit button before presentation settings', () => {
+test('compact layout also shows batch edit, fold and settings in order', () => {
 	const container = new FakeElement();
 	renderTaskTabs(createView({ isCompactLayout: true }), container);
 
 	const settings = container.children[0].children[1];
 	assert.equal(settings.children[0].cls, 'ioto-tasks-center__tab-batch-edit-button');
-	assert.equal(settings.children[1].cls, 'ioto-tasks-center__tab-settings-button');
+	assert.equal(
+		settings.children[1].cls,
+		'ioto-tasks-center__tab-all-subtask-fold-button',
+	);
+	assert.equal(settings.children[2].cls, 'ioto-tasks-center__tab-settings-button');
 });
 
 test('compact filter switcher renders name span + chevrons icon, never duplicate text', () => {
@@ -88,11 +98,103 @@ test('compact filter switcher renders name span + chevrons icon, never duplicate
 	assert.equal(iconEl.attributes['aria-hidden'], 'true');
 });
 
+test('fold button: available with subtasks shows collapse state and folds all parents', () => {
+	const container = new FakeElement();
+	const view = createView({
+		tasks: [createTask('父'), createTask('子', ['父'])],
+	});
+	renderTaskTabs(view, container);
+
+	const fold = getFoldButton(container);
+	assert.equal(fold.disabled, false);
+	assert.equal(fold.iconName, 'chevrons-down-up');
+	assert.equal(fold.title, en['command.collapseAllSubtasks']);
+	assert.equal(fold.ariaLabel, en['command.collapseAllSubtasks']);
+	assert.equal(fold.attributes['aria-pressed'], 'false');
+
+	fold.listeners.click();
+	assert.deepEqual([...view.collapsedSubtaskParents], ['3-任务/P/父.md']);
+	assert.equal(view.renderCalls, 1);
+});
+
+test('fold button: all parents collapsed shows expand state and click clears the set', () => {
+	const container = new FakeElement();
+	const view = createView({
+		tasks: [createTask('父'), createTask('子', ['父'])],
+		collapsedSubtaskParents: new Set(['3-任务/P/父.md']),
+	});
+	renderTaskTabs(view, container);
+
+	const fold = getFoldButton(container);
+	assert.equal(fold.iconName, 'chevrons-up-down');
+	assert.equal(fold.title, en['command.expandAllSubtasks']);
+	assert.equal(fold.ariaLabel, en['command.expandAllSubtasks']);
+	assert.equal(fold.attributes['aria-pressed'], 'true');
+
+	fold.listeners.click();
+	assert.equal(view.collapsedSubtaskParents.size, 0);
+	assert.equal(view.renderCalls, 1);
+});
+
+test('fold button: partial collapse stays in collapse state and folds all, never expands existing', () => {
+	const container = new FakeElement();
+	const view = createView({
+		tasks: [
+			createTask('父A'),
+			createTask('子A', ['父A']),
+			createTask('父B'),
+			createTask('子B', ['父B']),
+		],
+		collapsedSubtaskParents: new Set(['3-任务/P/父A.md']),
+	});
+	renderTaskTabs(view, container);
+
+	const fold = getFoldButton(container);
+	assert.equal(fold.attributes['aria-pressed'], 'false');
+	assert.equal(fold.iconName, 'chevrons-down-up');
+
+	fold.listeners.click();
+	assert.deepEqual([...view.collapsedSubtaskParents].sort(), [
+		'3-任务/P/父A.md',
+		'3-任务/P/父B.md',
+	]);
+});
+
+test('fold button disabled when hierarchy display is off, even with subtasks', () => {
+	const container = new FakeElement();
+	renderTaskTabs(
+		createView({
+			tasks: [createTask('父'), createTask('子', ['父'])],
+			getShowTaskHierarchy: () => false,
+		}),
+		container,
+	);
+	assert.equal(getFoldButton(container).disabled, true);
+});
+
+function getFoldButton(container) {
+	return container.children[0].children[1].children[1];
+}
+
+function createTask(name, upTaskTitles = []) {
+	return {
+		path: `3-任务/P/${name}.md`,
+		basename: name,
+		title: name,
+		upTaskTitles,
+		mtime: 0,
+		ctime: 0,
+	};
+}
+
 function createView(overrides = {}) {
 	return {
 		isBatchEditMode: false,
 		isCompactLayout: false,
 		activeTaskFilterTab: 'core',
+		tasks: [],
+		collapsedSubtaskParents: new Set(),
+		renderCalls: 0,
 		toggleCalls: 0,
 		settingsEvent: null,
 		getVisibleTaskFilterTabs: () => [
@@ -104,6 +206,11 @@ function createView(overrides = {}) {
 			label: 'Filter tasks',
 			visible: 'All (2)',
 		}),
+		getTaskListSortMode: () => 'created-desc',
+		getShowTaskHierarchy: () => true,
+		render() {
+			this.renderCalls += 1;
+		},
 		toggleBatchEditMode() {
 			this.toggleCalls += 1;
 		},

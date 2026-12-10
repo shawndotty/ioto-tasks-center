@@ -3,6 +3,11 @@ import { Menu, setIcon } from 'obsidian';
 import type { IOTOTasksCenterView } from '../iotoTasksCenterView';
 import { t } from '../../lang/helpter';
 import { markActiveMenuItem } from './helpers';
+import {
+	applyAllSubtaskFold,
+	getAllSubtaskFoldState,
+} from './all-subtask-fold';
+import { buildDirectChildTasksForCurrentProject } from './task-list-queries';
 
 export function renderTaskTabs(
 	view: IOTOTasksCenterView,
@@ -75,6 +80,35 @@ export function renderTaskTabs(
 	// 必须走同一个 `toggleBatchEditMode()`：退出时的清空选择等副作用都在那里。
 	batchEditButtonEl.addEventListener('click', () => {
 		view.toggleBatchEditMode();
+	});
+
+	// 「折叠 / 展开全部子任务」二态按钮：常驻在批量编辑按钮与设置按钮之间。
+	// 作用域取全量父任务（不是可见任务），过滤 / 搜索态切换后姿态一致。
+	// 状态不缓存：renderTaskTabs 每次 view.render() 都重建，判据只读集合。
+	const foldButtonEl = settingsContainerEl.createEl('button', {
+		cls: 'ioto-tasks-center__tab-all-subtask-fold-button',
+	});
+	foldButtonEl.type = 'button';
+	const parentPaths = [...buildDirectChildTasksForCurrentProject(view).keys()];
+	const { canFold, allCollapsed } = getAllSubtaskFoldState(
+		parentPaths,
+		view.collapsedSubtaskParents,
+	);
+	const foldEnabled = view.getShowTaskHierarchy() && canFold;
+	foldButtonEl.disabled = !foldEnabled;
+	const foldLabel = t(
+		allCollapsed ? 'command.expandAllSubtasks' : 'command.collapseAllSubtasks',
+	);
+	foldButtonEl.ariaLabel = foldLabel;
+	foldButtonEl.title = foldLabel;
+	foldButtonEl.setAttribute('aria-pressed', allCollapsed ? 'true' : 'false');
+	setIcon(
+		foldButtonEl,
+		allCollapsed ? 'chevrons-up-down' : 'chevrons-down-up',
+	);
+	foldButtonEl.addEventListener('click', () => {
+		applyAllSubtaskFold(parentPaths, view.collapsedSubtaskParents);
+		view.render();
 	});
 
 	const settingsButtonEl = settingsContainerEl.createEl('button', {

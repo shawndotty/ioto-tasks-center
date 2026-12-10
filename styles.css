@@ -445,6 +445,7 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
 .ioto-tasks-center__icon-button,
 .ioto-tasks-center__add-task-button--icon,
 .ioto-tasks-center__tab-batch-edit-button,
+.ioto-tasks-center__tab-all-subtask-fold-button,
 .ioto-tasks-center__tab-settings-button {
 	appearance: none;
 	display: inline-flex;
@@ -471,6 +472,7 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
 .ioto-tasks-center__icon-button:hover:not(:disabled),
 .ioto-tasks-center__add-task-button--icon:hover:not(:disabled),
 .ioto-tasks-center__tab-batch-edit-button:hover,
+.ioto-tasks-center__tab-all-subtask-fold-button:hover,
 .ioto-tasks-center__tab-settings-button:hover {
 	background: var(--background-modifier-hover);
 	color: var(--text-normal);
@@ -485,6 +487,7 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
 .ioto-tasks-center__icon-button svg,
 .ioto-tasks-center__add-task-button--icon svg,
 .ioto-tasks-center__tab-batch-edit-button svg,
+.ioto-tasks-center__tab-all-subtask-fold-button svg,
 .ioto-tasks-center__tab-settings-button svg {
 	width: 16px;
 	height: 16px;
@@ -493,6 +496,7 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
 .is-phone .ioto-tasks-center__icon-button,
 .is-phone .ioto-tasks-center__add-task-button--icon,
 .is-phone .ioto-tasks-center__tab-batch-edit-button,
+.is-phone .ioto-tasks-center__tab-all-subtask-fold-button,
 .is-phone .ioto-tasks-center__tab-settings-button {
 	width: 36px;
 	height: 36px;
@@ -501,6 +505,7 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
 .is-phone .ioto-tasks-center__icon-button svg,
 .is-phone .ioto-tasks-center__add-task-button--icon svg,
 .is-phone .ioto-tasks-center__tab-batch-edit-button svg,
+.is-phone .ioto-tasks-center__tab-all-subtask-fold-button svg,
 .is-phone .ioto-tasks-center__tab-settings-button svg {
 	width: 18px;
 	height: 18px;
@@ -517,6 +522,7 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
    ⚠️ 新增定宽图标按钮时若忘了 `padding: 0` 的提权，平板同样会复现。 */
 .is-tablet button:not(.clickable-icon).ioto-tasks-center__icon-button,
 .is-tablet button:not(.clickable-icon).ioto-tasks-center__add-task-button--icon,
+.is-tablet button:not(.clickable-icon).ioto-tasks-center__tab-all-subtask-fold-button,
 .is-tablet button:not(.clickable-icon).ioto-tasks-center__task-search-hint-clear,
 .is-tablet button:not(.clickable-icon).ioto-tasks-center__task-search-clear-button,
 .is-tablet
@@ -686,6 +692,7 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
 }
 
 button:not(.clickable-icon).ioto-tasks-center__tab-batch-edit-button,
+button:not(.clickable-icon).ioto-tasks-center__tab-all-subtask-fold-button,
 button:not(.clickable-icon).ioto-tasks-center__tab-settings-button {
 	width: 34px;
 	height: 34px;
@@ -695,6 +702,7 @@ button:not(.clickable-icon).ioto-tasks-center__tab-settings-button {
 }
 
 .is-phone button:not(.clickable-icon).ioto-tasks-center__tab-batch-edit-button,
+.is-phone button:not(.clickable-icon).ioto-tasks-center__tab-all-subtask-fold-button,
 .is-phone button:not(.clickable-icon).ioto-tasks-center__tab-settings-button {
 	width: 36px;
 	height: 36px;
@@ -707,6 +715,18 @@ button:not(.clickable-icon).ioto-tasks-center__tab-settings-button {
    悬停底色仍由上面的共用 hover 规则提供。 */
 button:not(.clickable-icon).ioto-tasks-center__tab-batch-edit-button.is-active {
 	color: var(--interactive-accent);
+}
+
+/* 全部子任务折叠按钮的激活态：只换图标色 + aria-pressed，不加实心圆盘 / 描边
+   （与批量编辑按钮同一视觉约定，34/36px 命中区不因此变大）。 */
+button:not(.clickable-icon).ioto-tasks-center__tab-all-subtask-fold-button[aria-pressed="true"] {
+	color: var(--interactive-accent);
+}
+
+/* 无可折叠对象（无父子任务或层级关闭）时按钮 disabled，淡化且不改指针。 */
+.ioto-tasks-center__tab-all-subtask-fold-button:disabled {
+	opacity: 0.4;
+	cursor: default;
 }
 
 .ioto-tasks-center__tab {

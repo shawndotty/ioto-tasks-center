@@ -828,6 +828,8 @@ const en = {
 	'command.toggleAllContinuationFolds':
 		'Collapse / expand all continuations',
 	'command.toggleAllSubtaskFolds': 'Toggle all subtask folds',
+	'command.collapseAllSubtasks': 'Collapse all subtasks',
+	'command.expandAllSubtasks': 'Expand all subtasks',
 	'command.toggleAllSectionFolds': 'Collapse / expand all sections',
 	'command.exportTaskViewImage': 'Export task view as image',
 	'command.copyTaskViewImage': 'Copy task view image to clipboard',

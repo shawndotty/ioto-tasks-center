@@ -756,6 +756,8 @@ const zhCN = {
 	'command.searchTaskView': '在任务视图中搜索',
 	'command.toggleAllContinuationFolds': '折叠 / 展开全部续写区',
 	'command.toggleAllSubtaskFolds': '折叠 / 展开全部子任务',
+	'command.collapseAllSubtasks': '折叠全部子任务',
+	'command.expandAllSubtasks': '展开全部子任务',
 	'command.toggleAllSectionFolds': '折叠 / 展开全部 Section',
 	'command.exportTaskViewImage': '导出任务视图为图片',
 	'command.copyTaskViewImage': '复制任务视图图片到剪贴板',
