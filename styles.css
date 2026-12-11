@@ -4976,8 +4976,8 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 	--ioto-tv-done: #22c55e;
 
 	/* 间距 / 字号 */
-	--ioto-tv-scroll-pad: 20px;      /* sticky 头部的负 top 依赖它 */
-	--ioto-tv-pad-x: 20px;
+	--ioto-tv-scroll-pad: 16px 8px;      /* sticky 头部的负 top 依赖它 */
+	--ioto-tv-pad-x: 10px;
 	--ioto-tv-pad-y: 10px;
 	--ioto-tv-gap: 6px;
 	--ioto-tv-section-gap: 18px;
@@ -8483,7 +8483,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 /* ---------- glass ---------- */
 .ioto-tasks-center-view.is-glass {
 	--ioto-tc-gap: 20px;
-	--ioto-tc-pad: 20px;
+	--ioto-tc-pad: 20px 8px;
 
 	--ioto-tc-pane-bg: var(--ioto-tv-glass-bg);
 	--ioto-tc-pane-border: 1px solid var(--ioto-tv-glass-border);
