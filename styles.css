@@ -2238,6 +2238,7 @@ button:not(.clickable-icon).ioto-tasks-center__status-checklist-popover-item {
 .ioto-tasks-center--compact {
 	grid-template-columns: 1fr;
 	padding: var(--ioto-tc-pad);
+	padding-bottom: 0;
 }
 
 .ioto-tasks-center--compact .ioto-tasks-center__pane--projects {
