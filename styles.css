@@ -172,7 +172,7 @@
 	grid-template-columns: minmax(220px, 20%) minmax(0, 1fr);
 	gap: var(--ioto-tc-gap);
 	min-height: 0;
-	padding: var(--ioto-tc-pad);
+	/* padding: var(--ioto-tc-pad); */
 	box-sizing: border-box;
 }
 
@@ -2237,6 +2237,7 @@ button:not(.clickable-icon).ioto-tasks-center__status-checklist-popover-item {
 
 .ioto-tasks-center--compact {
 	grid-template-columns: 1fr;
+	padding: var(--ioto-tc-pad);
 }
 
 .ioto-tasks-center--compact .ioto-tasks-center__pane--projects {
