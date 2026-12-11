@@ -439,24 +439,41 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
 	cursor: not-allowed;
 }
 
+/* ===== 图标按钮共享几何令牌（[[Plan-20261211-064337]] / [[Research-20261211-063740]] 方案 A）
+   任务中心按钮组、任务视图 toolbar 组、复合切换器统一读同一套几何量。
+   放在能同时覆盖两组视图的 :root 作用域（两组都在主视图、不在 Modal 内）。
+   手机分支仍刻意放大：36px 命中区 / 18px 图标，靠 --ioto-icon-button-size 覆盖。 */
+:root {
+	--ioto-icon-button-size: 34px;
+	--ioto-icon-button-icon: 16px;
+	--ioto-icon-button-radius: 8px;
+}
+.is-phone {
+	--ioto-icon-button-size: 36px;
+	--ioto-icon-button-icon: 18px;
+}
+
 /* 图标按钮统一视觉：与列表的过滤/排序控件（__task-filter-switcher + __tab-settings-button）
    同一套语言 —— 无边框圆形、透明底、hover 才出背景。
-   覆盖：搜索、眼睛折叠开关、添加任务（图标态）、列表排序设置。 */
-.ioto-tasks-center__icon-button,
-.ioto-tasks-center__add-task-button--icon,
-.ioto-tasks-center__tab-batch-edit-button,
-.ioto-tasks-center__tab-all-subtask-fold-button,
-.ioto-tasks-center__tab-settings-button {
+   覆盖：搜索、眼睛折叠开关、添加任务（图标态）、列表排序设置。
+   ⚠️ 提权：核心 `button:not(.clickable-icon){background/color}` 为 (0,1,1)，
+   会压过裸类名的 transparent / text-muted（常态被接管成实心底 + text-normal）。
+   这里统一加 `button:not(.clickable-icon)` 前缀抬到 (0,2,1)，底色/文字色才生效。 */
+button:not(.clickable-icon).ioto-tasks-center__icon-button,
+button:not(.clickable-icon).ioto-tasks-center__add-task-button--icon,
+button:not(.clickable-icon).ioto-tasks-center__tab-batch-edit-button,
+button:not(.clickable-icon).ioto-tasks-center__tab-all-subtask-fold-button,
+button:not(.clickable-icon).ioto-tasks-center__tab-settings-button {
 	appearance: none;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	box-sizing: border-box;
-	width: 34px;
-	height: 34px;
+	width: var(--ioto-icon-button-size);
+	height: var(--ioto-icon-button-size);
 	padding: 0;
 	border: none;
-	border-radius: 999px;
+	border-radius: var(--ioto-icon-button-radius);
 	background: transparent;
 	box-shadow: none;
 	color: var(--text-muted);
@@ -469,11 +486,11 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
 		color 120ms ease;
 }
 
-.ioto-tasks-center__icon-button:hover:not(:disabled),
-.ioto-tasks-center__add-task-button--icon:hover:not(:disabled),
-.ioto-tasks-center__tab-batch-edit-button:hover,
-.ioto-tasks-center__tab-all-subtask-fold-button:hover,
-.ioto-tasks-center__tab-settings-button:hover {
+button:not(.clickable-icon).ioto-tasks-center__icon-button:hover:not(:disabled),
+button:not(.clickable-icon).ioto-tasks-center__add-task-button--icon:hover:not(:disabled),
+button:not(.clickable-icon).ioto-tasks-center__tab-batch-edit-button:hover,
+button:not(.clickable-icon).ioto-tasks-center__tab-all-subtask-fold-button:hover,
+button:not(.clickable-icon).ioto-tasks-center__tab-settings-button:hover {
 	background: var(--background-modifier-hover);
 	color: var(--text-normal);
 }
@@ -489,17 +506,19 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
 .ioto-tasks-center__tab-batch-edit-button svg,
 .ioto-tasks-center__tab-all-subtask-fold-button svg,
 .ioto-tasks-center__tab-settings-button svg {
-	width: 16px;
-	height: 16px;
+	width: var(--ioto-icon-button-icon);
+	height: var(--ioto-icon-button-icon);
 }
 
+/* 手机放大档：令牌本身已在 .is-phone 下覆盖为 36/18，这里保留媒体查询块并同样读令牌，
+   行为与改前一致（36×36 / 18px），只是不再散落字面量。 */
 .is-phone .ioto-tasks-center__icon-button,
 .is-phone .ioto-tasks-center__add-task-button--icon,
 .is-phone .ioto-tasks-center__tab-batch-edit-button,
 .is-phone .ioto-tasks-center__tab-all-subtask-fold-button,
 .is-phone .ioto-tasks-center__tab-settings-button {
-	width: 36px;
-	height: 36px;
+	width: var(--ioto-icon-button-size);
+	height: var(--ioto-icon-button-size);
 }
 
 .is-phone .ioto-tasks-center__icon-button svg,
@@ -507,8 +526,8 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
 .is-phone .ioto-tasks-center__tab-batch-edit-button svg,
 .is-phone .ioto-tasks-center__tab-all-subtask-fold-button svg,
 .is-phone .ioto-tasks-center__tab-settings-button svg {
-	width: 18px;
-	height: 18px;
+	width: var(--ioto-icon-button-icon);
+	height: var(--ioto-icon-button-icon);
 }
 
 /* 平板（iPad / Android 平板）图标消失的硬修复（[[Research-20261027-143349]]）。
@@ -519,7 +538,9 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
    手机没有这条基线（`.is-phone` 无对应规则），所以手机上复现不出来。
    (0,2,1) 与核心打平、按加载顺序已能压过（同 `__tab-settings-button`），这里
    再加 `.is-tablet` 抬到 (0,3,1) 做成不依赖顺序的确定结果。
-   ⚠️ 新增定宽图标按钮时若忘了 `padding: 0` 的提权，平板同样会复现。 */
+   ⚠️ 新增定宽图标按钮时若忘了 `padding: 0` 的提权，平板同样会复现。
+   2026-12-11 补齐（[[Plan-20261211-064337]] P0-2）：任务视图 toolbar 的
+   __toggle / __action / __search-btn 之前漏在清单外，被核心基线撑到 110–123px。 */
 .is-tablet button:not(.clickable-icon).ioto-tasks-center__icon-button,
 .is-tablet button:not(.clickable-icon).ioto-tasks-center__add-task-button--icon,
 .is-tablet button:not(.clickable-icon).ioto-tasks-center__tab-all-subtask-fold-button,
@@ -530,6 +551,9 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
 .is-tablet button:not(.clickable-icon).ioto-task-view__card-action-btn,
 .is-tablet button:not(.clickable-icon).ioto-task-view__card-checkbox,
 .is-tablet button:not(.clickable-icon).ioto-view-toggle,
+.is-tablet button:not(.clickable-icon).ioto-task-view__toggle,
+.is-tablet button:not(.clickable-icon).ioto-task-view__action,
+.is-tablet button:not(.clickable-icon).ioto-task-view__search-btn,
 .is-tablet button:not(.clickable-icon).ioto-shortcut-help-btn {
 	padding: 0;
 }
@@ -554,7 +578,7 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
 	width: 100%;
 	padding: 8px 12px;
 	border: 1px solid var(--background-modifier-border);
-	border-radius: 10px;
+	border-radius: var(--ioto-icon-button-radius);
 	background: var(--background-secondary);
 	color: var(--text-normal);
 	font-size: var(--font-ui-small);
@@ -647,10 +671,11 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
 	color: var(--text-muted);
 }
 
-/* 14px 显式宽高：不写时核心按 16px 渲染，白吃 2px 余量。 */
+/* 复合控件（带文案切换器）几何例外：命中区仍 293×30、不并 34×34，
+   但图标与圆角读共享令牌，避免同排残留孤立的 14px。 */
 .ioto-tasks-center__task-filter-switcher-icon svg {
-	width: 14px;
-	height: 14px;
+	width: var(--ioto-icon-button-icon);
+	height: var(--ioto-icon-button-icon);
 }
 
 /* 菜单当前项（任务筛选 / 分类筛选）：把对勾从标题左侧移到「标题（计数）」之后，
@@ -694,10 +719,11 @@ button:not(.clickable-icon).ioto-tasks-center__batch-bar-button--danger:hover:no
 button:not(.clickable-icon).ioto-tasks-center__tab-batch-edit-button,
 button:not(.clickable-icon).ioto-tasks-center__tab-all-subtask-fold-button,
 button:not(.clickable-icon).ioto-tasks-center__tab-settings-button {
-	width: 34px;
-	height: 34px;
+	width: var(--ioto-icon-button-size);
+	height: var(--ioto-icon-button-size);
 	padding: 0;
 	background: transparent;
+	color: var(--text-muted);
 	box-shadow: none;
 }
 
@@ -2942,7 +2968,7 @@ button:not(.clickable-icon).ioto-project-center__icon-button {
 	margin-inline-start: auto;
 }
 
-.ioto-task-view__search-btn {
+button:not(.clickable-icon).ioto-task-view__search-btn {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -2950,13 +2976,13 @@ button:not(.clickable-icon).ioto-project-center__icon-button {
 	color: var(--text-muted);
 	background: transparent;
 	border: 1px solid transparent;
-	border-radius: var(--radius-s);
+	border-radius: var(--ioto-icon-button-radius);
 	box-shadow: none;
 	cursor: pointer;
 	transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-.ioto-task-view__search-btn:hover {
+button:not(.clickable-icon).ioto-task-view__search-btn:hover {
 	color: var(--text-normal);
 	background: var(--background-modifier-hover);
 	border-color: var(--ioto-tv-border);
@@ -2967,7 +2993,7 @@ button:not(.clickable-icon).ioto-project-center__icon-button {
 	outline-offset: 1px;
 }
 
-.ioto-task-view__search-btn:disabled {
+button:not(.clickable-icon).ioto-task-view__search-btn:disabled {
 	opacity: 0.45;
 	cursor: default;
 	background: transparent;
@@ -2975,8 +3001,8 @@ button:not(.clickable-icon).ioto-project-center__icon-button {
 }
 
 .ioto-task-view__search-btn svg {
-	width: 14px;
-	height: 14px;
+	width: var(--ioto-icon-button-icon);
+	height: var(--ioto-icon-button-icon);
 }
 
 /* 搜索命中高亮：**不读任何主题变量**。
@@ -3022,26 +3048,30 @@ button:not(.clickable-icon).ioto-project-center__icon-button {
 	flex-direction: column;
 }
 
-.ioto-task-view__toggle,
-.ioto-task-view__action {
+/* 提权同 P0-1：核心 button 基线会接管常态底色/文字色，必须抬到 (0,2,1)。
+   几何读共享令牌：min-width 保底 34px（带文案时自然撑宽），图标 16px、圆角 8px；
+   height: auto 与 620/700px 容器查询的文案显隐逻辑一概不动。 */
+button:not(.clickable-icon).ioto-task-view__toggle,
+button:not(.clickable-icon).ioto-task-view__action {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
+	min-width: var(--ioto-icon-button-size);
 	padding: 6px 10px;
 	font-size: var(--font-ui-smaller);
 	line-height: 1.2;
 	color: var(--text-muted);
 	background: var(--background-primary);
 	border: 1px solid var(--ioto-tv-border);
-	border-radius: var(--radius-s);
+	border-radius: var(--ioto-icon-button-radius);
 	box-shadow: none;
 	cursor: pointer;
 	transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 	height: auto;
 }
 
-.ioto-task-view__toggle:hover,
-.ioto-task-view__action:hover {
+button:not(.clickable-icon).ioto-task-view__toggle:hover,
+button:not(.clickable-icon).ioto-task-view__action:hover {
 	color: var(--text-normal);
 	background: var(--background-modifier-hover);
 	border-color: var(--ioto-tv-accent);
@@ -3059,7 +3089,7 @@ button:not(.clickable-icon).ioto-project-center__icon-button {
 	outline-offset: 1px;
 }
 
-.ioto-task-view__toggle[aria-pressed="true"] {
+button:not(.clickable-icon).ioto-task-view__toggle[aria-pressed="true"] {
 	color: var(--text-on-accent);
 	background: var(--ioto-tv-accent);
 	border-color: var(--ioto-tv-accent);
@@ -3070,16 +3100,18 @@ button:not(.clickable-icon).ioto-project-center__icon-button {
 }
 
 .ioto-task-view__toolbar-icon svg {
-	width: 14px;
-	height: 14px;
+	width: var(--ioto-icon-button-icon);
+	height: var(--ioto-icon-button-icon);
 }
 
-.ioto-task-view__action.is-hidden {
+/* 同 P0-1 提权：补 button:not(.clickable-icon) 前缀，使特异性 (0,3,1) 压过基准 (0,2,1)，
+   否则 display:none 会被基准的 inline-flex 覆盖，删除/添加按钮在桌面端误常显。 */
+button:not(.clickable-icon).ioto-task-view__action.is-hidden {
 	display: none;
 }
 
 /* 删除按钮「已进入二次确认」态（[[Plan-20261007-194826]] §4.6）：向用户传达「再点即删」。 */
-.ioto-task-view__action.is-pending {
+button:not(.clickable-icon).ioto-task-view__action.is-pending {
 	color: var(--text-on-accent);
 	background: var(--ioto-tv-accent);
 	border-color: var(--ioto-tv-accent);
@@ -5015,14 +5047,14 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 .ioto-task-view.is-glass .ioto-task-view__search-btn {
 	background: var(--ioto-tv-glass-bg);
 	border-color: var(--ioto-tv-glass-border);
-	border-radius: var(--ioto-tv-radius-pill);
+	border-radius: var(--ioto-icon-button-radius);
 }
 
 .ioto-task-view.is-glass .ioto-task-view__toggle,
 .ioto-task-view.is-glass .ioto-task-view__action {
 	background: var(--ioto-tv-glass-bg);
 	border-color: var(--ioto-tv-glass-border);
-	border-radius: var(--ioto-tv-radius-pill);
+	border-radius: var(--ioto-icon-button-radius);
 	height: auto;
 }
 
@@ -5383,14 +5415,14 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 
 .ioto-task-view.is-modern .ioto-task-view__search-btn {
 	color: var(--text-muted);
-	border-radius: var(--ioto-tv-radius-pill);
+	border-radius: var(--ioto-icon-button-radius);
 }
 
 .ioto-task-view.is-modern .ioto-task-view__toggle,
 .ioto-task-view.is-modern .ioto-task-view__action {
 	background: color-mix(in srgb, var(--text-normal) 4%, transparent);
 	border-color: transparent;
-	border-radius: var(--ioto-tv-radius-pill);
+	border-radius: var(--ioto-icon-button-radius);
 	transition: background-color var(--ioto-tv-motion), color var(--ioto-tv-motion);
 	height: auto;
 }
@@ -5627,16 +5659,17 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 .ioto-task-view.is-simple .ioto-task-view__search-btn {
 	background: var(--ioto-tv-surface);
 	border-color: var(--background-modifier-border);
-	border-radius: var(--ioto-tv-radius-pill);
+	border-radius: var(--ioto-icon-button-radius);
 }
 
-/* 次按钮 = 白底 + 1px 细描边 + 药丸（参考图 Sort by / Filter） */
+/* 次按钮 = 白底 + 1px 细描边 + 共享圆角（参考图 Sort by / Filter）。
+   padding 不再覆盖：沿用基准 6px 10px + min-width 34px；旧值 4px 12px
+   会把命中区撑成 39.4×23.4，是几何不统一的来源之一（[[Plan-20261211-064337]] P2-1）。 */
 .ioto-task-view.is-simple .ioto-task-view__toggle,
 .ioto-task-view.is-simple .ioto-task-view__action {
-	padding: 4px 12px;
 	background: var(--ioto-tv-surface);
 	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--ioto-tv-radius-pill);
+	border-radius: var(--ioto-icon-button-radius);
 	color: var(--text-muted);
 	transition: background-color var(--ioto-tv-motion), color var(--ioto-tv-motion), border-color var(--ioto-tv-motion);
 	height: auto;
@@ -6072,16 +6105,16 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 }
 
 .ioto-task-view.is-morandi .ioto-task-view__search-btn {
-	border-radius: var(--ioto-tv-radius-row);
+	border-radius: var(--ioto-icon-button-radius);
 }
 
-/* 次按钮 = 暖白底 + 1px 暖描边 + 柔圆角 */
+/* 次按钮 = 暖白底 + 1px 暖描边 + 共享圆角。
+   padding 不再覆盖（同 simple：基准 6px 10px + min-width 34px）。 */
 .ioto-task-view.is-morandi .ioto-task-view__toggle,
 .ioto-task-view.is-morandi .ioto-task-view__action {
-	padding: 4px 12px;
 	background: var(--background-primary);
 	border: 1px solid var(--ioto-tv-m-border);
-	border-radius: var(--ioto-tv-radius-row);
+	border-radius: var(--ioto-icon-button-radius);
 	color: var(--text-muted);
 	transition: background-color var(--ioto-tv-m-motion), color var(--ioto-tv-m-motion), border-color var(--ioto-tv-m-motion);
 	height: auto;
