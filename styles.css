@@ -5019,6 +5019,7 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 	z-index: 1;
 	padding: var(--ioto-tv-scroll-pad);
 	gap: var(--ioto-tv-section-gap);
+	padding-top:16px;
 }
 
 /* 控制栏同样要浮在 Aurora 背景层（`::before`，z-index:0）之上 */
