@@ -145,6 +145,10 @@ export async function insertEntryTemplate(view: TaskViewHost): Promise<void> {
 	const anchorLine = view.selectedLine ?? view.editingLine;
 	await view.commitEdit();
 
+	// 主任务区命中时优先于锚点，与普通「添加任务」同口径：锚点分支绕过
+	// `appendTaskBlock`，从未接进主任务区判定，是历史分流缺口（[[Research-20261212-160214]]）。
+	const primary = resolvePrimarySection(view.data);
+
 	const onlyTemplate = available[0];
 	const template =
 		available.length === 1
@@ -177,7 +181,9 @@ export async function insertEntryTemplate(view: TaskViewHost): Promise<void> {
 		subject: resolveCurrentSubject(view),
 	});
 
-	if (anchorLine !== null) {
+	// 主任务区命中（status === 'ok'）→ 让位锚点，回落下方 appendTaskBlock 落主任务区末尾。
+	// status === 'missing' 仍 fail-open 走锚点（appendTaskBlock 会弹「已不存在」提示）。
+	if (anchorLine !== null && primary.status !== 'ok') {
 		const raw = lineAt(view, anchorLine);
 		const parts = splitTaskLine(raw);
 		const built = buildEntryTemplateLines(rendered, {
