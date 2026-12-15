@@ -461,6 +461,10 @@ export interface TaskViewHost extends Component {
 	createEntryTemplateFromEntry(lines: readonly number[]): Promise<void>;
 	/** 卡片右键「基于交付物使用条目模板」（[[Plan-20261215-055616]]）。 */
 	createTaskFromDeliverable(lines: readonly number[]): Promise<void>;
+	/** 命令面板 / 快捷键门禁：任务视图可写且有且仅有一张选中卡。 */
+	canCreateTaskFromDeliverable(): boolean;
+	/** 命令面板 / 快捷键入口：基于当前选中卡的交付物使用条目模板。 */
+	createTaskFromDeliverableFromSelection(): Promise<void>;
 	// ---- 薄代理方法：笔记级右键菜单的视图动作（[[Plan-20261103-155712]]）----
 	/** 与命令面板 `itc-insert-entry-template` 同一门禁（`file !== null && supportsInlineEdit()`）。 */
 	canInsertEntryTemplate(): boolean;

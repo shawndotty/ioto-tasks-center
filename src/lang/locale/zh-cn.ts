@@ -916,6 +916,7 @@ const zhCN = {
 	'command.swapWithNextTask': '与下一个同级任务互换',
 	'command.toggleTaskPin': '固定 / 取消固定当前任务（选中卡）',
 	'command.duplicateTask': '创建当前任务的副本（选中卡）',
+	'command.createTaskFromDeliverable': '基于交付物使用条目模板（选中卡）',
 	'command.moveTaskToFile': '把当前任务移动到其他任务文件（选中卡）',
 	'command.searchTaskView': '在任务视图中搜索',
 	'command.toggleAllContinuationFolds': '折叠 / 展开全部续写区',

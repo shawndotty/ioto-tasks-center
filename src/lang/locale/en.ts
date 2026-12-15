@@ -1001,6 +1001,7 @@ const en = {
 	'command.swapWithNextTask': 'Swap with next sibling task',
 	'command.toggleTaskPin': 'Toggle pin on selected task',
 	'command.duplicateTask': 'Duplicate selected task',
+	'command.createTaskFromDeliverable': 'Use entry template from deliverable (selected task)',
 	'command.moveTaskToFile': 'Move selected task to another task file',
 	'command.searchTaskView': 'Search in task view',
 	'command.toggleAllContinuationFolds':

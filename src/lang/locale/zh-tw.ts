@@ -917,6 +917,7 @@ const zhTW = {
 	'command.swapWithNextTask': '與下一個同級任務互換',
 	'command.toggleTaskPin': '固定 / 取消固定當前任務（選中卡）',
 	'command.duplicateTask': '建立目前任務的副本（選取卡）',
+	'command.createTaskFromDeliverable': '基於交付物使用條目範本（選中卡）',
 	'command.moveTaskToFile': '將目前任務移動到其他任務檔案（選取卡）',
 	'command.searchTaskView': '在任務視圖中搜尋',
 	'command.toggleAllContinuationFolds': '摺疊 / 展開全部續寫區',

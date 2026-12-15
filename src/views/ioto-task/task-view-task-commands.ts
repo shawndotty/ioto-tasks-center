@@ -83,7 +83,10 @@ import { lineAt, countContinuationLines } from './task-view-helpers';
 import { runLineAction } from './task-view-editor-handlers';
 import { commitBlockRange, commitTaskLineAction } from './commit-task-line';
 import { collectCardLines, pickNeighborOutside } from './card-navigation';
-import { clearMultiSelection } from './task-view-multi-selection';
+import {
+	activeMultiCount,
+	clearMultiSelection,
+} from './task-view-multi-selection';
 
 /**
  * 命令面板 / 快捷键入口：仅转发到 `addTask`，不复制逻辑。
@@ -1008,10 +1011,20 @@ export async function createEntryTemplateFromEntry(
 	new Notice(t('notice.entryTemplate.createdFromEntry', [result.name]));
 }
 
+/** 供 main.ts 的 checkCallback 判定「基于交付物使用条目模板（选中卡）」命令是否可用。 */
+export function canCreateTaskFromDeliverable(view: TaskViewHost): boolean {
+	return (
+		view.file !== null &&
+		view.supportsInlineEdit() &&
+		view.selectedLine !== null &&
+		activeMultiCount(view) === 1
+	);
+}
+
 /**
  * 右键菜单「基于交付物使用条目模板」（[[Plan-20261215-055616]] §三 阶段 3）：
  * 从被右键任务行的 `@[[…]]` 交付物取值，自动填入条目模板的 `{{deliverable}}` 并创建新任务。
- * 仅桌面端、单选卡片、可写状态（菜单层已置灰，这里兜底）。
+ * 右键入口仅桌面端；命令入口（[[Plan-20261216-055711]]）跨平台，均为单选卡片、可写状态（菜单层已置灰，这里兜底）。
  */
 export async function createTaskFromDeliverable(
 	view: TaskViewHost,
@@ -1174,6 +1187,17 @@ export async function createTaskFromDeliverable(
 	if (inserted) {
 		await dispatchEntryTemplateCommands(view, template.name, commands);
 	}
+}
+
+/** 命令入口（`itc-create-task-from-deliverable`）：读 `selectedLine` 后委托既有 `createTaskFromDeliverable`。 */
+export async function createTaskFromDeliverableFromSelection(
+	view: TaskViewHost,
+): Promise<void> {
+	const line = view.selectedLine;
+	if (!canCreateTaskFromDeliverable(view) || line === null) {
+		return;
+	}
+	await createTaskFromDeliverable(view, [line]);
 }
 
 /** 命令入口（`itc-duplicate-task`）：从 `selectedLine` 取行号，与 pin 家族同构。 */

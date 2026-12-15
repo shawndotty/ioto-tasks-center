@@ -650,6 +650,25 @@ export default class IOTOTasksCenter extends Plugin {
 				return true;
 			},
 		});
+		// 基于选中卡的交付物使用条目模板（[[Plan-20261216-055711]]）：右键入口的命令化薄包装。
+		this.addCommand({
+			id: 'itc-create-task-from-deliverable',
+			name: t('command.createTaskFromDeliverable'),
+			checkCallback: (checking) => {
+				const view = this.app.workspace.getActiveViewOfType(
+					IOTOTaskView,
+				);
+				if (!view || !view.canCreateTaskFromDeliverable()) {
+					return false;
+				}
+
+				if (!checking) {
+					void view.createTaskFromDeliverableFromSelection();
+				}
+
+				return true;
+			},
+		});
 		// 把当前文件所有任务标记为完成（[[Plan-20261010-142226]] §二.5）。Task View 无核心
 		// Editor → 不能用 editorCheckCallback，只能 checkCallback 双分派；两处都无 → 命令隐藏。
 		this.addCommand({
