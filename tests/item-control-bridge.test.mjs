@@ -341,28 +341,28 @@ test('installItemControlBridge：卸载后 executeCommand 复原，再派发不�
 });
 
 /* ------------------------------------------------------------------ *
- * installItemControlBridge — 「执行任务」族：派发前 flush
- * （[[Discuss-20261006-150839]] §三）
+ * installItemControlBridge — 「执行任务」族：派发前非破坏落盘
+ * （[[Discuss-20261006-150839]] §三 / [[Plan-20261215-101442]]）
  * ------------------------------------------------------------------ */
 
 /**
- * 构造带「落盘原语」的 IOTOTask 活动视图桩。`events` 记录 flush 与 original 的
- * 相对顺序，用于断言「flush 完成 → 才派发」；`seen` 记录派发期间
+ * 构造带「非破坏落盘原语」的 IOTOTask 活动视图桩。`events` 记录 save 与 original 的
+ * 相对顺序，用于断言「落盘完成 → 才派发」；`seen` 记录派发期间
  * `getActiveViewOfType(MarkdownView)` 的返回值，用于断言是否装了假视图 shim。
- * `flush` 可注入（返回值 / 抛错）。
+ * `save` 可注入（返回值 / 抛错）。
  */
 function makeRunTaskApp(options = {}) {
 	const events = [];
 	const seen = [];
-	const flush = options.flush ?? (() => {
-		events.push('flush');
+	const save = options.save ?? (() => {
+		events.push('save');
 		return Promise.resolve();
 	});
 	const workspace = {
 		activeLeaf: {
 			view: options.view ?? {
 				getViewType: () => IOTO_TASK_VIEW_TYPE,
-				flushInlineEdits: flush,
+				autosaveEdit: save,
 			},
 		},
 		getActiveViewOfType: (type) => ({ real: type }),
@@ -377,17 +377,17 @@ function makeRunTaskApp(options = {}) {
 	return { app: { commands, workspace }, commands, workspace, events, seen };
 }
 
-test('installItemControlBridge：run-task → 先 flush 再派发（严格顺序）', async () => {
+test('installItemControlBridge：run-task → 先 autosaveEdit 再派发（严格顺序）', async () => {
 	const { app, commands, events } = makeRunTaskApp();
 	const uninstall = installItemControlBridge(app);
 
 	await commands.executeCommand({ id: RUN_TASK_COMMAND_ID });
 
-	assert.deepEqual(events, ['flush', 'original']);
+	assert.deepEqual(events, ['save', 'original']);
 	uninstall();
 });
 
-test('installItemControlBridge：run-task 三命令都会触发 flush', async () => {
+test('installItemControlBridge：run-task 三命令都会触发 autosaveEdit', async () => {
 	for (const id of [
 		RUN_TASK_COMMAND_ID,
 		RUN_TASK_DRY_RUN_COMMAND_ID,
@@ -396,12 +396,12 @@ test('installItemControlBridge：run-task 三命令都会触发 flush', async ()
 		const { app, commands, events } = makeRunTaskApp();
 		const uninstall = installItemControlBridge(app);
 		await commands.executeCommand({ id });
-		assert.deepEqual(events, ['flush', 'original'], id);
+		assert.deepEqual(events, ['save', 'original'], id);
 		uninstall();
 	}
 });
 
-test('installItemControlBridge：run-task 在非 IOTOTask 视图 → 原样透传、不 flush', async () => {
+test('installItemControlBridge：run-task 在非 IOTOTask 视图 → 原样透传、不落盘', async () => {
 	const { app, commands, events } = makeRunTaskApp({
 		view: { getViewType: () => 'markdown' },
 	});
@@ -414,7 +414,7 @@ test('installItemControlBridge：run-task 在非 IOTOTask 视图 → 原样透�
 	uninstall();
 });
 
-test('installItemControlBridge：run-task 视图缺 flushInlineEdits → 原样透传', async () => {
+test('installItemControlBridge：run-task 视图缺 autosaveEdit → 原样透传', async () => {
 	const { app, commands, events } = makeRunTaskApp({
 		view: { getViewType: () => IOTO_TASK_VIEW_TYPE },
 	});
@@ -426,10 +426,32 @@ test('installItemControlBridge：run-task 视图缺 flushInlineEdits → 原样�
 	uninstall();
 });
 
-test('installItemControlBridge：flush 抛错 → 吞掉异常后照常派发（不阻塞执行）', async () => {
+test('installItemControlBridge：run-task 只调 autosaveEdit，不调 flushInlineEdits', async () => {
 	const { app, commands, events } = makeRunTaskApp({
-		flush: () => {
-			events.push('flush');
+		view: {
+			getViewType: () => IOTO_TASK_VIEW_TYPE,
+			autosaveEdit: () => {
+				events.push('save');
+				return Promise.resolve();
+			},
+			flushInlineEdits: () => {
+				events.push('flush');
+				return Promise.resolve();
+			},
+		},
+	});
+	const uninstall = installItemControlBridge(app);
+
+	await commands.executeCommand({ id: RUN_TASK_COMMAND_ID });
+
+	assert.deepEqual(events, ['save', 'original']);
+	uninstall();
+});
+
+test('installItemControlBridge：落盘抛错 → 吞掉异常后照常派发（不阻塞执行）', async () => {
+	const { app, commands, events } = makeRunTaskApp({
+		save: () => {
+			events.push('save');
 			return Promise.reject(new Error('write failed'));
 		},
 	});
@@ -437,7 +459,7 @@ test('installItemControlBridge：flush 抛错 → 吞掉异常后照常派发（
 
 	await commands.executeCommand({ id: RUN_TASK_COMMAND_ID });
 
-	assert.deepEqual(events, ['flush', 'original']);
+	assert.deepEqual(events, ['save', 'original']);
 	uninstall();
 });
 
@@ -447,7 +469,7 @@ test('installItemControlBridge：run-task 不安装 MarkdownView shim', async ()
 
 	await commands.executeCommand({ id: RUN_TASK_COMMAND_ID });
 
-	// 派发瞬间未被 shim 改写：仍是真实实现（flush 不依赖假视图）。
+	// 派发瞬间未被 shim 改写：仍是真实实现（落盘不依赖假视图）。
 	assert.equal(seen.length, 1);
 	assert.deepEqual(seen[0], { real: MarkdownView });
 	uninstall();

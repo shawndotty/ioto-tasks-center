@@ -704,7 +704,7 @@ const en = {
 	'settings.entryTemplates.editModal.content':
 		'Template content (task entry)',
 	'settings.entryTemplates.editModal.contentHint':
-		'The first non-empty line must be a task item (- [ ]). Indent with 2 spaces per level. Built-in variables: {{date}}, {{time}}, {{project}}, {{subject}}, {{cursor}}; use {{name}} or {{name:default}} for prompted variables. The "create task from deliverable" context-menu action fills {{deliverable}} (equivalent to {{deliverable1}}) with the source task\'s full wikilink; for multiple deliverables use {{deliverable1}}, {{deliverable2}}, … in the order the source line\'s deduplicated @[[…]] links appear — do not wrap values in [[ ]] in the template content. The normal insert action still prompts for these variables. Do not hardcode #ioto/depends/N (it is line-number based).',
+		'The first non-empty line must be a task item (- [ ]). Indent with 2 spaces per level. Built-in variables: {{date}}, {{time}}, {{project}}, {{subject}}, {{cursor}}; use {{name}} or {{name:default}} for prompted variables. The "create task from deliverable" context-menu action fills {{deliverable}} (equivalent to {{deliverable1}}) with the source task\'s full wikilink; for multiple deliverables use {{deliverable1}}, {{deliverable2}}, … in the order the source line\'s deduplicated @[[…]] links appear — do not wrap values in [[ ]] in the template content. The normal insert action still prompts for these variables. Do not hardcode #ioto/depends/N (it is line-number based). Command placeholders: {{command:<command ID>}} triggers by command ID, {{hotkey:<hotkey>}} resolves the command by the current keymap; they run after the template is written and are stripped from the content wherever they appear (putting them on the last line is recommended); use \\{{ to output literal braces. Commands cannot be awaited, so use one command per template.',
 	'settings.entryTemplates.editModal.contentPlaceholder':
 		'- [ ] Task entry\n  - [ ] Sub step\nNotes line',
 	'settings.entryTemplates.editModal.projects': 'Projects',
@@ -739,6 +739,16 @@ const en = {
 		'No entry template for this project uses {{deliverable}} or numbered variables ({{deliverable1}}, {{deliverable2}}, …). Add one of them to a template in settings first.',
 	'notice.entryTemplate.createdFromEntry':
 		'Created entry template "{0}". Entry templates are now enabled.',
+	'notice.entryTemplate.commandEmpty':
+		'Entry template "{0}" has an empty command placeholder {1}.',
+	'notice.entryTemplate.commandNotReady':
+		'Command placeholder {1} in entry template "{0}" is not registered or not ready yet; it was not executed.',
+	'notice.entryTemplate.commandFailed':
+		'Command placeholder {1} in entry template "{0}" failed or was blocked by its own condition.',
+	'notice.entryTemplate.hotkeyNotFound':
+		'No command is bound to hotkey {1} from entry template "{0}".',
+	'notice.entryTemplate.hotkeyAmbiguous':
+		'Hotkey {1} in entry template "{0}" matches multiple commands; use {{command:<command ID>}} instead.',
 	'command.insertEntryTemplate': 'Insert entry template in task view',
 	'command.markAllTasksDone': 'Mark all tasks in current file as done',
 	'notice.markAllTasksDone.done': 'Marked {0} task(s) as done.',

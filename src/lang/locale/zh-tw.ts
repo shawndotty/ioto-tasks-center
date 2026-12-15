@@ -644,7 +644,7 @@ const zhTW = {
 	'settings.entryTemplates.editModal.description': '說明（可選）',
 	'settings.entryTemplates.editModal.content': '範本正文（任務條目）',
 	'settings.entryTemplates.editModal.contentHint':
-		'首個非空行必須是任務條目（- [ ]）。每層用 2 個空格縮排。內建變數：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示變數寫作 {{名稱}} 或 {{名稱:預設值}}。右鍵「基於交付物使用條目範本」會自動把 {{deliverable}}（等價於 {{deliverable1}}）填成來源條目的完整 wikilink；多個交付物可寫 {{deliverable1}}、{{deliverable2}}…按來源條目行內 @[[…]] 去重後的出現順序取用。值是完整 wikilink，範本正文不要再自己包 [[ ]]；一般入口仍會彈窗詢問這些變數。不要硬編碼 #ioto/depends/N（行號語義）。',
+		'首個非空行必須是任務條目（- [ ]）。每層用 2 個空格縮排。內建變數：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示變數寫作 {{名稱}} 或 {{名稱:預設值}}。右鍵「基於交付物使用條目範本」會自動把 {{deliverable}}（等價於 {{deliverable1}}）填成來源條目的完整 wikilink；多個交付物可寫 {{deliverable1}}、{{deliverable2}}…按來源條目行內 @[[…]] 去重後的出現順序取用。值是完整 wikilink，範本正文不要再自己包 [[ ]]；一般入口仍會彈窗詢問這些變數。不要硬編碼 #ioto/depends/N（行號語義）。命令佔位符：{{command:<命令ID>}} 按命令 ID 觸發，{{hotkey:<快速鍵>}} 按目前鍵位反查命令觸發；範本寫入完成後執行，寫在任意位置都會從正文中剝離（建議寫在最後一行）；可用 \\{{ 轉義輸出自面量。無法等待命令執行完成，建議單個範本只寫一個命令。',
 	'settings.entryTemplates.editModal.contentPlaceholder':
 		'- [ ] 任務條目\n  - [ ] 子步驟\n說明續行',
 	'settings.entryTemplates.editModal.projects': '專案範圍',
@@ -676,6 +676,16 @@ const zhTW = {
 		'目前專案沒有使用 {{deliverable}} 或編號變數（{{deliverable1}}、{{deliverable2}}…）的條目範本，請先在設定中為範本正文加入。',
 	'notice.entryTemplate.createdFromEntry':
 		'已建立條目範本「{0}」，並已啟用條目範本。',
+	'notice.entryTemplate.commandEmpty':
+		'條目範本「{0}」的命令佔位符 {1} 缺少命令 ID 或快速鍵。',
+	'notice.entryTemplate.commandNotReady':
+		'套用條目範本「{0}」後，命令佔位符 {1} 指向的命令未註冊或尚未就緒，未能執行。',
+	'notice.entryTemplate.commandFailed':
+		'套用條目範本「{0}」後，命令佔位符 {1} 指向的命令執行失敗或被條件阻止。',
+	'notice.entryTemplate.hotkeyNotFound':
+		'套用條目範本「{0}」後，找不到綁定快速鍵 {1} 的命令。',
+	'notice.entryTemplate.hotkeyAmbiguous':
+		'條目範本「{0}」的快速鍵 {1} 綁定了多個命令，無法確定要執行哪一個；請改用 {{command:<命令ID>}}。',
 	'command.insertEntryTemplate': '在任務檢視中插入條目範本',
 	'command.markAllTasksDone': '把當前檔案中的所有任務都標記為完成',
 	'notice.markAllTasksDone.done': '已將 {0} 個任務標記為完成。',

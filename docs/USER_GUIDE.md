@@ -302,6 +302,21 @@ Right-click a task card in the task view and choose **Create task from deliverab
 - Invalid numbers like `{{deliverable0}}` or `{{deliverable01}}` are treated as ordinary prompted variables; `@[[…]]` in indented continuation lines does not count
 - Other prompted variables in the template are still asked in the usual dialog
 
+#### Command placeholders
+
+Entry template content can also trigger commands after the template has been written:
+
+- `{{command:<command ID>}}`: triggers exactly by command ID, e.g. `{{command:ioto-settings:ioto-run-task}}`
+- `{{hotkey:<hotkey>}}`: looks up the command by the current keymap and triggers it (keys are not simulated), e.g. `{{hotkey:Alt+1}}`; supported modifiers include `Alt`, `Ctrl`, `Shift`, `Meta` (`Cmd`/`Command`), `Option`, and `Mod` (`Meta` on macOS, `Ctrl` elsewhere)
+- Placeholders can appear inline on a task line or on their own line; they are stripped from the written content wherever they are (never prompted as variables or left in the task). Putting them on the last line is recommended
+- Use `\{{command:...}}` / `\{{hotkey:...}}` to output literal braces without triggering anything
+- Multiple placeholders are triggered in the order they appear, but commands cannot be awaited; for commands that open dialogs or switch files, write **one command per template**
+- After the template is written, the new entry stays in editing state: before dispatching commands the plugin only performs a non-destructive save (without leaving edit mode), so commands that rely on the active editor — such as `{{hotkey:...}}` — trigger normally
+- Boundary: the plugin itself never leaves editing state, but if the target command switches views, closes the note, or otherwise changes the active editor, the original card editing state is not guaranteed after the command finishes
+- If a command is not registered, a hotkey has no match or matches multiple commands, a placeholder is empty, or execution fails, the template is still inserted and a Notice reports the template name and the placeholder text
+- `{{hotkey:...}}` depends on the local keymap; on another device or mobile it may find no binding — use `{{command:...}}` instead. Templater template command IDs embed the in-vault template path and must be updated if the path changes
+- Placeholders can trigger any registered command (including destructive ones); use them carefully in templates
+
 ## Quick Start
 
 ### 1. Prepare your folder structure

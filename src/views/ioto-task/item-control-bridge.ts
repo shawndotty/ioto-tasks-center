@@ -12,9 +12,10 @@
  *   - 「执行任务」命令族（`ioto-run-task` / `-dry-run` / `-checklist`）：其对端
  *     `saveActiveNote` 只认 `MarkdownView`，IOTOTask（`TextFileView`）会被 early
  *     return → 编辑态里刚输入、尚未节流落盘的内容不会进 Agent 的 `vault.read`
- *     （[[Discuss-20261006-150839]] §一）。故拦截层先 `flushInlineEdits()` 把标题
- *     + 续写两个编辑器提交落盘，**再**派发命令——与工具栏「执行」按钮既有先例
- *     同源（`iotoTaskView.runTask()`），本层把它前移到热键 / 命令面板这条路。
+ *     （[[Discuss-20261006-150839]] §一）。故拦截层先 `autosaveEdit()` 把标题
+ *     + 续写的最新正文非破坏性落盘（不退出编辑态），**再**派发命令
+ *     （[[Plan-20261215-101442]]）；`run-task` 只要求 `vault.read` 读到最新正文，
+ *     `autosaveEdit` 已满足且不破坏编辑态。
  *
  * 条目控制为什么需要桥接（Research §二）：该命令入口即
  * `getActiveViewOfType(MarkdownView)`，IOTOTask 是 `TextFileView` 的子类、不是
@@ -241,34 +242,34 @@ function resolveBridgeHost(app: App): ItemControlBridgeHost | null {
 	}
 }
 
-/** 提供「编辑落盘」原语的活动视图（鸭子类型，不 import 视图类）。 */
-interface FlushableView {
+/** 提供「非破坏性落盘」原语的活动视图（鸭子类型，不 import 视图类）。 */
+interface SaveableView {
 	getViewType?: () => string;
-	flushInlineEdits?: () => Promise<void>;
+	autosaveEdit?: () => Promise<void>;
 }
 
 /**
- * 解析活动 IOTOTask 视图的**落盘原语**（`iotoTaskView.flushInlineEdits`）。
+ * 解析活动 IOTOTask 视图的**非破坏性落盘原语**（`iotoTaskView.autosaveEdit`）。
  *
  * 与 `resolveBridgeHost` 的区别：后者绑定「标题编辑器存活」（`editingLine` /
- * `editingHandle`），只覆盖标题编辑器；本函数对**任一编辑态**（标题 / 续写）都返回，
- * 因为 flush 是视图级的、内部两个 `commit*` 各自幂等短路。
+ * `editingHandle`），只覆盖标题编辑器；本函数对**任一编辑态**都返回，
+ * 因为 `autosaveEdit` 是视图级的、只写盘不退出编辑态。
  * 非 IOTOTask 视图 / 缺原语 → `null`（命令原样透传，交回 ioto-settings 自己处理）。
  */
-function resolveFlushableView(app: App): (() => Promise<void>) | null {
+function resolveSaveableView(app: App): (() => Promise<void>) | null {
 	try {
 		// eslint-disable-next-line @typescript-eslint/no-deprecated
 		const view = app.workspace.activeLeaf?.view as unknown as
-			| FlushableView
+			| SaveableView
 			| undefined;
 		if (view?.getViewType?.() !== IOTO_TASK_VIEW_TYPE) {
 			return null;
 		}
-		const flush = view.flushInlineEdits;
-		if (typeof flush !== 'function') {
+		const save = view.autosaveEdit;
+		if (typeof save !== 'function') {
 			return null;
 		}
-		return () => Promise.resolve(flush.call(view));
+		return () => Promise.resolve(save.call(view));
 	} catch {
 		return null;
 	}
@@ -333,14 +334,15 @@ export function installItemControlBridge(app: App): () => void {
 
 		if (kind === 'run-task') {
 			// 「执行任务」族：对端 `saveActiveNote` 只认 MarkdownView，IOTOTask 会被
-			// early return → 必须先让视图把未落盘的编辑（标题 + 续写）提交到磁盘，
-			// 再派发，保证 Agent 的 `vault.read` 读到完整内容（[[Discuss-20261006-150839]]）。
-			// 链式 `then` 保证「flush 完成 → 才执行命令」的顺序，而非并行赌时间。
-			const flush = resolveFlushableView(app);
-			if (!flush) {
+			// early return → 必须先让视图把未落盘的编辑（标题 + 续写）非破坏性写盘
+			// （不退出编辑态，[[Plan-20261215-101442]]），再派发，保证 Agent 的
+			// `vault.read` 读到完整内容（[[Discuss-20261006-150839]]）。
+			// 链式 `then` 保证「落盘完成 → 才执行命令」的顺序，而非并行赌时间。
+			const save = resolveSaveableView(app);
+			if (!save) {
 				return original(command, evt); // 非 IOTOTask / 无原语：原样透传
 			}
-			return flush()
+			return save()
 				.catch((error) => {
 					// 落盘失败不能连累执行：照 installItemControlBridge 的 catch 口径放行。
 					console.error('[IOTO Task] 执行任务前落盘失败，已跳过直接派发', error);

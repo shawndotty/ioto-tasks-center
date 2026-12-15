@@ -109,9 +109,14 @@ export class MarkdownView {}
 // 单测里转发到 npm 版 moment，使语言包等行为与真机一致。
 export { default as moment } from 'moment';
 
+const noticeInstances = (globalThis.__iotoNoticeInstances ??= []);
+
 export class Notice {
+	static instances = noticeInstances;
+
 	constructor(message) {
 		this.message = message;
+		noticeInstances.push(this);
 	}
 }
 

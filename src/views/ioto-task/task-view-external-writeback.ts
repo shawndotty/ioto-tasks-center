@@ -20,6 +20,17 @@ export async function flushInlineEdits(view: TaskViewHost): Promise<void> {
 }
 
 /**
+ * 非破坏性落盘：只把在册编辑器的最新正文写盘，**不退出编辑态**
+ * （不 destroy、不清 `editingLine` / `editingHandle`、不 `refreshCard`）。
+ *
+ * 供条目模板命令派发前使用（[[Plan-20261215-101442]]）：既要保证磁盘最新，
+ * 又不能销毁刚打开的编辑器。与 `flushInlineEdits()` 的「提交并退出编辑」语义严格区分。
+ */
+export async function saveInlineEdits(view: TaskViewHost): Promise<void> {
+	await view.autosaveEdit();
+}
+
+/**
  * 桥接层调用：开启「外部写回窗口」（[[Research-20261008-105532]] 方案 A）。
  * 未处于任一编辑态（标题 / 续行 / Section）→ 返回 false，桥接层原样透传。
  */

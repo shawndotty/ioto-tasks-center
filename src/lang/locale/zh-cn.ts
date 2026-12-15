@@ -643,7 +643,7 @@ const zhCN = {
 	'settings.entryTemplates.editModal.description': '说明（可选）',
 	'settings.entryTemplates.editModal.content': '模板正文（任务条目）',
 	'settings.entryTemplates.editModal.contentHint':
-		'首个非空行必须是任务条目（- [ ]）。每级用 2 个空格缩进。内置变量：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示变量写作 {{名称}} 或 {{名称:默认值}}。右键「基于交付物使用条目模板」会自动把 {{deliverable}}（等价于 {{deliverable1}}）填成源条目的完整 wikilink；多个交付物可写 {{deliverable1}}、{{deliverable2}}…按源条目行内 @[[…]] 去重后的出现顺序取用。值是完整 wikilink，模板正文不要再自己包 [[ ]]；普通入口仍会弹窗询问这些变量。不要硬编码 #ioto/depends/N（行号语义）。',
+		'首个非空行必须是任务条目（- [ ]）。每级用 2 个空格缩进。内置变量：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示变量写作 {{名称}} 或 {{名称:默认值}}。右键「基于交付物使用条目模板」会自动把 {{deliverable}}（等价于 {{deliverable1}}）填成源条目的完整 wikilink；多个交付物可写 {{deliverable1}}、{{deliverable2}}…按源条目行内 @[[…]] 去重后的出现顺序取用。值是完整 wikilink，模板正文不要再自己包 [[ ]]；普通入口仍会弹窗询问这些变量。不要硬编码 #ioto/depends/N（行号语义）。命令占位符：{{command:<命令ID>}} 按命令 ID 触发，{{hotkey:<快捷键>}} 按当前键位反查命令触发；模板写入完成后执行，写在任意位置都会从正文中剥离（建议写在最后一行）；可用 \\{{ 转义输出字面量。无法等待命令执行完成，建议单个模板只写一个命令。',
 	'settings.entryTemplates.editModal.contentPlaceholder':
 		'- [ ] 任务条目\n  - [ ] 子步骤\n说明续行',
 	'settings.entryTemplates.editModal.projects': '项目范围',
@@ -675,6 +675,16 @@ const zhCN = {
 		'当前项目没有使用 {{deliverable}} 或编号变量（{{deliverable1}}、{{deliverable2}}…）的条目模板，请先在设置中给模板正文添加。',
 	'notice.entryTemplate.createdFromEntry':
 		'已创建条目模板「{0}」，并已启用条目模板。',
+	'notice.entryTemplate.commandEmpty':
+		'条目模板「{0}」的命令占位符 {1} 缺少命令 ID 或快捷键。',
+	'notice.entryTemplate.commandNotReady':
+		'应用条目模板「{0}」后，命令占位符 {1} 指向的命令未注册或尚未就绪，未能执行。',
+	'notice.entryTemplate.commandFailed':
+		'应用条目模板「{0}」后，命令占位符 {1} 指向的命令执行失败或被条件阻止。',
+	'notice.entryTemplate.hotkeyNotFound':
+		'应用条目模板「{0}」后，找不到绑定快捷键 {1} 的命令。',
+	'notice.entryTemplate.hotkeyAmbiguous':
+		'条目模板「{0}」的快捷键 {1} 绑定了多个命令，无法确定要执行哪一个；请改用 {{command:<命令ID>}}。',
 	'command.insertEntryTemplate': '在任务视图中插入条目模板',
 	'command.markAllTasksDone': '把当前文件中的所有任务都标记为完成',
 	'notice.markAllTasksDone.done': '已将 {0} 个任务标记为完成。',

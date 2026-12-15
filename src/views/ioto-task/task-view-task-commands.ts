@@ -50,6 +50,8 @@ import {
 	extractEntryTemplateVariables,
 	renderEntryTemplate,
 } from '../../tasks-center/task-entry-template';
+import { parseEntryTemplateCommands } from '../../tasks-center/task-entry-template-command';
+import { dispatchEntryTemplateCommands } from './task-entry-template-commands';
 import {
 	extractTaskDeliverables,
 	parseDeliverableVariableIndex,
@@ -169,7 +171,10 @@ export async function insertEntryTemplate(view: TaskViewHost): Promise<void> {
 		return;
 	}
 
-	const variables = extractEntryTemplateVariables(template.content);
+	const { cleanedContent, commands } = parseEntryTemplateCommands(
+		template.content,
+	);
+	const variables = extractEntryTemplateVariables(cleanedContent);
 	let values: Record<string, string> = {};
 	if (variables.length > 0) {
 		const collected = await new EntryTemplateVariablesModal(
@@ -182,14 +187,22 @@ export async function insertEntryTemplate(view: TaskViewHost): Promise<void> {
 		values = collected;
 	}
 
-	const rendered = renderEntryTemplate(template.content, values, {
+	const rendered = renderEntryTemplate(cleanedContent, values, {
 		now: new Date(),
 		project: currentProject,
 		subject: resolveCurrentSubject(view),
 	});
 
 	const raw = anchorLine !== null ? lineAt(view, anchorLine) : '';
-	await insertRenderedEntryTemplate(view, anchorLine, raw, rendered);
+	const inserted = await insertRenderedEntryTemplate(
+		view,
+		anchorLine,
+		raw,
+		rendered,
+	);
+	if (inserted) {
+		await dispatchEntryTemplateCommands(view, template.name, commands);
+	}
 }
 
 /**
@@ -203,7 +216,7 @@ async function insertRenderedEntryTemplate(
 	anchorLine: number | null,
 	rawLine: string,
 	rendered: string,
-): Promise<void> {
+): Promise<boolean> {
 	const primary = resolvePrimarySection(view.data);
 	if (anchorLine !== null && primary.status !== 'ok') {
 		const parts = splitTaskLine(rawLine);
@@ -213,7 +226,7 @@ async function insertRenderedEntryTemplate(
 			listMarker: parts?.listMarker ?? '- ',
 		});
 		if (built.lines.length === 0) {
-			return;
+			return false;
 		}
 		const nextEditLine =
 			anchorLine + 1 + countContinuationLines(view, anchorLine);
@@ -229,7 +242,7 @@ async function insertRenderedEntryTemplate(
 				caretOffset: built.firstLineCursorOffset,
 			},
 		);
-		return;
+		return true;
 	}
 
 	// 主任务区命中（status === 'ok'）或无锚点：交给 appendTaskBlock 落主任务区末尾 / 末条任务之后。
@@ -239,11 +252,12 @@ async function insertRenderedEntryTemplate(
 		listMarker: '- ',
 	});
 	if (built.lines.length === 0) {
-		return;
+		return false;
 	}
 	await appendTaskBlock(view, () => built.lines, {
 		caretOffset: built.firstLineCursorOffset,
 	});
+	return true;
 }
 
 export async function addTask(view: TaskViewHost): Promise<void> {
@@ -1051,13 +1065,17 @@ export async function createTaskFromDeliverable(
 		return;
 	}
 
+	const { cleanedContent, commands } = parseEntryTemplateCommands(
+		template.content,
+	);
+
 	// ④ 按模板变量模式分发：编号模式按序映射，裸模式沿用单选
 	const deliverableValues = tokens.map(toDeliverableLinkValue);
 	const values: Record<string, string> = {};
 	let boundNames: string[] = [];
-	if (templateUsesNumberedDeliverables(template.content)) {
+	if (templateUsesNumberedDeliverables(cleanedContent)) {
 		const bindings = resolveDeliverableBindings(
-			template.content,
+			cleanedContent,
 			deliverableValues,
 		);
 		Object.assign(values, bindings.values);
@@ -1097,7 +1115,7 @@ export async function createTaskFromDeliverable(
 
 	// ⑤ 变量：已自动绑定 + deliverable 剔除，其余提示变量照常弹窗（无则跳过）
 	const boundNameSet = new Set(boundNames);
-	const variables = extractEntryTemplateVariables(template.content).filter(
+	const variables = extractEntryTemplateVariables(cleanedContent).filter(
 		(variable) =>
 			!boundNameSet.has(variable.name) &&
 			variable.name !== ENTRY_TEMPLATE_DELIVERABLE_VARIABLE,
@@ -1140,14 +1158,22 @@ export async function createTaskFromDeliverable(
 	const currentRawLine = rawLines[anchor] ?? rawLine;
 
 	// ⑦ 求值
-	const rendered = renderEntryTemplate(template.content, values, {
+	const rendered = renderEntryTemplate(cleanedContent, values, {
 		now: new Date(),
 		project: currentProject,
 		subject: resolveCurrentSubject(view),
 	});
 
 	// ⑧ 落点：与 insertEntryTemplate 同一套主任务区 / 锚点逻辑
-	await insertRenderedEntryTemplate(view, anchor, currentRawLine, rendered);
+	const inserted = await insertRenderedEntryTemplate(
+		view,
+		anchor,
+		currentRawLine,
+		rendered,
+	);
+	if (inserted) {
+		await dispatchEntryTemplateCommands(view, template.name, commands);
+	}
 }
 
 /** 命令入口（`itc-duplicate-task`）：从 `selectedLine` 取行号，与 pin 家族同构。 */

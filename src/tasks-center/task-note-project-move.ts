@@ -276,7 +276,8 @@ export function planTaskNoteMove(
 }
 
 function readProjectValues(app: App, file: TFile): string[] {
-	const raw = app.metadataCache.getFileCache(file)?.frontmatter?.['Project'];
+	const raw: unknown =
+		app.metadataCache.getFileCache(file)?.frontmatter?.['Project'];
 	if (Array.isArray(raw)) {
 		return raw.filter((value): value is string => typeof value === 'string');
 	}

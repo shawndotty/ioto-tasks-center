@@ -17,6 +17,10 @@ import {
 	splitTaskLine,
 } from './note-structure';
 import { stripCursorMarkers } from './cursor-marker';
+import {
+	isEntryTemplateCommandVariableName,
+	parseEntryTemplateCommands,
+} from './task-entry-template-command';
 
 export interface TaskEntryTemplate {
 	/** 稳定 id（增删改的定位键） */
@@ -149,6 +153,8 @@ export function isEntryTemplateValid(template: TaskEntryTemplate): boolean {
 	}
 
 	const lines = template.content.split(/\r?\n/);
+	const hasCommands =
+		parseEntryTemplateCommands(template.content).commands.length > 0;
 	let firstTaskSeen = false;
 	let hasContent = false;
 	for (const line of lines) {
@@ -168,7 +174,7 @@ export function isEntryTemplateValid(template: TaskEntryTemplate): boolean {
 			hasContent = true;
 		}
 	}
-	return firstTaskSeen && hasContent;
+	return firstTaskSeen && (hasContent || hasCommands);
 }
 
 export function areEntryTemplateConfigsEqual(
@@ -249,7 +255,11 @@ export function extractEntryTemplateVariables(
 			continue;
 		}
 		const parsed = parseVariableInner(match[2] ?? '');
-		if (!parsed || BUILTIN_VARIABLE_SET.has(parsed.name)) {
+		if (
+			!parsed ||
+			BUILTIN_VARIABLE_SET.has(parsed.name) ||
+			isEntryTemplateCommandVariableName(parsed.name)
+		) {
 			continue;
 		}
 
