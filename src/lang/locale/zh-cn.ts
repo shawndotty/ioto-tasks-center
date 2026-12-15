@@ -653,6 +653,7 @@ const zhCN = {
 		'例如：\nIOTO Task Center\n学习AI',
 	'settings.entryTemplates.editModal.invalid':
 		'模板名称不能为空，且首个非空行必须是任务条目（- [ ]）。',
+	'settings.entryTemplates.syntax.tabsAria': '条目模板语法面板',
 	'settings.entryTemplates.syntax.quickRefTitle': '语法速查',
 	'settings.entryTemplates.syntax.examplesLabel': '示例',
 	'settings.entryTemplates.syntax.example.inputEnter':
@@ -757,6 +758,7 @@ const zhCN = {
 	'settings.entryTemplates.syntax.preview.step.key': '按键 {0}',
 	'settings.entryTemplates.syntax.preview.step.wait': '等待 {0}ms',
 	'settings.entryTemplates.syntax.preview.issuesTitle': '校验提示',
+	'settings.entryTemplates.syntax.preview.issueBadge': '{0} 项校验提示',
 	'settings.entryTemplates.syntax.issue.empty': '{0}：占位符值为空',
 	'settings.entryTemplates.syntax.issue.invalidKey':
 		'{0}：按键不在白名单，可用：{1}',

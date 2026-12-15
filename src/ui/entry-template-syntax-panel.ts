@@ -11,6 +11,11 @@ import { Platform } from 'obsidian';
 
 import { t, type TranslationKey } from '../lang/helpter';
 import {
+	ENTRY_TEMPLATE_SYNTAX_TABS,
+	resolveEntryTemplateTabKey,
+	type EntryTemplateSyntaxTab,
+} from '../tasks-center/entry-template-tab-nav';
+import {
 	ENTRY_TEMPLATE_ACTION_WAIT_BUDGET_MS,
 	ENTRY_TEMPLATE_KEY_SPECS,
 	ENTRY_TEMPLATE_WAIT_PRESETS_MS,
@@ -40,23 +45,38 @@ const ACTION_ROW_KINDS: readonly EntryTemplateCommandKind[] = [
 	'wait',
 ];
 
+let syntaxPanelIdSequence = 0;
+
 export class EntryTemplateSyntaxPanel {
 	private readonly textArea: HTMLTextAreaElement;
+	private readonly baseId: string;
 	private readonly previewBodyEl: HTMLElement;
+	private readonly issueBadgeEl: HTMLSpanElement;
+	private readonly tabButtons = {} as Record<
+		EntryTemplateSyntaxTab,
+		HTMLButtonElement
+	>;
+	private readonly tabPanels = {} as Record<EntryTemplateSyntaxTab, HTMLElement>;
+	private activeTab: EntryTemplateSyntaxTab = 'preview';
 
 	constructor(options: EntryTemplateSyntaxPanelOptions) {
 		this.textArea = options.textArea;
+		syntaxPanelIdSequence += 1;
+		this.baseId = `ioto-entry-template-syntax-${String(syntaxPanelIdSequence)}`;
 		const rootEl = options.containerEl.createDiv({
 			cls: 'ioto-tasks-center__entry-template-syntax',
 		});
-		this.previewBodyEl = this.renderPreview(rootEl);
-		this.renderQuickReference(rootEl, options.onOpenHelp);
+		this.issueBadgeEl = this.renderTabs(rootEl);
+		this.previewBodyEl = this.renderPreviewPanel(rootEl);
+		this.renderQuickReferencePanel(rootEl, options.onOpenHelp);
+		this.setActiveTab('preview');
 	}
 
 	refreshPreview(content: string): void {
 		const preview = buildEntryTemplateActionPreview(content, {
 			isMac: Platform.isMacOS === true,
 		});
+		this.updateIssueBadge(preview.issues.length);
 		this.previewBodyEl.empty();
 		if (preview.steps.length === 0) {
 			this.previewBodyEl.createDiv({
@@ -87,14 +107,128 @@ export class EntryTemplateSyntaxPanel {
 		}
 	}
 
-	private renderPreview(rootEl: HTMLElement): HTMLElement {
-		const previewEl = rootEl.createDiv({
-			cls: 'ioto-tasks-center__entry-template-preview',
+	private renderTabs(rootEl: HTMLElement): HTMLSpanElement {
+		const tabsEl = rootEl.createDiv({
+			cls: 'ioto-tasks-center__entry-template-tabs',
 		});
-		previewEl.createDiv({
-			cls: 'ioto-tasks-center__entry-template-preview-title',
-			text: t('settings.entryTemplates.syntax.preview.title'),
+		tabsEl.setAttribute('role', 'tablist');
+		tabsEl.setAttribute(
+			'aria-label',
+			t('settings.entryTemplates.syntax.tabsAria'),
+		);
+		tabsEl.addEventListener('keydown', (event: KeyboardEvent) => {
+			const activeIndex = ENTRY_TEMPLATE_SYNTAX_TABS.indexOf(
+				this.activeTab,
+			);
+			const nextIndex = resolveEntryTemplateTabKey(
+				event.key,
+				activeIndex,
+			);
+			if (nextIndex === null) {
+				return;
+			}
+			const nextTab = ENTRY_TEMPLATE_SYNTAX_TABS[nextIndex];
+			if (!nextTab) {
+				return;
+			}
+			event.preventDefault();
+			this.setActiveTab(nextTab, { focus: true });
 		});
+		for (const tab of ENTRY_TEMPLATE_SYNTAX_TABS) {
+			const buttonEl = tabsEl.createEl('button', {
+				cls: 'ioto-tasks-center__tab ioto-tasks-center__entry-template-tab',
+			});
+			buttonEl.type = 'button';
+			buttonEl.id = `${this.baseId}-tab-${tab}`;
+			buttonEl.setAttribute('role', 'tab');
+			buttonEl.setAttribute(
+				'aria-controls',
+				`${this.baseId}-panel-${tab}`,
+			);
+			buttonEl.createSpan({
+				cls: 'ioto-tasks-center__tab-label',
+				text: t(
+					tab === 'preview'
+						? 'settings.entryTemplates.syntax.preview.title'
+						: 'settings.entryTemplates.syntax.quickRefTitle',
+				),
+			});
+			buttonEl.addEventListener('click', () => {
+				this.setActiveTab(tab);
+			});
+			this.tabButtons[tab] = buttonEl;
+		}
+		const issueBadgeEl = this.tabButtons.preview.createSpan({
+			cls: 'ioto-tasks-center__tab-count ioto-tasks-center__entry-template-tab-count',
+		});
+		issueBadgeEl.hidden = true;
+		return issueBadgeEl;
+	}
+
+	private createTabPanel(
+		rootEl: HTMLElement,
+		tab: EntryTemplateSyntaxTab,
+		extraCls: string,
+	): HTMLElement {
+		const panelEl = rootEl.createDiv({
+			cls: `ioto-tasks-center__entry-template-tab-panel ${extraCls}`,
+		});
+		panelEl.id = `${this.baseId}-panel-${tab}`;
+		panelEl.setAttribute('role', 'tabpanel');
+		panelEl.setAttribute('aria-labelledby', `${this.baseId}-tab-${tab}`);
+		this.tabPanels[tab] = panelEl;
+		return panelEl;
+	}
+
+	private setActiveTab(
+		tab: EntryTemplateSyntaxTab,
+		options?: { focus?: boolean },
+	): void {
+		this.activeTab = tab;
+		for (const candidate of ENTRY_TEMPLATE_SYNTAX_TABS) {
+			const isActive = candidate === tab;
+			const buttonEl = this.tabButtons[candidate];
+			buttonEl.toggleClass('is-active', isActive);
+			buttonEl.setAttribute(
+				'aria-selected',
+				isActive ? 'true' : 'false',
+			);
+			buttonEl.setAttribute('tabindex', isActive ? '0' : '-1');
+			const panelEl = this.tabPanels[candidate];
+			panelEl.hidden = !isActive;
+			if (isActive) {
+				panelEl.scrollTop = 0;
+			}
+		}
+		if (options?.focus === true) {
+			this.tabButtons[tab].focus();
+		}
+	}
+
+	private updateIssueBadge(issueCount: number): void {
+		const hasIssues = issueCount > 0;
+		this.issueBadgeEl.toggleClass('is-error', hasIssues);
+		this.issueBadgeEl.hidden = !hasIssues;
+		if (!hasIssues) {
+			this.issueBadgeEl.setText('');
+			this.issueBadgeEl.removeAttribute('title');
+			this.issueBadgeEl.removeAttribute('aria-label');
+			return;
+		}
+		const label = t('settings.entryTemplates.syntax.preview.issueBadge', [
+			String(issueCount),
+		]);
+		this.issueBadgeEl.setText(String(issueCount));
+		this.issueBadgeEl.setAttribute('title', label);
+		this.issueBadgeEl.setAttribute('aria-label', label);
+	}
+
+	private renderPreviewPanel(rootEl: HTMLElement): HTMLElement {
+		const previewEl = this.createTabPanel(
+			rootEl,
+			'preview',
+			'ioto-tasks-center__entry-template-preview',
+		);
 		const bodyEl = previewEl.createDiv({
 			cls: 'ioto-tasks-center__entry-template-preview-body',
 		});
@@ -105,19 +239,17 @@ export class EntryTemplateSyntaxPanel {
 		return bodyEl;
 	}
 
-	private renderQuickReference(
+	private renderQuickReferencePanel(
 		rootEl: HTMLElement,
 		onOpenHelp: () => void,
 	): void {
-		const quickRefEl = rootEl.createDiv({
-			cls: 'ioto-tasks-center__entry-template-quickref',
-		});
+		const quickRefEl = this.createTabPanel(
+			rootEl,
+			'quickref',
+			'ioto-tasks-center__entry-template-quickref',
+		);
 		const headerEl = quickRefEl.createDiv({
 			cls: 'ioto-tasks-center__entry-template-quickref-header',
-		});
-		headerEl.createSpan({
-			cls: 'ioto-tasks-center__entry-template-quickref-title',
-			text: t('settings.entryTemplates.syntax.quickRefTitle'),
 		});
 		const examplesEl = headerEl.createDiv({
 			cls: 'ioto-tasks-center__entry-template-examples',

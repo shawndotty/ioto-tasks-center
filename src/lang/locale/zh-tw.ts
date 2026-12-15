@@ -654,6 +654,7 @@ const zhTW = {
 		'例如：\nIOTO Task Center\n學習AI',
 	'settings.entryTemplates.editModal.invalid':
 		'範本名稱不能為空，且首個非空行必須是任務條目（- [ ]）。',
+	'settings.entryTemplates.syntax.tabsAria': '條目模板語法面板',
 	'settings.entryTemplates.syntax.quickRefTitle': '語法速查',
 	'settings.entryTemplates.syntax.examplesLabel': '範例',
 	'settings.entryTemplates.syntax.example.inputEnter':
@@ -758,6 +759,7 @@ const zhTW = {
 	'settings.entryTemplates.syntax.preview.step.key': '按鍵 {0}',
 	'settings.entryTemplates.syntax.preview.step.wait': '等待 {0}ms',
 	'settings.entryTemplates.syntax.preview.issuesTitle': '校驗提示',
+	'settings.entryTemplates.syntax.preview.issueBadge': '{0} 項校驗提示',
 	'settings.entryTemplates.syntax.issue.empty': '{0}：佔位符值為空',
 	'settings.entryTemplates.syntax.issue.invalidKey':
 		'{0}：按鍵不在白名單，可用：{1}',

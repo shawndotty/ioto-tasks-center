@@ -8911,26 +8911,54 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 .ioto-tasks-center__entry-template-syntax {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 0;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 8px;
+	background: var(--background-secondary);
+	overflow: hidden;
+}
+
+.ioto-tasks-center__entry-template-tabs {
+	--ioto-tc-tab-bg: var(--background-primary);
+	--ioto-tc-tab-border: 1px solid var(--background-modifier-border);
+	--ioto-tc-tab-radius: 999px;
+	--ioto-tc-row-motion: 120ms;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
+	flex: 0 0 auto;
+	gap: 4px;
+	padding: 3px 10px;
+	font-size: var(--font-ui-smaller);
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.ioto-tasks-center__entry-template-tab-count.is-error {
+	background: color-mix(in srgb, var(--text-error) 16%, transparent);
+	color: var(--text-error);
+}
+
+.ioto-tasks-center__entry-template-tab-panel {
+	padding: 8px 10px;
+	max-height: min(40vh, 260px);
+	overflow-y: auto;
+}
+
+.ioto-tasks-center__entry-template-tab-panel[hidden] {
+	display: none;
 }
 
 .ioto-tasks-center__entry-template-preview,
 .ioto-tasks-center__entry-template-quickref {
-	padding: 8px 10px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
-	background: var(--background-secondary);
-}
-
-.ioto-tasks-center__entry-template-preview-title,
-.ioto-tasks-center__entry-template-quickref-title {
-	color: var(--text-muted);
-	font-size: var(--font-ui-small);
-	font-weight: var(--font-semibold);
-}
-
-.ioto-tasks-center__entry-template-preview-body {
-	margin-top: 4px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
 }
 
 .ioto-tasks-center__entry-template-preview-empty {
@@ -8958,12 +8986,6 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 .ioto-tasks-center__entry-template-preview-issues ul {
 	margin: 4px 0 0;
 	padding-left: 20px;
-}
-
-.ioto-tasks-center__entry-template-quickref {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
 }
 
 .ioto-tasks-center__entry-template-quickref-header {

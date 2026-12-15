@@ -714,6 +714,7 @@ const en = {
 		'Example:\nIOTO Task Center\nAI Learning',
 	'settings.entryTemplates.editModal.invalid':
 		'Template name is required and the first non-empty line must be a task item (- [ ]).',
+	'settings.entryTemplates.syntax.tabsAria': 'Entry template syntax panels',
 	'settings.entryTemplates.syntax.quickRefTitle': 'Quick reference',
 	'settings.entryTemplates.syntax.examplesLabel': 'Examples',
 	'settings.entryTemplates.syntax.example.inputEnter':
@@ -829,6 +830,7 @@ const en = {
 	'settings.entryTemplates.syntax.preview.step.key': 'Press {0}',
 	'settings.entryTemplates.syntax.preview.step.wait': 'Wait {0} ms',
 	'settings.entryTemplates.syntax.preview.issuesTitle': 'Issues',
+	'settings.entryTemplates.syntax.preview.issueBadge': '{0} issue(s)',
 	'settings.entryTemplates.syntax.issue.empty': '{0}: value is empty',
 	'settings.entryTemplates.syntax.issue.invalidKey':
 		'{0}: key is not in the whitelist (allowed: {1})',
