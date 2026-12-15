@@ -9,17 +9,20 @@
  * 所有异常在派发层内部消化，绝不向调用方抛出。
  */
 
-import type { App } from 'obsidian';
-import { Notice, Platform, TFile } from 'obsidian';
+import { Notice, Platform } from 'obsidian';
 
 import { t } from '../../lang/helpter';
+import {
+	collectEntryTemplateHotkeyTable,
+	readEntryTemplateCommandRegistry,
+	type EntryTemplateHotkeyTableEntry,
+} from '../../tasks-center/entry-template-command-sources';
 import {
 	ENTRY_TEMPLATE_ACTION_WAIT_BUDGET_MS,
 	matchHotkeyBindings,
 	parseEntryTemplateKeySpec,
 	parseEntryTemplateWaitMs,
 	type EntryTemplateCommandToken,
-	type HotkeyBindingLike,
 } from '../../tasks-center/task-entry-template-command';
 import type { TaskViewHost } from './task-view-host';
 import { canDispatch } from './task-view-command-readiness';
@@ -38,108 +41,13 @@ import {
 export const ENTRY_COMMAND_READINESS_POLL_MS = COMMAND_READINESS_POLL_MS;
 export const ENTRY_COMMAND_READINESS_TIMEOUT_MS = 2000;
 
-/** `app.hotkeyManager` 不在公开 d.ts 里：本地最小接口 + 运行时守卫。 */
-interface HotkeyManagerLike {
-	readonly customKeys?: Record<string, HotkeyBindingLike[]>;
-}
-
-interface HotkeyTableEntry {
-	commandId: string;
-	bindings: readonly HotkeyBindingLike[];
-}
-
 export type HotkeyCommandResolution =
 	| { status: 'found'; commandId: string }
 	| { status: 'none' }
 	| { status: 'ambiguous'; commandIds: string[] };
 
 function readCommandRegistry(view: TaskViewHost): CommandRegistryLike | undefined {
-	return (view.app as App & { commands?: CommandRegistryLike }).commands;
-}
-
-function readCustomKeys(view: TaskViewHost): Record<string, unknown> | null {
-	try {
-		const manager = (
-			view.app as App & { hotkeyManager?: HotkeyManagerLike }
-		).hotkeyManager;
-		const customKeys = manager?.customKeys;
-		if (
-			customKeys &&
-			typeof customKeys === 'object' &&
-			!Array.isArray(customKeys)
-		) {
-			return customKeys;
-		}
-	} catch (error) {
-		console.error('[ioto-tasks-center] failed to read hotkeyManager.customKeys', error);
-	}
-	return null;
-}
-
-async function readHotkeysFile(
-	view: TaskViewHost,
-): Promise<Record<string, unknown> | null> {
-	try {
-		const configDir = view.app.vault.configDir;
-		if (typeof configDir !== 'string' || configDir.length === 0) {
-			return null;
-		}
-		const path = configDir.endsWith('/')
-			? `${configDir}hotkeys.json`
-			: `${configDir}/hotkeys.json`;
-		const file = view.app.vault.getAbstractFileByPath(path);
-		if (!(file instanceof TFile)) {
-			return null;
-		}
-		const parsed: unknown = JSON.parse(await view.app.vault.cachedRead(file));
-		if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-			return parsed as Record<string, unknown>;
-		}
-	} catch (error) {
-		console.error('[ioto-tasks-center] failed to read hotkeys.json', error);
-	}
-	return null;
-}
-
-function filterBindings(raw: unknown[]): HotkeyBindingLike[] {
-	const bindings: HotkeyBindingLike[] = [];
-	for (const item of raw) {
-		if (item && typeof item === 'object') {
-			bindings.push(item);
-		}
-	}
-	return bindings;
-}
-
-async function collectHotkeyTable(view: TaskViewHost): Promise<HotkeyTableEntry[]> {
-	const table = new Map<string, readonly HotkeyBindingLike[]>();
-	const registry = readCommandRegistry(view);
-	const commands = registry?.commands;
-	if (commands && typeof commands === 'object') {
-		for (const [commandId, command] of Object.entries(commands)) {
-			const hotkeys = (command as { hotkeys?: unknown } | null)?.hotkeys;
-			if (Array.isArray(hotkeys) && hotkeys.length > 0) {
-				table.set(commandId, filterBindings(hotkeys));
-			}
-		}
-	}
-
-	// customKeys 优先：同一命令 id 存在时覆盖默认键位（与 Obsidian 键位覆盖规则一致）。
-	let overrides = readCustomKeys(view);
-	if (overrides === null) {
-		overrides = await readHotkeysFile(view);
-	}
-	if (overrides) {
-		for (const [commandId, raw] of Object.entries(overrides)) {
-			const bindings = Array.isArray(raw) ? filterBindings(raw) : [];
-			table.set(commandId, bindings);
-		}
-	}
-
-	return [...table.entries()].map(([commandId, bindings]) => ({
-		commandId,
-		bindings,
-	}));
+	return readEntryTemplateCommandRegistry(view.app);
 }
 
 /** 按当前键位表反查快捷键对应的命令 ID：0 命中 / 多命中均不猜测。 */
@@ -147,9 +55,9 @@ export async function resolveHotkeyCommandId(
 	view: TaskViewHost,
 	spec: string,
 ): Promise<HotkeyCommandResolution> {
-	let table: HotkeyTableEntry[] = [];
+	let table: EntryTemplateHotkeyTableEntry[] = [];
 	try {
-		table = await collectHotkeyTable(view);
+		table = await collectEntryTemplateHotkeyTable(view.app);
 	} catch (error) {
 		console.error('[ioto-tasks-center] failed to collect hotkey table', error);
 	}

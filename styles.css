@@ -8818,3 +8818,301 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 }
+
+/* ============================================================
+   条目模板编辑器：速查面板 / 实时预览 / 补全浮层 / 语法帮助
+   （Plan-20261215-142819）
+   ============================================================ */
+
+.modal:has(.ioto-tasks-center__entry-template-edit-modal) {
+	width: min(760px, 92vw);
+}
+
+.ioto-tasks-center__entry-template-editor {
+	position: relative;
+	width: 100%;
+}
+
+.ioto-tasks-center__entry-template-completion {
+	position: absolute;
+	z-index: var(--layer-menu, 100);
+	top: calc(100% + 4px);
+	left: 0;
+	right: 0;
+	max-height: 240px;
+	overflow-y: auto;
+	padding: 4px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 8px;
+	background: var(--background-primary);
+	box-shadow: var(--shadow-s);
+}
+
+.ioto-tasks-center__entry-template-completion.is-hidden {
+	display: none;
+}
+
+.ioto-tasks-center__entry-template-completion-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.ioto-tasks-center__entry-template-completion-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	width: 100%;
+	height: auto;
+	padding: 6px 8px;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-normal);
+	text-align: left;
+	cursor: pointer;
+}
+
+.ioto-tasks-center__entry-template-completion-item:hover,
+.ioto-tasks-center__entry-template-completion-item.is-selected {
+	background: var(--background-modifier-hover);
+}
+
+.ioto-tasks-center__entry-template-completion-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--font-ui-small);
+}
+
+.ioto-tasks-center__entry-template-completion-detail {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-tasks-center__entry-template-completion-empty {
+	padding: 8px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.ioto-tasks-center__entry-template-panel {
+	margin-top: 8px;
+}
+
+.ioto-tasks-center__entry-template-syntax {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.ioto-tasks-center__entry-template-preview,
+.ioto-tasks-center__entry-template-quickref {
+	padding: 8px 10px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 8px;
+	background: var(--background-secondary);
+}
+
+.ioto-tasks-center__entry-template-preview-title,
+.ioto-tasks-center__entry-template-quickref-title {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-semibold);
+}
+
+.ioto-tasks-center__entry-template-preview-body {
+	margin-top: 4px;
+}
+
+.ioto-tasks-center__entry-template-preview-empty {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-tasks-center__entry-template-preview-steps {
+	margin: 0;
+	padding-left: 20px;
+	font-size: var(--font-ui-small);
+	line-height: 1.5;
+}
+
+.ioto-tasks-center__entry-template-preview-issues {
+	margin-top: 6px;
+	color: var(--text-error);
+	font-size: var(--font-ui-small);
+}
+
+.ioto-tasks-center__entry-template-preview-issues-title {
+	font-weight: var(--font-semibold);
+}
+
+.ioto-tasks-center__entry-template-preview-issues ul {
+	margin: 4px 0 0;
+	padding-left: 20px;
+}
+
+.ioto-tasks-center__entry-template-quickref {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.ioto-tasks-center__entry-template-quickref-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.ioto-tasks-center__entry-template-examples {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.ioto-tasks-center__entry-template-examples-label {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-tasks-center__entry-template-example-button,
+.ioto-tasks-center__entry-template-chip,
+.ioto-tasks-center__entry-template-help-button {
+	height: auto;
+	padding: 2px 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 999px;
+	background: var(--background-primary);
+	box-shadow: none;
+	color: var(--text-normal);
+	font-size: var(--font-ui-smaller);
+	cursor: pointer;
+}
+
+.ioto-tasks-center__entry-template-example-button:hover,
+.ioto-tasks-center__entry-template-chip:hover,
+.ioto-tasks-center__entry-template-help-button:hover {
+	border-color: var(--interactive-accent);
+	color: var(--text-accent);
+}
+
+.ioto-tasks-center__entry-template-chip {
+	border-radius: 5px;
+	font-family: var(--font-monospace);
+}
+
+.ioto-tasks-center__entry-template-group {
+	padding-top: 4px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.ioto-tasks-center__entry-template-group-title {
+	padding: 2px 0;
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-semibold);
+	cursor: pointer;
+}
+
+.ioto-tasks-center__entry-template-group-body {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 4px 0 2px 10px;
+	font-size: var(--font-ui-small);
+}
+
+.ioto-tasks-center__entry-template-hint {
+	margin: 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	line-height: 1.45;
+}
+
+.ioto-tasks-center__entry-template-rules {
+	margin: 0;
+	padding-left: 18px;
+	color: var(--text-normal);
+	font-size: var(--font-ui-smaller);
+	line-height: 1.5;
+}
+
+.ioto-tasks-center__entry-template-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.ioto-tasks-center__entry-template-rows {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.ioto-tasks-center__entry-template-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.ioto-tasks-center__entry-template-row-desc {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-tasks-center__entry-template-help-modal {
+	max-height: 75vh;
+	overflow-y: auto;
+}
+
+.ioto-tasks-center__entry-template-help-section {
+	margin-bottom: 12px;
+}
+
+.ioto-tasks-center__entry-template-help-section h3 {
+	margin: 0 0 6px;
+	font-size: 1em;
+}
+
+.ioto-tasks-center__entry-template-help-table {
+	width: 100%;
+	margin: 4px 0;
+	border-collapse: collapse;
+	font-size: var(--font-ui-small);
+}
+
+.ioto-tasks-center__entry-template-help-table th,
+.ioto-tasks-center__entry-template-help-table td {
+	padding: 4px 6px;
+	border: 1px solid var(--background-modifier-border);
+	text-align: left;
+	vertical-align: top;
+}
+
+.ioto-tasks-center__entry-template-help-table th {
+	background: var(--background-secondary);
+	font-weight: var(--font-semibold);
+}
+
+@media (max-width: 640px) {
+	.ioto-tasks-center__entry-template-completion {
+		max-height: 180px;
+	}
+
+	.ioto-tasks-center__entry-template-help-table {
+		display: block;
+		overflow-x: auto;
+	}
+}

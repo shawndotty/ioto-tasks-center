@@ -644,7 +644,7 @@ const zhTW = {
 	'settings.entryTemplates.editModal.description': '說明（可選）',
 	'settings.entryTemplates.editModal.content': '範本正文（任務條目）',
 	'settings.entryTemplates.editModal.contentHint':
-		'首個非空行必須是任務條目（- [ ]）。每層用 2 個空格縮排。內建變數：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示變數寫作 {{名稱}} 或 {{名稱:預設值}}。右鍵「基於交付物使用條目範本」會自動把 {{deliverable}}（等價於 {{deliverable1}}）填成來源條目的完整 wikilink；多個交付物可寫 {{deliverable1}}、{{deliverable2}}…按來源條目行內 @[[…]] 去重後的出現順序取用。值是完整 wikilink，範本正文不要再自己包 [[ ]]；一般入口仍會彈窗詢問這些變數。不要硬編碼 #ioto/depends/N（行號語義）。命令佔位符：{{command:<命令ID>}} 按命令 ID 觸發，{{hotkey:<快速鍵>}} 按目前鍵位反查命令觸發；範本寫入完成後執行，寫在任意位置都會從正文中剝離（建議寫在最後一行）；可用 \\{{ 轉義輸出自面量。無法等待命令執行完成，建議單個範本只寫一個命令。動作佔位符：{{input:<文字>}} 插入字面文字，{{key:<按鍵>}} 傳送一個白名單按鍵（Enter、Shift+Enter、Mod+Enter、Tab、Shift+Tab、Esc、Backspace、Delete、方向鍵、Home、End），{{wait:<毫秒>}} 等待後執行下一步（單步上限 10000、總上限 30000）；三者按正文出現順序串行執行，寫在任意位置都會被剝離，可用 \\{{ 轉義。命令佔位符觸發後不會等待完成，需要等待彈窗時請在命令後手動寫 wait。按鍵與輸入作用於目前焦點可編輯控制項（否則回落新條目編輯器）；任一動作失敗會提示並停止後續動作。請逐條核對範本動作，避免自動確認危險彈窗。',
+		'首個非空行需為任務條目（- [ ]），每層縮排 2 空格。輸入 {{ 可喚出補全；完整語法見下方速查。',
 	'settings.entryTemplates.editModal.contentPlaceholder':
 		'- [ ] 任務條目\n  - [ ] 子步驟\n說明續行',
 	'settings.entryTemplates.editModal.projects': '專案範圍',
@@ -654,6 +654,137 @@ const zhTW = {
 		'例如：\nIOTO Task Center\n學習AI',
 	'settings.entryTemplates.editModal.invalid':
 		'範本名稱不能為空，且首個非空行必須是任務條目（- [ ]）。',
+	'settings.entryTemplates.syntax.quickRefTitle': '語法速查',
+	'settings.entryTemplates.syntax.examplesLabel': '範例',
+	'settings.entryTemplates.syntax.example.inputEnter':
+		'插入範例：輸入 + Enter',
+	'settings.entryTemplates.syntax.example.inputEnterText':
+		'- [ ] 記錄想法：{{cursor}}\n{{input:【待補充】}}\n{{key:Enter}}\n{{input:後續任務}}',
+	'settings.entryTemplates.syntax.example.commandWaitEnter':
+		'插入範例：命令 + 等待 + Enter',
+	'settings.entryTemplates.syntax.example.commandWaitEnterText':
+		'- [ ] 建立輸入：{{cursor}}\n{{hotkey:Alt+1}}\n{{wait:800}}\n{{key:Enter}}',
+	'settings.entryTemplates.syntax.group.basics.title': '基礎規則',
+	'settings.entryTemplates.syntax.group.basics.rule1':
+		'首個非空行必須是任務條目（- [ ]）。',
+	'settings.entryTemplates.syntax.group.basics.rule2': '每層縮排 2 個空格。',
+	'settings.entryTemplates.syntax.group.basics.rule3':
+		'%%Cursor%% 指定插入後的光標落點。',
+	'settings.entryTemplates.syntax.group.basics.rule4':
+		'用 \\{{ 轉義輸出面量花括號。',
+	'settings.entryTemplates.syntax.group.variables.title': '變數',
+	'settings.entryTemplates.syntax.group.variables.builtinLabel':
+		'內建變數（點擊插入）：',
+	'settings.entryTemplates.syntax.group.variables.promptHint':
+		'提示變數寫作 {{名稱}} 或 {{名稱:預設值}}，插入範本時彈窗填寫。',
+	'settings.entryTemplates.syntax.group.variables.deliverableHint':
+		'{{deliverable}} 是來源條目的完整 wikilink；多個交付物可用 {{deliverable1}}、{{deliverable2}}…按來源條目 @[[…]] 的出現順序取用。值是完整 wikilink，不要再自己包 [[ ]]。',
+	'settings.entryTemplates.syntax.group.commands.title': '命令佔位符',
+	'settings.entryTemplates.syntax.group.commands.desc':
+		'範本寫入完成後執行，寫在任意位置都會被剝離（建議寫在最後一行）。可用 \\{{ 轉義輸出面量。',
+	'settings.entryTemplates.syntax.group.commands.behavior':
+		'無法等待命令執行完成，建議單個範本只寫一個命令；需要等待彈窗時在命令後寫 {{wait:<毫秒>}}。',
+	'settings.entryTemplates.syntax.placeholder.command':
+		'{{command:<命令ID>}}',
+	'settings.entryTemplates.syntax.placeholder.hotkey': '{{hotkey:<快速鍵>}}',
+	'settings.entryTemplates.syntax.placeholder.input': '{{input:<文字>}}',
+	'settings.entryTemplates.syntax.placeholder.key': '{{key:<按鍵>}}',
+	'settings.entryTemplates.syntax.placeholder.wait': '{{wait:<毫秒>}}',
+	'settings.entryTemplates.syntax.commandPlaceholder.command':
+		'按命令 ID 精確觸發。',
+	'settings.entryTemplates.syntax.commandPlaceholder.hotkey':
+		'按目前鍵位反查命令後觸發（不模擬按鍵）。',
+	'settings.entryTemplates.syntax.group.actions.title': '動作佔位符',
+	'settings.entryTemplates.syntax.group.actions.desc':
+		'範本寫入並進入編輯態後按正文出現順序串行執行；寫在任意位置都會被剝離。可用 \\{{ 轉義輸出面量。',
+	'settings.entryTemplates.syntax.actionPlaceholder.input':
+		'向目前輸入目標插入字面文字（單行，不含 { 或 }）；目標優先目前焦點可編輯控制項，否則回落新條目編輯器。',
+	'settings.entryTemplates.syntax.actionPlaceholder.key':
+		'向目前輸入目標傳送一個白名單按鍵。',
+	'settings.entryTemplates.syntax.actionPlaceholder.wait':
+		'等待後再執行下一步（單步上限 10000ms，整條鏈累計上限 30000ms）。',
+	'settings.entryTemplates.syntax.group.actions.keysLabel':
+		'按鍵白名單（點擊插入）：',
+	'settings.entryTemplates.syntax.group.actions.waitPresetsLabel':
+		'常用等待值（點擊插入）：',
+	'settings.entryTemplates.syntax.group.notes.title': '注意事項',
+	'settings.entryTemplates.syntax.group.notes.item1':
+		'所有佔位符按正文出現順序執行；動作佔位符串行等待，命令佔位符觸發即返回。',
+	'settings.entryTemplates.syntax.group.notes.item2':
+		'動作（input / key / wait）任一失敗會提示並立即停止後續動作；範本已寫入不回滾。',
+	'settings.entryTemplates.syntax.group.notes.item3':
+		'命令佔位符失敗只提示並繼續後續佔位符。',
+	'settings.entryTemplates.syntax.group.notes.item4':
+		'輸入與按鍵作用於目前焦點可編輯控制項，否則回落新條目編輯器。',
+	'settings.entryTemplates.syntax.group.notes.item5':
+		'不要硬編碼 #ioto/depends/N（行號語義）。',
+	'settings.entryTemplates.syntax.group.notes.item6':
+		'動作鏈可以自動輸入並確認彈窗（包含危險操作確認），請逐條核對範本動作後再使用。',
+	'settings.entryTemplates.syntax.openHelp': '查看完整語法說明',
+	'settings.entryTemplates.syntax.keyword.command': '按命令 ID 觸發命令',
+	'settings.entryTemplates.syntax.keyword.hotkey': '觸發快速鍵綁定的命令',
+	'settings.entryTemplates.syntax.keyword.input': '插入字面文字',
+	'settings.entryTemplates.syntax.keyword.key': '傳送一個白名單按鍵',
+	'settings.entryTemplates.syntax.keyword.wait': '等待後執行下一步',
+	'settings.entryTemplates.syntax.variable.date':
+		'目前日期（預設 YYYY-MM-DD）',
+	'settings.entryTemplates.syntax.variable.time': '目前時間（預設 HH:mm）',
+	'settings.entryTemplates.syntax.variable.project': '目前專案名稱',
+	'settings.entryTemplates.syntax.variable.subject': '目前主題',
+	'settings.entryTemplates.syntax.variable.cursor': '插入後的光標落點',
+	'settings.entryTemplates.syntax.variable.deliverable':
+		'來源條目交付物的完整 wikilink',
+	'settings.entryTemplates.syntax.variable.custom': '自訂提示變數',
+	'settings.entryTemplates.syntax.key.Enter': '在光標處拆行並建立同級任務',
+	'settings.entryTemplates.syntax.key.Shift+Enter': '進入或建立續寫區',
+	'settings.entryTemplates.syntax.key.Mod+Enter': '插入換行（<br>）',
+	'settings.entryTemplates.syntax.key.Tab': '縮排 +1',
+	'settings.entryTemplates.syntax.key.Shift+Tab': '反縮排 -1',
+	'settings.entryTemplates.syntax.key.Esc': '提交並退出編輯態',
+	'settings.entryTemplates.syntax.key.Backspace': '刪除前一個字元',
+	'settings.entryTemplates.syntax.key.Delete': '刪除後一個字元',
+	'settings.entryTemplates.syntax.key.ArrowUp': '光標上移',
+	'settings.entryTemplates.syntax.key.ArrowDown': '光標下移',
+	'settings.entryTemplates.syntax.key.ArrowLeft': '光標左移',
+	'settings.entryTemplates.syntax.key.ArrowRight': '光標右移',
+	'settings.entryTemplates.syntax.key.Home': '光標移到行首',
+	'settings.entryTemplates.syntax.key.End': '光標移到行尾',
+	'settings.entryTemplates.syntax.preview.title': '動作鏈預覽',
+	'settings.entryTemplates.syntax.preview.empty':
+		'暫無動作。可新增 {{input:...}}、{{key:...}}、{{wait:...}} 或命令佔位符預覽動作鏈。',
+	'settings.entryTemplates.syntax.preview.step.command': '觸發命令 {0}',
+	'settings.entryTemplates.syntax.preview.step.hotkey': '觸發快速鍵 {0}',
+	'settings.entryTemplates.syntax.preview.step.input': '輸入「{0}」',
+	'settings.entryTemplates.syntax.preview.step.key': '按鍵 {0}',
+	'settings.entryTemplates.syntax.preview.step.wait': '等待 {0}ms',
+	'settings.entryTemplates.syntax.preview.issuesTitle': '校驗提示',
+	'settings.entryTemplates.syntax.issue.empty': '{0}：佔位符值為空',
+	'settings.entryTemplates.syntax.issue.invalidKey':
+		'{0}：按鍵不在白名單，可用：{1}',
+	'settings.entryTemplates.syntax.issue.invalidWait':
+		'{0}：等待值需為正整數（單步上限 {1}ms）',
+	'settings.entryTemplates.syntax.issue.invalidHotkey': '{0}：快速鍵寫法無效',
+	'settings.entryTemplates.syntax.issue.waitBudgetExceeded':
+		'{0}：累計等待超過上限 {1}ms',
+	'settings.entryTemplates.syntax.completion.listAria': '語法補全候選',
+	'settings.entryTemplates.syntax.completion.emptyHotkey':
+		'本機沒有已綁定的快速鍵，可直接手寫快速鍵。',
+	'settings.entryTemplates.syntax.completion.emptyCommand':
+		'沒有匹配的已註冊命令。',
+	'settings.entryTemplates.syntax.completion.waitMax':
+		'單步上限 10000ms，總上限 30000ms',
+	'settings.entryTemplates.syntax.help.title': '條目範本語法說明',
+	'settings.entryTemplates.syntax.help.intro':
+		'條目範本變數、命令佔位符與動作佔位符的完整說明。',
+	'settings.entryTemplates.syntax.help.basicsTitle': '基礎規則',
+	'settings.entryTemplates.syntax.help.variablesTitle': '變數',
+	'settings.entryTemplates.syntax.help.commandsTitle': '命令佔位符',
+	'settings.entryTemplates.syntax.help.actionsTitle': '動作佔位符',
+	'settings.entryTemplates.syntax.help.keysTitle': '按鍵與語義',
+	'settings.entryTemplates.syntax.help.limitsTitle': '限制與安全提醒',
+	'settings.entryTemplates.syntax.help.close': '關閉',
+	'settings.entryTemplates.syntax.help.columnSyntax': '寫法',
+	'settings.entryTemplates.syntax.help.columnMeaning': '說明',
 	'modal.entryTemplateSelect.title': '選擇條目範本',
 	'modal.entryTemplateSelect.desc': '選擇要插入到選取卡片下方的範本。',
 	'modal.entryTemplateSelect.empty': '目前專案沒有可用的條目範本。',

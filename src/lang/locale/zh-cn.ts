@@ -643,7 +643,7 @@ const zhCN = {
 	'settings.entryTemplates.editModal.description': '说明（可选）',
 	'settings.entryTemplates.editModal.content': '模板正文（任务条目）',
 	'settings.entryTemplates.editModal.contentHint':
-		'首个非空行必须是任务条目（- [ ]）。每级用 2 个空格缩进。内置变量：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示变量写作 {{名称}} 或 {{名称:默认值}}。右键「基于交付物使用条目模板」会自动把 {{deliverable}}（等价于 {{deliverable1}}）填成源条目的完整 wikilink；多个交付物可写 {{deliverable1}}、{{deliverable2}}…按源条目行内 @[[…]] 去重后的出现顺序取用。值是完整 wikilink，模板正文不要再自己包 [[ ]]；普通入口仍会弹窗询问这些变量。不要硬编码 #ioto/depends/N（行号语义）。命令占位符：{{command:<命令ID>}} 按命令 ID 触发，{{hotkey:<快捷键>}} 按当前键位反查命令触发；模板写入完成后执行，写在任意位置都会从正文中剥离（建议写在最后一行）；可用 \\{{ 转义输出字面量。无法等待命令执行完成，建议单个模板只写一个命令。动作占位符：{{input:<文本>}} 插入字面文本，{{key:<按键>}} 发送一个白名单按键（Enter、Shift+Enter、Mod+Enter、Tab、Shift+Tab、Esc、Backspace、Delete、方向键、Home、End），{{wait:<毫秒>}} 等待后执行下一步（单步上限 10000、总上限 30000）；三者按正文出现顺序串行执行，写在任意位置都会被剥离，可用 \\{{ 转义。命令占位符触发后不会等待完成，需要等待弹窗时请在命令后手动写 wait。按键与输入作用于当前焦点可编辑控件（否则回落新条目编辑器）；任一动作失败会提示并停止后续动作。请逐条核对模板动作，避免自动确认危险弹窗。',
+		'首个非空行需为任务条目（- [ ]），每级缩进 2 空格。输入 {{ 可唤出补全；完整语法见下方速查。',
 	'settings.entryTemplates.editModal.contentPlaceholder':
 		'- [ ] 任务条目\n  - [ ] 子步骤\n说明续行',
 	'settings.entryTemplates.editModal.projects': '项目范围',
@@ -653,6 +653,137 @@ const zhCN = {
 		'例如：\nIOTO Task Center\n学习AI',
 	'settings.entryTemplates.editModal.invalid':
 		'模板名称不能为空，且首个非空行必须是任务条目（- [ ]）。',
+	'settings.entryTemplates.syntax.quickRefTitle': '语法速查',
+	'settings.entryTemplates.syntax.examplesLabel': '示例',
+	'settings.entryTemplates.syntax.example.inputEnter':
+		'插入示例：输入 + 回车',
+	'settings.entryTemplates.syntax.example.inputEnterText':
+		'- [ ] 记录想法：{{cursor}}\n{{input:【待补充】}}\n{{key:Enter}}\n{{input:后续任务}}',
+	'settings.entryTemplates.syntax.example.commandWaitEnter':
+		'插入示例：命令 + 等待 + 回车',
+	'settings.entryTemplates.syntax.example.commandWaitEnterText':
+		'- [ ] 创建输入：{{cursor}}\n{{hotkey:Alt+1}}\n{{wait:800}}\n{{key:Enter}}',
+	'settings.entryTemplates.syntax.group.basics.title': '基础规则',
+	'settings.entryTemplates.syntax.group.basics.rule1':
+		'首个非空行必须是任务条目（- [ ]）。',
+	'settings.entryTemplates.syntax.group.basics.rule2': '每级缩进 2 个空格。',
+	'settings.entryTemplates.syntax.group.basics.rule3':
+		'%%Cursor%% 指定插入后的光标落点。',
+	'settings.entryTemplates.syntax.group.basics.rule4':
+		'用 \\{{ 转义输出字面量花括号。',
+	'settings.entryTemplates.syntax.group.variables.title': '变量',
+	'settings.entryTemplates.syntax.group.variables.builtinLabel':
+		'内置变量（点击插入）：',
+	'settings.entryTemplates.syntax.group.variables.promptHint':
+		'提示变量写作 {{名称}} 或 {{名称:默认值}}，插入模板时弹窗填写。',
+	'settings.entryTemplates.syntax.group.variables.deliverableHint':
+		'{{deliverable}} 是源条目的完整 wikilink；多个交付物可用 {{deliverable1}}、{{deliverable2}}…按源条目 @[[…]] 的出现顺序取用。值是完整 wikilink，不要再自己包 [[ ]]。',
+	'settings.entryTemplates.syntax.group.commands.title': '命令占位符',
+	'settings.entryTemplates.syntax.group.commands.desc':
+		'模板写入完成后执行，写在任意位置都会被剥离（建议写在最后一行）。可用 \\{{ 转义输出字面量。',
+	'settings.entryTemplates.syntax.group.commands.behavior':
+		'无法等待命令执行完成，建议单个模板只写一个命令；需要等待弹窗时在命令后写 {{wait:<毫秒>}}。',
+	'settings.entryTemplates.syntax.placeholder.command':
+		'{{command:<命令ID>}}',
+	'settings.entryTemplates.syntax.placeholder.hotkey': '{{hotkey:<快捷键>}}',
+	'settings.entryTemplates.syntax.placeholder.input': '{{input:<文本>}}',
+	'settings.entryTemplates.syntax.placeholder.key': '{{key:<按键>}}',
+	'settings.entryTemplates.syntax.placeholder.wait': '{{wait:<毫秒>}}',
+	'settings.entryTemplates.syntax.commandPlaceholder.command':
+		'按命令 ID 精确触发。',
+	'settings.entryTemplates.syntax.commandPlaceholder.hotkey':
+		'按当前键位反查命令后触发（不模拟按键）。',
+	'settings.entryTemplates.syntax.group.actions.title': '动作占位符',
+	'settings.entryTemplates.syntax.group.actions.desc':
+		'模板写入并进入编辑态后按正文出现顺序串行执行；写在任意位置都会被剥离。可用 \\{{ 转义输出字面量。',
+	'settings.entryTemplates.syntax.actionPlaceholder.input':
+		'向当前输入目标插入字面文本（单行，不含 { 或 }）；目标优先当前焦点可编辑控件，否则回落新条目编辑器。',
+	'settings.entryTemplates.syntax.actionPlaceholder.key':
+		'向当前输入目标发送一个白名单按键。',
+	'settings.entryTemplates.syntax.actionPlaceholder.wait':
+		'等待后再执行下一步（单步上限 10000ms，整条链累计上限 30000ms）。',
+	'settings.entryTemplates.syntax.group.actions.keysLabel':
+		'按键白名单（点击插入）：',
+	'settings.entryTemplates.syntax.group.actions.waitPresetsLabel':
+		'常用等待值（点击插入）：',
+	'settings.entryTemplates.syntax.group.notes.title': '注意事项',
+	'settings.entryTemplates.syntax.group.notes.item1':
+		'所有占位符按正文出现顺序执行；动作占位符串行等待，命令占位符触发即返回。',
+	'settings.entryTemplates.syntax.group.notes.item2':
+		'动作（input / key / wait）任一失败会提示并立即停止后续动作；模板已写入不回滚。',
+	'settings.entryTemplates.syntax.group.notes.item3':
+		'命令占位符失败只提示并继续后续占位符。',
+	'settings.entryTemplates.syntax.group.notes.item4':
+		'输入与按键作用于当前焦点可编辑控件，否则回落新条目编辑器。',
+	'settings.entryTemplates.syntax.group.notes.item5':
+		'不要硬编码 #ioto/depends/N（行号语义）。',
+	'settings.entryTemplates.syntax.group.notes.item6':
+		'动作链可以自动输入并确认弹窗（包含危险操作确认），请逐条核对模板动作后再使用。',
+	'settings.entryTemplates.syntax.openHelp': '查看完整语法说明',
+	'settings.entryTemplates.syntax.keyword.command': '按命令 ID 触发命令',
+	'settings.entryTemplates.syntax.keyword.hotkey': '触发快捷键绑定的命令',
+	'settings.entryTemplates.syntax.keyword.input': '插入字面文本',
+	'settings.entryTemplates.syntax.keyword.key': '发送一个白名单按键',
+	'settings.entryTemplates.syntax.keyword.wait': '等待后执行下一步',
+	'settings.entryTemplates.syntax.variable.date':
+		'当前日期（默认 YYYY-MM-DD）',
+	'settings.entryTemplates.syntax.variable.time': '当前时间（默认 HH:mm）',
+	'settings.entryTemplates.syntax.variable.project': '当前项目名称',
+	'settings.entryTemplates.syntax.variable.subject': '当前主题',
+	'settings.entryTemplates.syntax.variable.cursor': '插入后的光标落点',
+	'settings.entryTemplates.syntax.variable.deliverable':
+		'源条目交付物的完整 wikilink',
+	'settings.entryTemplates.syntax.variable.custom': '自定义提示变量',
+	'settings.entryTemplates.syntax.key.Enter': '在光标处拆行并新建同级任务',
+	'settings.entryTemplates.syntax.key.Shift+Enter': '进入或新建续写区',
+	'settings.entryTemplates.syntax.key.Mod+Enter': '插入换行（<br>）',
+	'settings.entryTemplates.syntax.key.Tab': '缩进 +1',
+	'settings.entryTemplates.syntax.key.Shift+Tab': '反缩进 -1',
+	'settings.entryTemplates.syntax.key.Esc': '提交并退出编辑态',
+	'settings.entryTemplates.syntax.key.Backspace': '删除前一个字符',
+	'settings.entryTemplates.syntax.key.Delete': '删除后一个字符',
+	'settings.entryTemplates.syntax.key.ArrowUp': '光标上移',
+	'settings.entryTemplates.syntax.key.ArrowDown': '光标下移',
+	'settings.entryTemplates.syntax.key.ArrowLeft': '光标左移',
+	'settings.entryTemplates.syntax.key.ArrowRight': '光标右移',
+	'settings.entryTemplates.syntax.key.Home': '光标移到行首',
+	'settings.entryTemplates.syntax.key.End': '光标移到行尾',
+	'settings.entryTemplates.syntax.preview.title': '动作链预览',
+	'settings.entryTemplates.syntax.preview.empty':
+		'暂无动作。可添加 {{input:...}}、{{key:...}}、{{wait:...}} 或命令占位符预览动作链。',
+	'settings.entryTemplates.syntax.preview.step.command': '触发命令 {0}',
+	'settings.entryTemplates.syntax.preview.step.hotkey': '触发快捷键 {0}',
+	'settings.entryTemplates.syntax.preview.step.input': '输入「{0}」',
+	'settings.entryTemplates.syntax.preview.step.key': '按键 {0}',
+	'settings.entryTemplates.syntax.preview.step.wait': '等待 {0}ms',
+	'settings.entryTemplates.syntax.preview.issuesTitle': '校验提示',
+	'settings.entryTemplates.syntax.issue.empty': '{0}：占位符值为空',
+	'settings.entryTemplates.syntax.issue.invalidKey':
+		'{0}：按键不在白名单，可用：{1}',
+	'settings.entryTemplates.syntax.issue.invalidWait':
+		'{0}：等待值需为正整数（单步上限 {1}ms）',
+	'settings.entryTemplates.syntax.issue.invalidHotkey': '{0}：快捷键写法无效',
+	'settings.entryTemplates.syntax.issue.waitBudgetExceeded':
+		'{0}：累计等待超过上限 {1}ms',
+	'settings.entryTemplates.syntax.completion.listAria': '语法补全候选',
+	'settings.entryTemplates.syntax.completion.emptyHotkey':
+		'本机没有已绑定的快捷键，可直接手写快捷键。',
+	'settings.entryTemplates.syntax.completion.emptyCommand':
+		'没有匹配的已注册命令。',
+	'settings.entryTemplates.syntax.completion.waitMax':
+		'单步上限 10000ms，总上限 30000ms',
+	'settings.entryTemplates.syntax.help.title': '条目模板语法说明',
+	'settings.entryTemplates.syntax.help.intro':
+		'条目模板变量、命令占位符与动作占位符的完整说明。',
+	'settings.entryTemplates.syntax.help.basicsTitle': '基础规则',
+	'settings.entryTemplates.syntax.help.variablesTitle': '变量',
+	'settings.entryTemplates.syntax.help.commandsTitle': '命令占位符',
+	'settings.entryTemplates.syntax.help.actionsTitle': '动作占位符',
+	'settings.entryTemplates.syntax.help.keysTitle': '按键与语义',
+	'settings.entryTemplates.syntax.help.limitsTitle': '限制与安全提醒',
+	'settings.entryTemplates.syntax.help.close': '关闭',
+	'settings.entryTemplates.syntax.help.columnSyntax': '写法',
+	'settings.entryTemplates.syntax.help.columnMeaning': '说明',
 	'modal.entryTemplateSelect.title': '选择条目模板',
 	'modal.entryTemplateSelect.desc': '选择要插入到选中卡片下方的模板。',
 	'modal.entryTemplateSelect.empty': '当前项目没有可用的条目模板。',

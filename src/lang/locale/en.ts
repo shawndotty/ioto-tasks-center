@@ -704,7 +704,7 @@ const en = {
 	'settings.entryTemplates.editModal.content':
 		'Template content (task entry)',
 	'settings.entryTemplates.editModal.contentHint':
-		'The first non-empty line must be a task item (- [ ]). Indent with 2 spaces per level. Built-in variables: {{date}}, {{time}}, {{project}}, {{subject}}, {{cursor}}; use {{name}} or {{name:default}} for prompted variables. The "create task from deliverable" context-menu action fills {{deliverable}} (equivalent to {{deliverable1}}) with the source task\'s full wikilink; for multiple deliverables use {{deliverable1}}, {{deliverable2}}, … in the order the source line\'s deduplicated @[[…]] links appear — do not wrap values in [[ ]] in the template content. The normal insert action still prompts for these variables. Do not hardcode #ioto/depends/N (it is line-number based). Command placeholders: {{command:<command ID>}} triggers by command ID, {{hotkey:<hotkey>}} resolves the command by the current keymap; they run after the template is written and are stripped from the content wherever they appear (putting them on the last line is recommended); use \\{{ to output literal braces. Commands cannot be awaited, so use one command per template. Action placeholders: {{input:<text>}} inserts literal text, {{key:<key>}} sends one whitelisted key (Enter, Shift+Enter, Mod+Enter, Tab, Shift+Tab, Esc, Backspace, Delete, arrows, Home, End), and {{wait:<ms>}} waits before the next step (10000 ms per step, 30000 ms total); all three run serially in content order and are stripped wherever they appear; use \\{{ to output literal braces. Commands are not awaited, so add an explicit wait after a command when a dialog needs time. Input and key actions target the focused editable control first, otherwise the new entry\'s editor; any action failure shows a notice and stops the remaining actions. Review template actions carefully to avoid auto-confirming risky dialogs.',
+		'The first non-empty line must be a task item (- [ ]); indent with 2 spaces per level. Type {{ to open completion; see the quick reference below for full syntax.',
 	'settings.entryTemplates.editModal.contentPlaceholder':
 		'- [ ] Task entry\n  - [ ] Sub step\nNotes line',
 	'settings.entryTemplates.editModal.projects': 'Projects',
@@ -714,6 +714,150 @@ const en = {
 		'Example:\nIOTO Task Center\nAI Learning',
 	'settings.entryTemplates.editModal.invalid':
 		'Template name is required and the first non-empty line must be a task item (- [ ]).',
+	'settings.entryTemplates.syntax.quickRefTitle': 'Quick reference',
+	'settings.entryTemplates.syntax.examplesLabel': 'Examples',
+	'settings.entryTemplates.syntax.example.inputEnter':
+		'Insert example: input + Enter',
+	'settings.entryTemplates.syntax.example.inputEnterText':
+		'- [ ] Capture idea: {{cursor}}\n{{input:[TBD]}}\n{{key:Enter}}\n{{input:Follow-up task}}',
+	'settings.entryTemplates.syntax.example.commandWaitEnter':
+		'Insert example: command + wait + Enter',
+	'settings.entryTemplates.syntax.example.commandWaitEnterText':
+		'- [ ] Create input: {{cursor}}\n{{hotkey:Alt+1}}\n{{wait:800}}\n{{key:Enter}}',
+	'settings.entryTemplates.syntax.group.basics.title': 'Basic rules',
+	'settings.entryTemplates.syntax.group.basics.rule1':
+		'First non-empty line must be a task item (- [ ]).',
+	'settings.entryTemplates.syntax.group.basics.rule2':
+		'Indent with 2 spaces per level.',
+	'settings.entryTemplates.syntax.group.basics.rule3':
+		'%%Cursor%% sets the caret position after insertion.',
+	'settings.entryTemplates.syntax.group.basics.rule4':
+		'Use \\{{ to output literal braces.',
+	'settings.entryTemplates.syntax.group.variables.title': 'Variables',
+	'settings.entryTemplates.syntax.group.variables.builtinLabel':
+		'Built-in variables (click to insert):',
+	'settings.entryTemplates.syntax.group.variables.promptHint':
+		'Prompted variables: {{name}} or {{name:default}}. A dialog asks for values when inserting.',
+	'settings.entryTemplates.syntax.group.variables.deliverableHint':
+		'{{deliverable}} is the source task\'s full wikilink; numbered {{deliverable1}}, {{deliverable2}}, … follow the order of @[[…]] links in the source task. Do not wrap values in [[ ]].',
+	'settings.entryTemplates.syntax.group.commands.title': 'Command placeholders',
+	'settings.entryTemplates.syntax.group.commands.desc':
+		'Run after the template is written and are stripped wherever they appear; put them on the last line. Use \\{{ to output literal braces.',
+	'settings.entryTemplates.syntax.group.commands.behavior':
+		'Commands cannot be awaited; use one command per template. Add {{wait:<ms>}} after a command when a dialog needs time.',
+	'settings.entryTemplates.syntax.placeholder.command':
+		'{{command:<command ID>}}',
+	'settings.entryTemplates.syntax.placeholder.hotkey':
+		'{{hotkey:<hotkey>}}',
+	'settings.entryTemplates.syntax.placeholder.input': '{{input:<text>}}',
+	'settings.entryTemplates.syntax.placeholder.key': '{{key:<key>}}',
+	'settings.entryTemplates.syntax.placeholder.wait': '{{wait:<ms>}}',
+	'settings.entryTemplates.syntax.commandPlaceholder.command':
+		'Triggers the command by exact ID.',
+	'settings.entryTemplates.syntax.commandPlaceholder.hotkey':
+		'Resolves the command by the current keymap and triggers it (keys are not simulated).',
+	'settings.entryTemplates.syntax.group.actions.title': 'Action placeholders',
+	'settings.entryTemplates.syntax.group.actions.desc':
+		'Run serially in content order after the template is written and the new entry enters editing state; stripped wherever they appear. Use \\{{ to output literal braces.',
+	'settings.entryTemplates.syntax.actionPlaceholder.input':
+		'Inserts literal text (single line, no { or }) into the focused editable control, otherwise the new entry editor.',
+	'settings.entryTemplates.syntax.actionPlaceholder.key':
+		'Sends one whitelisted key to the current input target.',
+	'settings.entryTemplates.syntax.actionPlaceholder.wait':
+		'Waits before the next step (max 10000 ms per step, 30000 ms total).',
+	'settings.entryTemplates.syntax.group.actions.keysLabel':
+		'Key whitelist (click to insert):',
+	'settings.entryTemplates.syntax.group.actions.waitPresetsLabel':
+		'Common waits (click to insert):',
+	'settings.entryTemplates.syntax.group.notes.title': 'Notes',
+	'settings.entryTemplates.syntax.group.notes.item1':
+		'All placeholders run in content order; action placeholders await each other, commands trigger and return immediately.',
+	'settings.entryTemplates.syntax.group.notes.item2':
+		'If an action (input / key / wait) fails, a notice appears and the remaining actions stop; the template itself is not rolled back.',
+	'settings.entryTemplates.syntax.group.notes.item3':
+		'Command failures only show a notice and continue with later placeholders.',
+	'settings.entryTemplates.syntax.group.notes.item4':
+		'Input and key target the focused editable control first, otherwise the new entry\'s editor.',
+	'settings.entryTemplates.syntax.group.notes.item5':
+		'Do not hardcode #ioto/depends/N (it is line-number based).',
+	'settings.entryTemplates.syntax.group.notes.item6':
+		'Actions can type into and confirm dialogs, including destructive ones. Review each template carefully before using it.',
+	'settings.entryTemplates.syntax.openHelp': 'View full syntax guide',
+	'settings.entryTemplates.syntax.keyword.command': 'Trigger a command by ID',
+	'settings.entryTemplates.syntax.keyword.hotkey':
+		'Trigger the command bound to a hotkey',
+	'settings.entryTemplates.syntax.keyword.input': 'Insert literal text',
+	'settings.entryTemplates.syntax.keyword.key': 'Send a whitelisted key',
+	'settings.entryTemplates.syntax.keyword.wait': 'Wait before the next step',
+	'settings.entryTemplates.syntax.variable.date':
+		'Current date (default YYYY-MM-DD)',
+	'settings.entryTemplates.syntax.variable.time':
+		'Current time (default HH:mm)',
+	'settings.entryTemplates.syntax.variable.project': 'Current project name',
+	'settings.entryTemplates.syntax.variable.subject': 'Current subject',
+	'settings.entryTemplates.syntax.variable.cursor':
+		'Caret position after insertion',
+	'settings.entryTemplates.syntax.variable.deliverable':
+		'Deliverable wikilink from the source task',
+	'settings.entryTemplates.syntax.variable.custom': 'Custom prompted variable',
+	'settings.entryTemplates.syntax.key.Enter':
+		'Split the line and create a sibling task',
+	'settings.entryTemplates.syntax.key.Shift+Enter':
+		'Enter or create a continuation block',
+	'settings.entryTemplates.syntax.key.Mod+Enter':
+		'Insert a line break (<br>)',
+	'settings.entryTemplates.syntax.key.Tab': 'Indent +1',
+	'settings.entryTemplates.syntax.key.Shift+Tab': 'Indent -1',
+	'settings.entryTemplates.syntax.key.Esc': 'Commit and leave editing',
+	'settings.entryTemplates.syntax.key.Backspace':
+		'Delete the previous character',
+	'settings.entryTemplates.syntax.key.Delete': 'Delete the next character',
+	'settings.entryTemplates.syntax.key.ArrowUp': 'Move caret up',
+	'settings.entryTemplates.syntax.key.ArrowDown': 'Move caret down',
+	'settings.entryTemplates.syntax.key.ArrowLeft': 'Move caret left',
+	'settings.entryTemplates.syntax.key.ArrowRight': 'Move caret right',
+	'settings.entryTemplates.syntax.key.Home': 'Move caret to line start',
+	'settings.entryTemplates.syntax.key.End': 'Move caret to line end',
+	'settings.entryTemplates.syntax.preview.title': 'Action preview',
+	'settings.entryTemplates.syntax.preview.empty':
+		'No actions yet. Add placeholders such as {{input:...}} or {{command:...}} to preview the action chain.',
+	'settings.entryTemplates.syntax.preview.step.command':
+		'Trigger command {0}',
+	'settings.entryTemplates.syntax.preview.step.hotkey':
+		'Trigger hotkey {0}',
+	'settings.entryTemplates.syntax.preview.step.input': 'Type "{0}"',
+	'settings.entryTemplates.syntax.preview.step.key': 'Press {0}',
+	'settings.entryTemplates.syntax.preview.step.wait': 'Wait {0} ms',
+	'settings.entryTemplates.syntax.preview.issuesTitle': 'Issues',
+	'settings.entryTemplates.syntax.issue.empty': '{0}: value is empty',
+	'settings.entryTemplates.syntax.issue.invalidKey':
+		'{0}: key is not in the whitelist (allowed: {1})',
+	'settings.entryTemplates.syntax.issue.invalidWait':
+		'{0}: wait must be a positive integer (max {1} ms per step)',
+	'settings.entryTemplates.syntax.issue.invalidHotkey':
+		'{0}: invalid hotkey syntax',
+	'settings.entryTemplates.syntax.issue.waitBudgetExceeded':
+		'{0}: total wait exceeds {1} ms',
+	'settings.entryTemplates.syntax.completion.listAria':
+		'Syntax suggestions',
+	'settings.entryTemplates.syntax.completion.emptyHotkey':
+		'No hotkey bindings found; you can still type a hotkey.',
+	'settings.entryTemplates.syntax.completion.emptyCommand':
+		'No matching commands.',
+	'settings.entryTemplates.syntax.completion.waitMax':
+		'Step max 10000 ms, total max 30000 ms',
+	'settings.entryTemplates.syntax.help.title': 'Entry template syntax guide',
+	'settings.entryTemplates.syntax.help.intro':
+		'Full reference for entry template variables, command placeholders and action placeholders.',
+	'settings.entryTemplates.syntax.help.basicsTitle': 'Basic rules',
+	'settings.entryTemplates.syntax.help.variablesTitle': 'Variables',
+	'settings.entryTemplates.syntax.help.commandsTitle': 'Command placeholders',
+	'settings.entryTemplates.syntax.help.actionsTitle': 'Action placeholders',
+	'settings.entryTemplates.syntax.help.keysTitle': 'Keys and behavior',
+	'settings.entryTemplates.syntax.help.limitsTitle': 'Limits and safety',
+	'settings.entryTemplates.syntax.help.close': 'Close',
+	'settings.entryTemplates.syntax.help.columnSyntax': 'Syntax',
+	'settings.entryTemplates.syntax.help.columnMeaning': 'Meaning',
 	'modal.entryTemplateSelect.title': 'Select an entry template',
 	'modal.entryTemplateSelect.desc':
 		'Choose a template to insert below the selected card.',

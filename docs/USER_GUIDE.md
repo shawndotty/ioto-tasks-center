@@ -302,6 +302,16 @@ Right-click a task card in the task view and choose **Create task from deliverab
 - Invalid numbers like `{{deliverable0}}` or `{{deliverable01}}` are treated as ordinary prompted variables; `@[[…]]` in indented continuation lines does not count
 - Other prompted variables in the template are still asked in the usual dialog
 
+#### In-editor quick reference, completion, and live validation
+
+The create / edit entry template dialog shows a syntax quick-reference panel below the content box and offers a completion popover when you type `{{`:
+
+- The quick-reference panel has five collapsible groups (basics / built-in and custom variables / command placeholders / action placeholders / limits and safety) plus a read-only **Syntax help** dialog
+- Clicking a variable, keyword, key, or wait chip inserts the corresponding placeholder at the caret (command / action rule chips insert a skeleton and place the caret at the value); the two **Example** buttons append a complete example at the end of the content
+- Typing `{{` in the content opens completion: candidates are filtered by keyword, variable name, command name / ID, hotkey, whitelisted key, or wait duration; `↑` / `↓` navigate, `Enter` / `Tab` accept, `Esc` closes; the `{{` and the caret must be on the same line, `\{{` escapes do not trigger it, and `{{input:` provides no completion
+- While the completion popover is open it consumes navigation / accept / close keys; once closed, `Enter` / `Tab` / `Shift+Tab` follow the list-editing rules as before; IME composition neither triggers nor intercepts it
+- Above the quick reference, the action chain is previewed live: command, hotkey, input, key, and wait steps are listed in content order, and issues such as empty command, invalid key, invalid wait, invalid hotkey, or total waits over 30000 ms are reported; the preview is advisory only and never blocks saving (whether a command is registered or a hotkey is bound is not checked)
+
 #### Command placeholders
 
 Entry template content can also trigger commands after the template has been written:

@@ -175,6 +175,27 @@ export function isEntryTemplateCommandVariableName(name: string): boolean {
 	return isCommandKeyword(name.trim().toLowerCase());
 }
 
+/**
+ * `{{key:...}}` 按键白名单（与 `parseEntryTemplateKeySpec` 同一份口径）。
+ * 供速查面板、补全候选与一致性测试共用，不参与解析分支。
+ */
+export const ENTRY_TEMPLATE_KEY_SPECS = [
+	'Enter',
+	'Shift+Enter',
+	'Mod+Enter',
+	'Tab',
+	'Shift+Tab',
+	'Esc',
+	'Backspace',
+	'Delete',
+	'ArrowUp',
+	'ArrowDown',
+	'ArrowLeft',
+	'ArrowRight',
+	'Home',
+	'End',
+] as const;
+
 const KEY_NAME_ALIASES: Record<string, EntryTemplateKeyName> = {
 	enter: 'Enter',
 	escape: 'Escape',

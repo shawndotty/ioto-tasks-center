@@ -2,17 +2,24 @@ import {
 	ButtonComponent,
 	Modal,
 	Notice,
+	Platform,
 	Setting,
 	TextComponent,
 	TextAreaComponent,
 } from 'obsidian';
 import { t } from '../lang/helpter';
+import { collectEntryTemplateCommandSources } from '../tasks-center/entry-template-command-sources';
 import type { ListMarker } from '../tasks-center/list-edit-ops';
+import type { EntryTemplateCompletionSources } from '../tasks-center/task-entry-template-completion';
 import {
 	createEntryTemplateId,
+	extractEntryTemplateVariables,
 	isEntryTemplateValid,
 	type TaskEntryTemplate,
 } from '../tasks-center/task-entry-template';
+import { EntryTemplateCompletionPopover } from './entry-template-completion-popover';
+import { EntryTemplateHelpModal } from './entry-template-help-modal';
+import { EntryTemplateSyntaxPanel } from './entry-template-syntax-panel';
 import { bindListMarkdownEditing } from './list-edit-textarea';
 import {
 	focusTextAreaAtEnd,
@@ -43,6 +50,9 @@ export class EntryTemplateEditModal extends Modal {
 	private resolvePromise: ((value: TaskEntryTemplate | null) => void) | null =
 		null;
 	private isResolved = false;
+	private completionPopover: EntryTemplateCompletionPopover | null = null;
+	private syntaxPanel: EntryTemplateSyntaxPanel | null = null;
+	private previewTimer: number | null = null;
 
 	constructor(
 		app: Modal['app'],
@@ -68,6 +78,7 @@ export class EntryTemplateEditModal extends Modal {
 	}
 
 	onOpen(): void {
+		this.contentEl.addClass('ioto-tasks-center__entry-template-edit-modal');
 		const titleKey =
 			this.mode === 'duplicate'
 				? 'settings.entryTemplates.editModal.title.duplicate'
@@ -119,10 +130,19 @@ export class EntryTemplateEditModal extends Modal {
 			.setName(t('settings.entryTemplates.editModal.content'))
 			.setDesc(t('settings.entryTemplates.editModal.contentHint'))
 			.setClass('ioto-tasks-center__batch-template-content-setting');
+		let contentInputEl: HTMLTextAreaElement | null = null;
 		contentSetting.addTextArea((textArea: TextAreaComponent) => {
 			textArea.setValue(this.content);
 			textArea.setPlaceholder(
 				t('settings.entryTemplates.editModal.contentPlaceholder'),
+			);
+			contentInputEl = textArea.inputEl;
+			// 先绑定补全层、再绑定列表编辑：浮层打开时按键优先归补全
+			this.completionPopover = new EntryTemplateCompletionPopover(
+				textArea.inputEl,
+				{
+					getSources: () => this.getCompletionSources(),
+				},
 			);
 			bindListMarkdownEditing(textArea.inputEl, CONTENT_MARKER);
 			const seed = resolveCreateSeedContent(
@@ -139,8 +159,23 @@ export class EntryTemplateEditModal extends Modal {
 			}
 			textArea.onChange((value) => {
 				this.content = value;
+				this.schedulePreviewRefresh();
 			});
 		});
+
+		const panelContainerEl = this.contentEl.createDiv({
+			cls: 'ioto-tasks-center__entry-template-panel',
+		});
+		if (contentInputEl) {
+			this.syntaxPanel = new EntryTemplateSyntaxPanel({
+				containerEl: panelContainerEl,
+				textArea: contentInputEl,
+				onOpenHelp: () => {
+					new EntryTemplateHelpModal(this.app).open();
+				},
+			});
+			this.syntaxPanel.refreshPreview(this.content);
+		}
 
 		const actionsEl = this.contentEl.createDiv({
 			cls: 'ioto-tasks-center__modal-actions',
@@ -157,8 +192,53 @@ export class EntryTemplateEditModal extends Modal {
 	}
 
 	onClose(): void {
+		if (this.previewTimer !== null) {
+			window.clearTimeout(this.previewTimer);
+			this.previewTimer = null;
+		}
+		this.completionPopover?.destroy();
+		this.completionPopover = null;
+		this.syntaxPanel = null;
 		this.contentEl.empty();
 		this.resolve(null);
+	}
+
+	private schedulePreviewRefresh(): void {
+		if (this.previewTimer !== null) {
+			window.clearTimeout(this.previewTimer);
+		}
+		this.previewTimer = window.setTimeout(() => {
+			this.previewTimer = null;
+			this.syntaxPanel?.refreshPreview(this.content);
+		}, 200);
+	}
+
+	private async getCompletionSources(): Promise<EntryTemplateCompletionSources> {
+		let snapshot: {
+			commands: Array<{ id: string; name: string }>;
+			hotkeys: Array<{
+				spec: string;
+				commandId: string;
+				commandName: string;
+			}>;
+		} = { commands: [], hotkeys: [] };
+		try {
+			snapshot = await collectEntryTemplateCommandSources(this.app);
+		} catch (error) {
+			console.error(
+				'[ioto-tasks-center] failed to collect entry template command sources',
+				error,
+			);
+		}
+		const customVariables = extractEntryTemplateVariables(
+			this.content,
+		).map((variable) => variable.name);
+		return {
+			commands: snapshot.commands,
+			hotkeys: snapshot.hotkeys,
+			customVariables,
+			isMac: Platform.isMacOS === true,
+		};
 	}
 
 	private confirm(): void {

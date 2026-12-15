@@ -69,7 +69,7 @@ export function bindListMarkdownEditing(
 	});
 }
 
-function applyTextareaEdit(
+export function applyTextareaEdit(
 	textArea: HTMLTextAreaElement,
 	next: TextEdit,
 ): void {
@@ -90,6 +90,43 @@ function applyTextareaEdit(
 		textArea.dispatchEvent(new Event('input', { bubbles: true }));
 	}
 	textArea.setSelectionRange(next.start, next.end);
+	if (caretVisibleIn(textArea, scrollTop)) {
+		textArea.scrollTop = scrollTop;
+	}
+}
+
+/**
+ * 把 `[start, end)` 区间替换为 `insertText`，并把光标放到 `cursor`。
+ * 仍走 `execCommand('insertText')` 保持一步撤销；失败才回退 value setter + `input` 事件。
+ */
+export function insertTextareaRange(
+	textArea: HTMLTextAreaElement,
+	start: number,
+	end: number,
+	insertText: string,
+	cursor: number,
+): void {
+	const scrollTop = textArea.scrollTop;
+	const expected =
+		textArea.value.slice(0, start) +
+		insertText +
+		textArea.value.slice(end);
+	textArea.focus();
+	textArea.setSelectionRange(start, end);
+	let applied = false;
+	try {
+		// 只有 execCommand 能「保留撤销栈」，无等价现代 API
+		// eslint-disable-next-line @typescript-eslint/no-deprecated
+		applied = activeDocument.execCommand('insertText', false, insertText);
+	} catch {
+		applied = false;
+	}
+	if (!applied || textArea.value !== expected) {
+		textArea.value = expected;
+		textArea.dispatchEvent(new Event('input', { bubbles: true }));
+	}
+	const clampedCursor = Math.max(0, Math.min(cursor, textArea.value.length));
+	textArea.setSelectionRange(clampedCursor, clampedCursor);
 	if (caretVisibleIn(textArea, scrollTop)) {
 		textArea.scrollTop = scrollTop;
 	}
