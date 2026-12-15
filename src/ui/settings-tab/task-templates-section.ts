@@ -90,7 +90,8 @@ export function renderTaskTemplateSettings(
 			: t('settings.taskTemplate.filePath.templaterGeneric');
 		const filePathSetting = new Setting(containerEl)
 			.setName(t('settings.taskTemplate.filePath.name'))
-			.setDesc(t('settings.taskTemplate.filePath.desc', [fileModeDesc]));
+			.setDesc(t('settings.taskTemplate.filePath.desc', [fileModeDesc]))
+			.setClass('ioto-tasks-center__task-template-path-setting');
 
 		if (visibility.showPathLink) {
 			const pathLink = filePathSetting.controlEl.createEl('a', {

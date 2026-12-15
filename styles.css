@@ -9232,3 +9232,40 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	outline-offset: 2px;
 	border-radius: 2px;
 }
+
+/* 任务模板「模板文件路径」行：纵向布局，避免长路径与按钮争抢横向空间 */
+.ioto-tasks-center__task-template-settings
+	.ioto-tasks-center__task-template-path-setting.setting-item {
+	flex-direction: column;
+	align-items: stretch;
+}
+
+/* 清掉核心给信息列加的横向间距，标题/描述占满整行 */
+.ioto-tasks-center__task-template-path-setting .setting-item-info {
+	flex: 0 0 auto;
+	margin-inline-end: 0;
+}
+
+/* 控件列占满整行，允许换行，按钮左对齐 */
+.ioto-tasks-center__task-template-path-setting .setting-item-control {
+	flex: 1 1 auto;
+	width: 100%;
+	min-width: 0;
+	margin-top: 8px;
+	flex-wrap: wrap;
+	justify-content: flex-start;
+	align-items: center;
+	gap: 8px;
+}
+
+/* 路径链接 / 路径输入框独占第一行，按钮自动换到下一行 */
+.ioto-tasks-center__task-template-path-setting
+	.setting-item-control
+	> .ioto-tasks-center__task-template-path-link,
+.ioto-tasks-center__task-template-path-setting
+	.setting-item-control
+	> input[type='text'] {
+	flex: 1 1 100%;
+	min-width: 0;
+	max-width: 100%;
+}
