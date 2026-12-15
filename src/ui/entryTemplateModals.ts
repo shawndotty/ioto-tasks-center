@@ -152,6 +152,79 @@ export class DeliverableSelectModal extends Modal {
 }
 
 /**
+ * 只读确认编号交付物变量的绑定关系（`deliverable1 → [[A]]`…）。
+ * 确认返回 true；取消 / 关闭返回 false。
+ */
+export class DeliverableMappingModal extends Modal {
+	private readonly bindings: Array<{ name: string; value: string }>;
+	private resolvePromise: ((value: boolean) => void) | null = null;
+	private isResolved = false;
+
+	constructor(
+		app: Modal['app'],
+		bindings: Array<{ name: string; value: string }>,
+	) {
+		super(app);
+		this.bindings = bindings;
+	}
+
+	openAndGetValue(): Promise<boolean> {
+		return new Promise((resolve) => {
+			this.resolvePromise = resolve;
+			this.open();
+		});
+	}
+
+	onOpen(): void {
+		this.setTitle(t('modal.deliverableMapping.title'));
+
+		const descriptionEl = this.contentEl.createEl('p', {
+			text: t('modal.deliverableMapping.desc'),
+		});
+		descriptionEl.addClass('ioto-tasks-center__modal-desc');
+
+		for (const binding of this.bindings) {
+			const rowEl = this.contentEl.createDiv({
+				cls: 'ioto-tasks-center__batch-template-option',
+			});
+			rowEl.createSpan({
+				cls: 'ioto-tasks-center__batch-template-option-name',
+				text: `${binding.name} → ${binding.value}`,
+			});
+		}
+
+		const actionsEl = this.contentEl.createDiv({
+			cls: 'ioto-tasks-center__modal-actions',
+		});
+
+		new ButtonComponent(actionsEl)
+			.setButtonText(t('modal.cancel'))
+			.onClick(() => this.close());
+
+		new ButtonComponent(actionsEl)
+			.setButtonText(t('modal.confirm'))
+			.setCta()
+			.onClick(() => {
+				this.resolve(true);
+				this.close();
+			});
+	}
+
+	onClose(): void {
+		this.contentEl.empty();
+		this.resolve(false);
+	}
+
+	private resolve(value: boolean): void {
+		if (this.isResolved) {
+			return;
+		}
+		this.isResolved = true;
+		this.resolvePromise?.(value);
+	}
+}
+
+/**
  * 按顺序收集模板里的「提示变量」值。返回 null 表示取消。
  */
 export class EntryTemplateVariablesModal extends Modal {

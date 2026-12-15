@@ -704,7 +704,7 @@ const en = {
 	'settings.entryTemplates.editModal.content':
 		'Template content (task entry)',
 	'settings.entryTemplates.editModal.contentHint':
-		'The first non-empty line must be a task item (- [ ]). Indent with 2 spaces per level. Built-in variables: {{date}}, {{time}}, {{project}}, {{subject}}, {{cursor}}; use {{name}} or {{name:default}} for prompted variables. The "create task from deliverable" context-menu action fills {{deliverable}} with the source task\'s full wikilink — do not wrap it in [[ ]] in the template content; the normal insert action still prompts for this variable. Do not hardcode #ioto/depends/N (it is line-number based).',
+		'The first non-empty line must be a task item (- [ ]). Indent with 2 spaces per level. Built-in variables: {{date}}, {{time}}, {{project}}, {{subject}}, {{cursor}}; use {{name}} or {{name:default}} for prompted variables. The "create task from deliverable" context-menu action fills {{deliverable}} (equivalent to {{deliverable1}}) with the source task\'s full wikilink; for multiple deliverables use {{deliverable1}}, {{deliverable2}}, … in the order the source line\'s deduplicated @[[…]] links appear — do not wrap values in [[ ]] in the template content. The normal insert action still prompts for these variables. Do not hardcode #ioto/depends/N (it is line-number based).',
 	'settings.entryTemplates.editModal.contentPlaceholder':
 		'- [ ] Task entry\n  - [ ] Sub step\nNotes line',
 	'settings.entryTemplates.editModal.projects': 'Projects',
@@ -723,6 +723,9 @@ const en = {
 	'modal.deliverableSelect.desc':
 		'This task has multiple deliverables. Choose one to create the task from.',
 	'modal.deliverableSelect.empty': 'No deliverables available.',
+	'modal.deliverableMapping.title': 'Confirm deliverable mapping',
+	'modal.deliverableMapping.desc':
+		'Numbered variables will be filled with deliverables from the source task in order. Confirm to create the task.',
 	'modal.entryTemplateVars.title': 'Fill in template variables',
 	'modal.entryTemplateVars.desc':
 		'Enter values for the variables in this template.',
@@ -733,7 +736,7 @@ const en = {
 	'notice.entryTemplate.noDeliverable':
 		'This task has no deliverable marked with @[[…]] (indented continuation lines do not count).',
 	'notice.entryTemplate.noDeliverableTemplate':
-		'No entry template for this project uses {{deliverable}}. Add {{deliverable}} to a template in settings first.',
+		'No entry template for this project uses {{deliverable}} or numbered variables ({{deliverable1}}, {{deliverable2}}, …). Add one of them to a template in settings first.',
 	'notice.entryTemplate.createdFromEntry':
 		'Created entry template "{0}". Entry templates are now enabled.',
 	'command.insertEntryTemplate': 'Insert entry template in task view',

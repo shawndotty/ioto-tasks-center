@@ -45,9 +45,61 @@ export function toDeliverableLinkValue(token: string): string {
 	return token.startsWith('@') ? token.slice(1) : token;
 }
 
-/** 模板正文是否显式使用 `{{deliverable}}`（`\{{deliverable}}` 转义不算）。 */
+/**
+ * 交付物变量名 → 序号：`deliverable` 等价于 `deliverable1`；
+ * 仅识别 `/^deliverable([1-9]\d*)$/`，非法编号返回 null。
+ */
+export function parseDeliverableVariableIndex(name: string): number | null {
+	if (name === ENTRY_TEMPLATE_DELIVERABLE_VARIABLE) {
+		return 1;
+	}
+	const match = /^deliverable([1-9]\d*)$/.exec(name);
+	if (!match) {
+		return null;
+	}
+	return Number(match[1]);
+}
+
+/** 模板正文是否显式使用编号交付物变量（`deliverableN`，不含裸 `deliverable`；转义不算）。 */
+export function templateUsesNumberedDeliverables(content: string): boolean {
+	return extractEntryTemplateVariables(content).some(
+		(variable) =>
+			variable.name !== ENTRY_TEMPLATE_DELIVERABLE_VARIABLE &&
+			parseDeliverableVariableIndex(variable.name) !== null,
+	);
+}
+
+/** 模板正文是否使用任一交付物变量（裸 `deliverable` 或合法 `deliverableN`；转义/非法编号不算）。 */
 export function templateUsesDeliverable(content: string): boolean {
 	return extractEntryTemplateVariables(content).some(
-		(variable) => variable.name === ENTRY_TEMPLATE_DELIVERABLE_VARIABLE,
+		(variable) => parseDeliverableVariableIndex(variable.name) !== null,
 	);
+}
+
+export interface DeliverableBindings {
+	values: Record<string, string>;
+	boundNames: string[];
+}
+
+/**
+ * 按模板中出现的交付物变量按序绑定：`deliverableN` 取第 N 个值；
+ * 越界不写入（留给变量弹窗手填 / 回退默认值）。
+ */
+export function resolveDeliverableBindings(
+	content: string,
+	deliverableValues: readonly string[],
+): DeliverableBindings {
+	const values: Record<string, string> = {};
+	const boundNames: string[] = [];
+	for (const variable of extractEntryTemplateVariables(content)) {
+		const index = parseDeliverableVariableIndex(variable.name);
+		if (index === null || index > deliverableValues.length) {
+			continue;
+		}
+		values[variable.name] = deliverableValues[index - 1] ?? '';
+		if (!boundNames.includes(variable.name)) {
+			boundNames.push(variable.name);
+		}
+	}
+	return { values, boundNames };
 }

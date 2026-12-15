@@ -643,7 +643,7 @@ const zhCN = {
 	'settings.entryTemplates.editModal.description': '说明（可选）',
 	'settings.entryTemplates.editModal.content': '模板正文（任务条目）',
 	'settings.entryTemplates.editModal.contentHint':
-		'首个非空行必须是任务条目（- [ ]）。每级用 2 个空格缩进。内置变量：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示变量写作 {{名称}} 或 {{名称:默认值}}。右键「基于交付物使用条目模板」会自动把 {{deliverable}} 填成源条目的完整 wikilink，模板正文不要再自己包 [[ ]]；普通入口仍会弹窗询问该变量。不要硬编码 #ioto/depends/N（行号语义）。',
+		'首个非空行必须是任务条目（- [ ]）。每级用 2 个空格缩进。内置变量：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示变量写作 {{名称}} 或 {{名称:默认值}}。右键「基于交付物使用条目模板」会自动把 {{deliverable}}（等价于 {{deliverable1}}）填成源条目的完整 wikilink；多个交付物可写 {{deliverable1}}、{{deliverable2}}…按源条目行内 @[[…]] 去重后的出现顺序取用。值是完整 wikilink，模板正文不要再自己包 [[ ]]；普通入口仍会弹窗询问这些变量。不要硬编码 #ioto/depends/N（行号语义）。',
 	'settings.entryTemplates.editModal.contentPlaceholder':
 		'- [ ] 任务条目\n  - [ ] 子步骤\n说明续行',
 	'settings.entryTemplates.editModal.projects': '项目范围',
@@ -660,6 +660,9 @@ const zhCN = {
 	'modal.deliverableSelect.desc':
 		'该条目标注了多个交付物，请选择用于创建任务的一个。',
 	'modal.deliverableSelect.empty': '没有可用的交付物。',
+	'modal.deliverableMapping.title': '确认交付物映射',
+	'modal.deliverableMapping.desc':
+		'编号变量将按源条目中交付物的出现顺序填入，确认后创建任务。',
 	'modal.entryTemplateVars.title': '填写模板变量',
 	'modal.entryTemplateVars.desc': '为该模板中的变量填写取值。',
 	'notice.entryTemplate.notConfigured':
@@ -669,7 +672,7 @@ const zhCN = {
 	'notice.entryTemplate.noDeliverable':
 		'该条目没有用 @[[…]] 标注的交付物（缩进续行里的 @[[…]] 不算交付物）。',
 	'notice.entryTemplate.noDeliverableTemplate':
-		'当前项目没有使用 {{deliverable}} 的条目模板，请先在设置中给模板正文添加 {{deliverable}}。',
+		'当前项目没有使用 {{deliverable}} 或编号变量（{{deliverable1}}、{{deliverable2}}…）的条目模板，请先在设置中给模板正文添加。',
 	'notice.entryTemplate.createdFromEntry':
 		'已创建条目模板「{0}」，并已启用条目模板。',
 	'command.insertEntryTemplate': '在任务视图中插入条目模板',

@@ -295,8 +295,11 @@ Entry templates let you quickly insert a task entry in the task view. Configure 
 Right-click a task card in the task view and choose **Create task from deliverable using entry template** to fill the template's `{{deliverable}}` with the deliverable marked by `@[[…]]` on that task line and create a new task:
 
 - Example template content: `- [ ] Split {{deliverable}} into the vault` (`{{deliverable}}` is already a full wikilink — do not wrap it in `[[ ]]`)
-- Only entry templates available for the current project whose content uses `{{deliverable}}` are listed
-- If the source task has multiple `@[[…]]` deliverables, you pick one first; `@[[…]]` in indented continuation lines does not count
+- For multiple deliverables use numbered variables: `{{deliverable1}}`, `{{deliverable2}}`, … in the order the source line's deduplicated `@[[…]]` links appear; `{{deliverable}}` is equivalent to `{{deliverable1}}`
+- When the template uses ≥2 distinct numbered variables, a read-only confirm dialog lists the mapping (e.g. `deliverable1 → [[A]]`); canceling writes nothing
+- Only entry templates available for the current project whose content uses `{{deliverable}}` or numbered variables (`{{deliverable1}}`, `{{deliverable2}}`, …) are listed
+- Legacy templates with only `{{deliverable}}` and multiple source `@[[…]]` still ask you to pick one; out-of-range numbers are not auto-filled and remain in the variable prompt (prefilled with any default)
+- Invalid numbers like `{{deliverable0}}` or `{{deliverable01}}` are treated as ordinary prompted variables; `@[[…]]` in indented continuation lines does not count
 - Other prompted variables in the template are still asked in the usual dialog
 
 ## Quick Start

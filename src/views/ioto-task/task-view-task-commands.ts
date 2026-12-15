@@ -52,7 +52,10 @@ import {
 } from '../../tasks-center/task-entry-template';
 import {
 	extractTaskDeliverables,
+	parseDeliverableVariableIndex,
+	resolveDeliverableBindings,
 	templateUsesDeliverable,
+	templateUsesNumberedDeliverables,
 	toDeliverableLinkValue,
 } from '../../tasks-center/task-entry-deliverable';
 import {
@@ -63,6 +66,7 @@ import {
 import { resolveAvailableProjectNames } from '../../ui/settings-tab/helpers';
 import { EntryTemplateEditModal } from '../../ui/entryTemplateEditModal';
 import {
+	DeliverableMappingModal,
 	DeliverableSelectModal,
 	EntryTemplateSelectModal,
 	EntryTemplateVariablesModal,
@@ -1018,21 +1022,7 @@ export async function createTaskFromDeliverable(
 		return;
 	}
 
-	// ③ 交付物：单个直接取用；多个弹选择器选一个
-	const deliverableValues = tokens.map(toDeliverableLinkValue);
-	let deliverable = deliverableValues[0] ?? '';
-	if (deliverableValues.length > 1) {
-		const picked = await new DeliverableSelectModal(
-			view.app,
-			deliverableValues,
-		).openAndGetValue();
-		if (picked === null) {
-			return;
-		}
-		deliverable = picked;
-	}
-
-	// ④ 模板：仅列当前项目可用且显式使用 `{{deliverable}}` 的模板
+	// ③ 模板：仅列当前项目可用且显式使用交付物变量的模板（先选模板，才能按变量模式分发）
 	const config = view.entryTemplateProvider();
 	if (!config.enabled || config.templates.length === 0) {
 		new Notice(t('notice.entryTemplate.notConfigured'));
@@ -1061,13 +1051,57 @@ export async function createTaskFromDeliverable(
 		return;
 	}
 
-	// ⑤ 变量：deliverable 已自动填充并剔除，其余提示变量照常弹窗（无则跳过）
+	// ④ 按模板变量模式分发：编号模式按序映射，裸模式沿用单选
+	const deliverableValues = tokens.map(toDeliverableLinkValue);
+	const values: Record<string, string> = {};
+	let boundNames: string[] = [];
+	if (templateUsesNumberedDeliverables(template.content)) {
+		const bindings = resolveDeliverableBindings(
+			template.content,
+			deliverableValues,
+		);
+		Object.assign(values, bindings.values);
+		boundNames = bindings.boundNames;
+		const boundIndexes = new Set(
+			boundNames
+				.map((name) => parseDeliverableVariableIndex(name))
+				.filter((index): index is number => index !== null),
+		);
+		if (boundIndexes.size >= 2) {
+			const confirmed = await new DeliverableMappingModal(
+				view.app,
+				boundNames.map((name) => ({
+					name,
+					value: values[name] ?? '',
+				})),
+			).openAndGetValue();
+			if (!confirmed) {
+				return;
+			}
+		}
+	} else {
+		let deliverable = deliverableValues[0] ?? '';
+		if (deliverableValues.length > 1) {
+			const picked = await new DeliverableSelectModal(
+				view.app,
+				deliverableValues,
+			).openAndGetValue();
+			if (picked === null) {
+				return;
+			}
+			deliverable = picked;
+		}
+		values[ENTRY_TEMPLATE_DELIVERABLE_VARIABLE] = deliverable;
+		boundNames = [ENTRY_TEMPLATE_DELIVERABLE_VARIABLE];
+	}
+
+	// ⑤ 变量：已自动绑定 + deliverable 剔除，其余提示变量照常弹窗（无则跳过）
+	const boundNameSet = new Set(boundNames);
 	const variables = extractEntryTemplateVariables(template.content).filter(
-		(variable) => variable.name !== ENTRY_TEMPLATE_DELIVERABLE_VARIABLE,
+		(variable) =>
+			!boundNameSet.has(variable.name) &&
+			variable.name !== ENTRY_TEMPLATE_DELIVERABLE_VARIABLE,
 	);
-	const values: Record<string, string> = {
-		[ENTRY_TEMPLATE_DELIVERABLE_VARIABLE]: deliverable,
-	};
 	if (variables.length > 0) {
 		const collected = await new EntryTemplateVariablesModal(
 			view.app,

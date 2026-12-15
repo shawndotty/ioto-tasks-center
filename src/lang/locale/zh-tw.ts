@@ -644,7 +644,7 @@ const zhTW = {
 	'settings.entryTemplates.editModal.description': '說明（可選）',
 	'settings.entryTemplates.editModal.content': '範本正文（任務條目）',
 	'settings.entryTemplates.editModal.contentHint':
-		'首個非空行必須是任務條目（- [ ]）。每層用 2 個空格縮排。內建變數：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示變數寫作 {{名稱}} 或 {{名稱:預設值}}。右鍵「基於交付物使用條目範本」會自動把 {{deliverable}} 填成來源條目的完整 wikilink，範本正文不要再自己包 [[ ]]；一般入口仍會彈窗詢問該變數。不要硬編碼 #ioto/depends/N（行號語義）。',
+		'首個非空行必須是任務條目（- [ ]）。每層用 2 個空格縮排。內建變數：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示變數寫作 {{名稱}} 或 {{名稱:預設值}}。右鍵「基於交付物使用條目範本」會自動把 {{deliverable}}（等價於 {{deliverable1}}）填成來源條目的完整 wikilink；多個交付物可寫 {{deliverable1}}、{{deliverable2}}…按來源條目行內 @[[…]] 去重後的出現順序取用。值是完整 wikilink，範本正文不要再自己包 [[ ]]；一般入口仍會彈窗詢問這些變數。不要硬編碼 #ioto/depends/N（行號語義）。',
 	'settings.entryTemplates.editModal.contentPlaceholder':
 		'- [ ] 任務條目\n  - [ ] 子步驟\n說明續行',
 	'settings.entryTemplates.editModal.projects': '專案範圍',
@@ -661,6 +661,9 @@ const zhTW = {
 	'modal.deliverableSelect.desc':
 		'此條目標註了多個交付物，請選擇用於建立任務的一個。',
 	'modal.deliverableSelect.empty': '沒有可用的交付物。',
+	'modal.deliverableMapping.title': '確認交付物映射',
+	'modal.deliverableMapping.desc':
+		'編號變數將按來源條目中交付物的出現順序填入，確認後建立任務。',
 	'modal.entryTemplateVars.title': '填寫範本變數',
 	'modal.entryTemplateVars.desc': '為該範本中的變數填寫取值。',
 	'notice.entryTemplate.notConfigured':
@@ -670,7 +673,7 @@ const zhTW = {
 	'notice.entryTemplate.noDeliverable':
 		'此條目沒有用 @[[…]] 標註的交付物（縮排續行裡的 @[[…]] 不算交付物）。',
 	'notice.entryTemplate.noDeliverableTemplate':
-		'目前專案沒有使用 {{deliverable}} 的條目範本，請先在設定中為範本正文加入 {{deliverable}}。',
+		'目前專案沒有使用 {{deliverable}} 或編號變數（{{deliverable1}}、{{deliverable2}}…）的條目範本，請先在設定中為範本正文加入。',
 	'notice.entryTemplate.createdFromEntry':
 		'已建立條目範本「{0}」，並已啟用條目範本。',
 	'command.insertEntryTemplate': '在任務檢視中插入條目範本',
