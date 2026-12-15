@@ -162,6 +162,8 @@ export function measureTextareaCaret(
 		wordSpacing: computed.wordSpacing,
 		textTransform: computed.textTransform,
 		textIndent: computed.textIndent,
+		textAlign: computed.textAlign,
+		direction: computed.direction,
 		tabSize: computed.tabSize,
 		whiteSpace: computed.whiteSpace,
 		overflowWrap: computed.overflowWrap,
