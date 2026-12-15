@@ -1,6 +1,9 @@
 import { App, Setting, TFile } from 'obsidian';
 import { t } from '../../lang/helpter';
-import type { TaskCreationType } from '../../tasks-center/task-template-config';
+import {
+	getTaskTemplateSettingsVisibility,
+	type TaskCreationType,
+} from '../../tasks-center/task-template-config';
 import { ImportModal } from '../../modals/ImportModal';
 import {
 	getTaskTemplateSourceModeOptions,
@@ -12,6 +15,7 @@ import {
 	getTaskTypeTemplateLabels,
 	getTemplaterTemplatesFolder,
 } from './helpers';
+import { openTaskTemplateFile } from './task-template-file-open';
 
 /**
  * 「任务模板」标签页：遍历所有任务类型，渲染各自的模板源（file / inline）配置。
@@ -48,6 +52,7 @@ export function renderTaskTemplateSettings(
 	containerEl.empty();
 
 	const config = plugin.settings.taskTemplateConfigs[taskType];
+	const visibility = getTaskTemplateSettingsVisibility(config);
 	const taskTypeLabel = getTaskTypeTemplateLabels()[taskType];
 	const sourceModeOptions = getTaskTemplateSourceModeOptions();
 
@@ -77,91 +82,120 @@ export function renderTaskTemplateSettings(
 			});
 		});
 
-	const fileModeDesc = templaterTemplatesFolder
-		? t('settings.taskTemplate.filePath.templater', [templaterTemplatesFolder])
-		: t('settings.taskTemplate.filePath.templaterGeneric');
-	new Setting(containerEl)
-		.setName(t('settings.taskTemplate.filePath.name'))
-		.setDesc(
-			t('settings.taskTemplate.filePath.desc', [
-				fileModeDesc,
-				config.sourceMode === 'file'
-					? ''
-					: t('settings.taskTemplate.sourceDisabled'),
-			]),
-		)
-		.addText((text) =>
-			text
-				// .setPlaceholder(
-				// 	t('settings.taskTemplate.filePath.placeholder'),
-				// )
-				.setValue(config.templatePath)
-				.onChange(async (value) => {
+	if (visibility.showFilePath) {
+		const fileModeDesc = templaterTemplatesFolder
+			? t('settings.taskTemplate.filePath.templater', [
+					templaterTemplatesFolder,
+				])
+			: t('settings.taskTemplate.filePath.templaterGeneric');
+		const filePathSetting = new Setting(containerEl)
+			.setName(t('settings.taskTemplate.filePath.name'))
+			.setDesc(t('settings.taskTemplate.filePath.desc', [fileModeDesc]));
+
+		if (visibility.showPathLink) {
+			const pathLink = filePathSetting.controlEl.createEl('a', {
+				cls: 'ioto-tasks-center__task-template-path-link',
+				text: config.templatePath,
+				href: '#',
+				attr: {
+					title: t('settings.taskTemplate.filePath.linkTip'),
+				},
+			});
+			pathLink.addEventListener('click', (event) => {
+				event.preventDefault();
+				void openTaskTemplateFile(plugin.app, config.templatePath);
+			});
+		} else {
+			filePathSetting.addText((text) => {
+				text.setValue(config.templatePath).onChange(async (value) => {
 					await plugin.updateTaskTemplateConfig(taskType, {
 						templatePath: value.trim(),
 					});
-				}),
-		)
-		.addButton((button) => {
-			button
-				.setButtonText(t('settings.taskTemplate.selectButton'))
-				.onClick(() => {
-					new ImportModal(
-						plugin.app,
-						(file: TFile) => {
-							void (async () => {
-								await plugin.updateTaskTemplateConfig(taskType, {
-									templatePath: file.path,
-								});
-								renderTaskTemplateSettings(
-									containerEl,
-									plugin,
-									taskType,
-									templaterTemplatesFolder,
-								);
-							})();
-						},
-						[templaterTemplatesFolder || ''],
-					).open();
 				});
-		})
-		.addButton((button) => {
-			button
-				.setButtonText(t('settings.taskTemplate.clearButton'))
-				.onClick(() => {
+				const inputEl = text.inputEl;
+				inputEl.addEventListener('keydown', (event) => {
+					if (event.key !== 'Enter') {
+						return;
+					}
+					event.preventDefault();
+					const value = inputEl.value.trim();
 					void (async () => {
 						await plugin.updateTaskTemplateConfig(taskType, {
-							templatePath: '',
+							templatePath: value,
 						});
-						renderTaskTemplateSettings(
-							containerEl,
-							plugin,
-							taskType,
-							templaterTemplatesFolder,
-						);
+						if (value) {
+							renderTaskTemplateSettings(
+								containerEl,
+								plugin,
+								taskType,
+								templaterTemplatesFolder,
+							);
+						}
 					})();
 				});
-		});
+			});
+		}
 
-	new Setting(containerEl)
-		.setName(t('settings.taskTemplate.inline.name'))
-		.setDesc(
-			t('settings.taskTemplate.inline.desc', [
-				config.sourceMode === 'inline'
-					? ''
-					: t('settings.taskTemplate.sourceDisabled'),
-			]),
-		)
-		.addTextArea((text) =>
-			text
-				.setPlaceholder(
-					t('settings.taskTemplate.inline.placeholder', [taskTypeLabel]),
-				)
-				.setValue(config.inlineContent)
-				.onChange(async (value) => {
-					await plugin.updateTaskTemplateConfig(taskType, {
-						inlineContent: value,
+		filePathSetting
+			.addButton((button) => {
+				button
+					.setButtonText(t('settings.taskTemplate.selectButton'))
+					.onClick(() => {
+						new ImportModal(
+							plugin.app,
+							(file: TFile) => {
+								void (async () => {
+									await plugin.updateTaskTemplateConfig(taskType, {
+										templatePath: file.path,
+									});
+									renderTaskTemplateSettings(
+										containerEl,
+										plugin,
+										taskType,
+										templaterTemplatesFolder,
+									);
+								})();
+							},
+							[templaterTemplatesFolder || ''],
+						).open();
 					});
-				}),
-		);
+			})
+			.addButton((button) => {
+				button
+					.setButtonText(t('settings.taskTemplate.clearButton'))
+					.onClick(() => {
+						void (async () => {
+							await plugin.updateTaskTemplateConfig(taskType, {
+								templatePath: '',
+							});
+							renderTaskTemplateSettings(
+								containerEl,
+								plugin,
+								taskType,
+								templaterTemplatesFolder,
+							);
+						})();
+					});
+			});
+	}
+
+	if (visibility.showInlineContent) {
+		new Setting(containerEl)
+			.setName(t('settings.taskTemplate.inline.name'))
+			.setDesc(t('settings.taskTemplate.inline.desc'))
+			.addTextArea((text) =>
+				text
+					.setPlaceholder(
+						t('settings.taskTemplate.inline.placeholder', [
+							taskTypeLabel,
+						]),
+					)
+					.setValue(config.inlineContent)
+					.onChange(async (value) => {
+						await plugin.updateTaskTemplateConfig(taskType, {
+							inlineContent: value,
+						});
+					}),
+			);
+	}
 }

@@ -146,6 +146,49 @@ export function areTaskTemplateConfigsEqual(
 	);
 }
 
+export interface TaskTemplateSettingsVisibility {
+	showFilePath: boolean;
+	showInlineContent: boolean;
+	showPathLink: boolean;
+}
+
+export function getTaskTemplateSettingsVisibility(
+	config: TaskTemplateConfig,
+): TaskTemplateSettingsVisibility {
+	const normalized = normalizeTaskTemplateConfig(config);
+	return {
+		showFilePath: normalized.sourceMode === 'file',
+		showInlineContent: normalized.sourceMode === 'inline',
+		showPathLink:
+			normalized.sourceMode === 'file' &&
+			normalized.templatePath.length > 0,
+	};
+}
+
+export function getTaskTemplatePathCandidates(templatePath: string): string[] {
+	const trimmed = templatePath.trim();
+	if (!trimmed) {
+		return [];
+	}
+
+	let normalized = trimmed.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
+	let previous = '';
+	while (normalized !== previous) {
+		previous = normalized;
+		normalized = normalized.replace(/^\.?\//, '');
+	}
+	if (!normalized) {
+		return [];
+	}
+
+	const candidates = [normalized];
+	if (!/\.md$/i.test(normalized)) {
+		candidates.push(`${normalized}.md`);
+	}
+
+	return Array.from(new Set(candidates));
+}
+
 export function mergeTaskTemplateConfig(
 	current: TaskTemplateConfig,
 	patch: Partial<TaskTemplateConfig>,

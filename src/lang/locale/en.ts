@@ -567,20 +567,23 @@ const en = {
 	'settings.taskTemplate.source.name': 'Template source',
 	'settings.taskTemplate.source.desc': 'Choose the template source for {0}.',
 	'settings.taskTemplate.filePath.name': 'Template file path',
-	'settings.taskTemplate.filePath.desc': '{0}{1}',
+	'settings.taskTemplate.filePath.desc': '{0}',
 	'settings.taskTemplate.filePath.templater':
 		'This mode supports Templater. Current template folder: {0}',
 	'settings.taskTemplate.filePath.templaterGeneric':
 		'This mode supports Templater.',
-	'settings.taskTemplate.sourceDisabled':
-		' This source is currently disabled.',
+	'settings.taskTemplate.filePath.linkTip':
+		'Click to open the template file',
+	'settings.taskTemplate.fileMissing': 'Template file not found: {0}',
+	'settings.taskTemplate.openFailed':
+		'Failed to open the template file: {0}',
 	'settings.taskTemplate.filePath.placeholder':
 		'0-Helper/IOTO/Templates/Templater/OBIOTO/IOTO-loader-create-task.md',
 	'settings.taskTemplate.selectButton': 'Choose template',
 	'settings.taskTemplate.clearButton': 'Clear',
 	'settings.taskTemplate.inline.name': 'Template content',
 	'settings.taskTemplate.inline.desc':
-		'Write the content here directly into new files without executing Templater.{0}',
+		'Write the content here directly into new files without executing Templater.',
 	'settings.taskTemplate.inline.placeholder':
 		'# {0}\n\nWrite template content here',
 	'notice.convertSelectedTextToSubtaskFailed':

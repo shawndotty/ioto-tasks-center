@@ -525,18 +525,20 @@ const zhTW = {
 	'settings.taskTemplate.source.name': '模板來源',
 	'settings.taskTemplate.source.desc': '為{0}選擇模板來源。',
 	'settings.taskTemplate.filePath.name': '模板檔案路徑',
-	'settings.taskTemplate.filePath.desc': '{0}{1}',
+	'settings.taskTemplate.filePath.desc': '{0}',
 	'settings.taskTemplate.filePath.templater':
 		'此模式支援 Templater，目前 Templater 模板目錄：{0}',
 	'settings.taskTemplate.filePath.templaterGeneric': '此模式支援 Templater',
-	'settings.taskTemplate.sourceDisabled': ' 目前未啟用此來源。',
+	'settings.taskTemplate.filePath.linkTip': '點擊開啟範本檔案',
+	'settings.taskTemplate.fileMissing': '範本檔案不存在：{0}',
+	'settings.taskTemplate.openFailed': '開啟範本檔案失敗：{0}',
 	'settings.taskTemplate.filePath.placeholder':
 		'0-輔助/IOTO/Templates/Templater/OBIOTO/IOTO-載入器-建立任務.md',
 	'settings.taskTemplate.selectButton': '選擇模板',
 	'settings.taskTemplate.clearButton': '清空',
 	'settings.taskTemplate.inline.name': '模板內容',
 	'settings.taskTemplate.inline.desc':
-		'直接把這裡輸入的內容寫入新檔案，不執行 Templater。{0}',
+		'直接把這裡輸入的內容寫入新檔案，不執行 Templater。',
 	'settings.taskTemplate.inline.placeholder': '# {0}\n\n在這裡輸入模板內容',
 	'notice.convertSelectedTextToSubtaskFailed': '將選中文本轉為子任務失敗。',
 	'error.projectNameEmpty': '專案名稱不能為空。',

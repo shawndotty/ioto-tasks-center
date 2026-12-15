@@ -283,8 +283,14 @@ At least one task type must remain enabled.
 Each task type has an independent template configuration:
 
 - source mode: `file` or `inline`
-- template file path
-- inline template content
+- template file path (shown only in `file` mode)
+- inline template content (shown only in `inline` mode)
+
+> The page only shows the input area for the current source. Switching sources never clears the other side's content; switching back restores it unchanged.
+
+- File mode: when no path is configured, enter a path manually (press Enter to submit) or use **Choose template** / **Clear**.
+- When a path is configured it is shown as a clickable link. Clicking it closes the settings dialog and opens the template note in reading mode in a new tab.
+- If the template file is missing or fails to open, a Notice reports it; use **Choose template** to pick another file, or **Clear** and enter a new path.
 
 Templater integration is optional. If you use template files handled by Templater, configure the corresponding template path here.
 

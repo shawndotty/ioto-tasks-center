@@ -26,6 +26,13 @@ export class TFile extends TAbstractFile {
 
 export class TFolder extends TAbstractFile {}
 
+export function normalizePath(path) {
+	return String(path ?? '')
+		.replace(/\\/g, '/')
+		.replace(/\/{2,}/g, '/')
+		.replace(/^\/+|\/+$/g, '');
+}
+
 // 批量栏菜单测试需要「源码自己 new Menu()」也能被观察：这里给出可记录的最小实现，
 // 每个实例都会推进 `Menu.instances`，测试取最后一个即可断言条目与顺序。
 // 记录数组挂在 globalThis 上：jiti 的 moduleCache=false 会让本文件被加载多份，

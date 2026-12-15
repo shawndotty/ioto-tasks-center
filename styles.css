@@ -9214,3 +9214,21 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 		overflow-x: auto;
 	}
 }
+
+.ioto-tasks-center__task-template-path-link {
+	color: var(--link-color);
+	cursor: pointer;
+	text-decoration: none;
+	word-break: break-all;
+	line-height: var(--line-height-normal);
+}
+
+.ioto-tasks-center__task-template-path-link:hover {
+	text-decoration: underline;
+}
+
+.ioto-tasks-center__task-template-path-link:focus-visible {
+	outline: 2px solid var(--background-modifier-border-focus);
+	outline-offset: 2px;
+	border-radius: 2px;
+}
