@@ -9246,7 +9246,7 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	margin-inline-end: 0;
 }
 
-/* 控件列占满整行，允许换行，按钮左对齐 */
+/* 控件列占满整行，允许换行，路径链接与按钮左对齐（核心给控件列设了 text-align: end） */
 .ioto-tasks-center__task-template-path-setting .setting-item-control {
 	flex: 1 1 auto;
 	width: 100%;
@@ -9256,6 +9256,7 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	justify-content: flex-start;
 	align-items: center;
 	gap: 8px;
+	text-align: start;
 }
 
 /* 路径链接 / 路径输入框独占第一行，按钮自动换到下一行 */
