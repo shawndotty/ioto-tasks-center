@@ -206,12 +206,14 @@ import {
 	onContinuationDeleteEmpty,
 	onContinuationEnter,
 	onContinuationEscape,
+	pressContinuationEditorKey,
 } from './ioto-task/task-view-continuation-edit';
 import {
 	autosaveSection,
 	beginSectionEdit,
 	commitSectionEdit,
 	destroySectionEditor,
+	pressSectionEditorKey,
 } from './ioto-task/task-view-section-edit';
 import {
 	beginSectionTitleEdit,
@@ -227,6 +229,7 @@ import {
 	onEditorEscape,
 	onEditorIndent,
 	onEditorSoftBreak,
+	pressCardEditorKey,
 	runLineAction,
 	syncCommittedContent,
 	toggleTask,
@@ -959,6 +962,24 @@ export class IOTOTaskView extends TextFileView {
 	}
 	onEditorDeleteEmpty(): boolean { return onEditorDeleteEmpty(this); }
 	onEditorIndent(delta: number): boolean { return onEditorIndent(this, delta); }
+	async pressCardEditorKey(
+		spec: Parameters<typeof pressCardEditorKey>[1],
+		cm: Parameters<typeof pressCardEditorKey>[2],
+	): Promise<boolean> {
+		return pressCardEditorKey(this, spec, cm);
+	}
+	async pressContinuationEditorKey(
+		spec: Parameters<typeof pressContinuationEditorKey>[1],
+		cm: Parameters<typeof pressContinuationEditorKey>[2],
+	): Promise<boolean> {
+		return pressContinuationEditorKey(this, spec, cm);
+	}
+	async pressSectionEditorKey(
+		spec: Parameters<typeof pressSectionEditorKey>[1],
+		cm: Parameters<typeof pressSectionEditorKey>[2],
+	): Promise<boolean> {
+		return pressSectionEditorKey(this, spec, cm);
+	}
 	async runLineAction(
 		line: number,
 		originalLine: string,

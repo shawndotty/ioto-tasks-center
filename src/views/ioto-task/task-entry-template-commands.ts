@@ -1,11 +1,12 @@
 /**
- * 条目模板「命令占位符」的派发层（[[Plan-20261215-095023]] 阶段 3）。
+ * 条目模板动作占位符的派发层：命令 / 快捷键 / 输入 / 按键 / 等待
+ * （[[Plan-20261215-095023]] 阶段 3，[[Plan-20261215-140833]] 阶段 5）。
  *
- * 模板写入完成后按顺序触发命令：`{{command:<命令ID>}}` 直接派发，
- * `{{hotkey:<快捷键>}}` 先按当前键位表反查命令 ID（`customKeys` →
- * `Command.hotkeys` → `hotkeys.json` 兜底）再走同一派发路径。
- * 派发前只做非破坏性落盘（`saveInlineEdits`），不退出新条目的编辑态。
- * 任何解析或执行失败只 `Notice`，绝不中断模板插入。
+ * 模板写入完成后按正文顺序执行动作链：
+ * - `{{command:<命令ID>}}` / `{{hotkey:<快捷键>}}` 触发即返回（失败只 `Notice` 并继续）；
+ * - `{{input:<文本>}}` / `{{key:<按键>}}` / `{{wait:<毫秒>}}` 串行 `await`，每步重新解析
+ *   输入目标；任一动作失败只 `Notice` 并**立即停止后续动作**（模板已写入，不回滚）。
+ * 所有异常在派发层内部消化，绝不向调用方抛出。
  */
 
 import type { App } from 'obsidian';
@@ -13,7 +14,10 @@ import { Notice, Platform, TFile } from 'obsidian';
 
 import { t } from '../../lang/helpter';
 import {
+	ENTRY_TEMPLATE_ACTION_WAIT_BUDGET_MS,
 	matchHotkeyBindings,
+	parseEntryTemplateKeySpec,
+	parseEntryTemplateWaitMs,
 	type EntryTemplateCommandToken,
 	type HotkeyBindingLike,
 } from '../../tasks-center/task-entry-template-command';
@@ -24,6 +28,11 @@ import {
 	COMMAND_READINESS_POLL_MS,
 	type CommandRegistryLike,
 } from './task-view-constants';
+import {
+	insertTextIntoActionTarget,
+	pressKeyOnActionTarget,
+	resolveEntryTemplateActionTarget,
+} from './task-entry-template-input';
 
 /** 命令就绪短轮询：比卡片动作的 5s 补偿短，避免模板应用后等待过久。 */
 export const ENTRY_COMMAND_READINESS_POLL_MS = COMMAND_READINESS_POLL_MS;
@@ -277,10 +286,120 @@ async function dispatchEntryCommandToken(
 	}
 }
 
+interface ActionChainState {
+	waitedMs: number;
+}
+
+/** 执行单个动作占位符；返回 `true` 继续下一 token，`false` 立即停止。 */
+async function dispatchEntryActionToken(
+	view: TaskViewHost,
+	templateName: string,
+	token: EntryTemplateCommandToken,
+	state: ActionChainState,
+): Promise<boolean> {
+	const value = token.value.trim();
+	switch (token.kind) {
+		case 'input': {
+			if (value.length === 0) {
+				new Notice(
+					t('notice.entryTemplate.actionInvalid', [
+						templateName,
+						token.raw,
+					]),
+				);
+				return false;
+			}
+			const target = resolveEntryTemplateActionTarget(view);
+			if (target.kind === 'none') {
+				new Notice(
+					t('notice.entryTemplate.actionTargetMissing', [
+						templateName,
+						token.raw,
+					]),
+				);
+				return false;
+			}
+			if (!insertTextIntoActionTarget(target, value, view)) {
+				new Notice(
+					t('notice.entryTemplate.actionFailed', [
+						templateName,
+						token.raw,
+					]),
+				);
+				return false;
+			}
+			return true;
+		}
+		case 'key': {
+			const spec = parseEntryTemplateKeySpec(value);
+			if (!spec) {
+				new Notice(
+					t('notice.entryTemplate.actionInvalid', [
+						templateName,
+						token.raw,
+					]),
+				);
+				return false;
+			}
+			const target = resolveEntryTemplateActionTarget(view);
+			if (target.kind === 'none') {
+				new Notice(
+					t('notice.entryTemplate.actionTargetMissing', [
+						templateName,
+						token.raw,
+					]),
+				);
+				return false;
+			}
+			const accepted = await pressKeyOnActionTarget(view, target, spec);
+			if (!accepted) {
+				new Notice(
+					t('notice.entryTemplate.actionFailed', [
+						templateName,
+						token.raw,
+					]),
+				);
+				return false;
+			}
+			return true;
+		}
+		case 'wait': {
+			const ms = parseEntryTemplateWaitMs(value);
+			if (ms === null) {
+				new Notice(
+					t('notice.entryTemplate.actionInvalid', [
+						templateName,
+						token.raw,
+					]),
+				);
+				return false;
+			}
+			if (
+				state.waitedMs + ms >
+				ENTRY_TEMPLATE_ACTION_WAIT_BUDGET_MS
+			) {
+				new Notice(
+					t('notice.entryTemplate.actionBudgetExceeded', [
+						templateName,
+						token.raw,
+					]),
+				);
+				return false;
+			}
+			await delay(ms);
+			state.waitedMs += ms;
+			return true;
+		}
+		default:
+			return true;
+	}
+}
+
 /**
- * 模板写盘完成后按顺序派发占位符命令；任何异常都在内部消化，
+ * 模板写盘完成后按顺序派发动作占位符；任何异常都在内部消化，
  * 不向调用方抛出（模板已写入成功）。
  * 写盘完成 → 派发前非破坏落盘（`saveInlineEdits`，依赖 `autosaveEdit` 保持编辑态）→ 派发。
+ * 动作类失败立即停止剩余动作；命令类失败仍 `Notice` 并继续后续 token。
  */
 export async function dispatchEntryTemplateCommands(
 	view: TaskViewHost,
@@ -290,7 +409,38 @@ export async function dispatchEntryTemplateCommands(
 	if (tokens.length === 0) {
 		return;
 	}
+	const state: ActionChainState = { waitedMs: 0 };
 	for (const token of tokens) {
+		if (
+			token.kind === 'input' ||
+			token.kind === 'key' ||
+			token.kind === 'wait'
+		) {
+			try {
+				const shouldContinue = await dispatchEntryActionToken(
+					view,
+					templateName,
+					token,
+					state,
+				);
+				if (!shouldContinue) {
+					return;
+				}
+			} catch (error) {
+				console.error(
+					'[ioto-tasks-center] entry template action dispatch failed',
+					error,
+				);
+				new Notice(
+					t('notice.entryTemplate.actionFailed', [
+						templateName,
+						token.raw,
+					]),
+				);
+				return;
+			}
+			continue;
+		}
 		try {
 			await dispatchEntryCommandToken(view, templateName, token);
 		} catch (error) {

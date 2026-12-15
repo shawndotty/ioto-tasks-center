@@ -10,6 +10,7 @@ import {
 	parentIndentLevelOfTaskLine,
 	shouldDelegateContinuationEnter,
 } from '../../tasks-center/note-structure';
+import type { EntryTemplateKeySpec } from '../../tasks-center/task-entry-template-command';
 import {
 	commitTaskContinuation,
 	commitTaskLineAction,
@@ -107,6 +108,7 @@ export async function beginContinuationEdit(
 			onDeleteEmpty: () => view.onContinuationDeleteEmpty(),
 			onIndent: () => false, // Tab 放行给核心（插入缩进），本期不接管
 			onEscape: () => view.onContinuationEscape(),
+			onKeyAction: (spec, cm) => view.pressContinuationEditorKey(spec, cm),
 			shouldDeferBlur: () => view.externalWritebackActive,
 			onBlurDeferred: () => {
 				view.externalWritebackBlurred = true;
@@ -218,6 +220,7 @@ export async function beginNewContinuationEdit(
 			onDeleteEmpty: () => view.onContinuationDeleteEmpty(),
 			onIndent: () => false,
 			onEscape: () => view.onContinuationEscape(),
+			onKeyAction: (spec, cm) => view.pressContinuationEditorKey(spec, cm),
 			shouldDeferBlur: () => view.externalWritebackActive,
 			onBlurDeferred: () => {
 				view.externalWritebackBlurred = true;
@@ -294,16 +297,59 @@ export function onContinuationEscape(view: TaskViewHost): void {
 	}
 	view.selectedLine = line;
 	window.setTimeout(() => {
-		void view.commitContinuationEdit().then(() => {
-			const cardEl = view.queryCard(line);
-			if (!cardEl) {
-				view.renderNote(view.data);
-				view.syncSelectionClass();
-				return;
-			}
-			view.applySelection(line);
-		});
+		void performContinuationEscape(view);
 	}, 0);
+}
+
+/** `Esc` 的可等待核心：供动作占位符 `pressKey` 直接 await 完成。 */
+export async function performContinuationEscape(
+	view: TaskViewHost,
+): Promise<void> {
+	const line = view.continuationLine;
+	if (line === null || view.continuationHandle === null) {
+		return;
+	}
+	view.selectedLine = line;
+	await view.commitContinuationEdit();
+	const cardEl = view.queryCard(line);
+	if (!cardEl) {
+		view.renderNote(view.data);
+		view.syncSelectionClass();
+		return;
+	}
+	view.applySelection(line);
+}
+
+/**
+ * 动作占位符 `{{key:...}}` 在续写区编辑器内的语义映射：
+ * Enter / Shift+Enter 插入换行（委托语义不满足时返回 false）；
+ * Escape 提交退出；Tab / Shift+Tab / Mod+Enter 不支持返回 false。
+ */
+export async function pressContinuationEditorKey(
+	view: TaskViewHost,
+	spec: EntryTemplateKeySpec,
+	cm: EditorView,
+): Promise<boolean> {
+	switch (spec.key) {
+		case 'Enter': {
+			if (spec.mod) {
+				return false;
+			}
+			return onContinuationEnter(view, cm);
+		}
+		case 'Escape': {
+			if (spec.shift || spec.mod) {
+				return false;
+			}
+			if (view.continuationLine === null || view.continuationHandle === null) {
+				return false;
+			}
+			await performContinuationEscape(view);
+			return true;
+		}
+		default:
+			return false;
+	}
 }
 
 /**

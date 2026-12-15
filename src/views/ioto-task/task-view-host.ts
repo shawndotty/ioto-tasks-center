@@ -19,6 +19,7 @@ import type {
 	TaskViewAppearanceStyle,
 	TaskViewExportOptions,
 } from '../../settings';
+import type { EntryTemplateKeySpec } from '../../tasks-center/task-entry-template-command';
 import type { EntryTemplateConfig } from '../../tasks-center/task-entry-template';
 import type { CommitOutcome, TaskLineTransform } from './commit-task-line';
 import type { AutosaveScheduler } from './edit-autosave';
@@ -419,6 +420,21 @@ export interface TaskViewHost extends Component {
 	onEditorEnter(cm: EditorView, shiftKey: boolean): boolean;
 	onEditorDeleteEmpty(): boolean;
 	onEditorIndent(delta: number): boolean;
+	/** 动作占位符语义键：卡片编辑器（Enter / Tab / Escape 等）。 */
+	pressCardEditorKey(
+		spec: EntryTemplateKeySpec,
+		cm: EditorView,
+	): Promise<boolean>;
+	/** 动作占位符语义键：续写区编辑器。 */
+	pressContinuationEditorKey(
+		spec: EntryTemplateKeySpec,
+		cm: EditorView,
+	): Promise<boolean>;
+	/** 动作占位符语义键：Section 编辑器。 */
+	pressSectionEditorKey(
+		spec: EntryTemplateKeySpec,
+		cm: EditorView,
+	): Promise<boolean>;
 	runLineAction(
 		line: number,
 		originalLine: string,

@@ -317,6 +317,58 @@ Entry template content can also trigger commands after the template has been wri
 - `{{hotkey:...}}` depends on the local keymap; on another device or mobile it may find no binding — use `{{command:...}}` instead. Templater template command IDs embed the in-vault template path and must be updated if the path changes
 - Placeholders can trigger any registered command (including destructive ones); use them carefully in templates
 
+#### Action placeholders (input / key / wait)
+
+Besides command placeholders, entry templates support serially executed "action placeholders" that run in content order after the template is written and the new entry enters editing state:
+
+| Placeholder | Value format | Meaning |
+| --- | --- | --- |
+| `{{input:<text>}}` | Literal text (single line, no `{` / `}`, trimmed) | Inserts literal text into the current input target (native insertion / CodeMirror transaction, no key events) |
+| `{{key:<key>}}` | Whitelisted key (see table below) | Sends one semantic key to the current input target |
+| `{{wait:<ms>}}` | Positive integer; max 10000 ms per step, 30000 ms per action chain | Waits the given milliseconds before the next step |
+
+Examples:
+
+```markdown
+- [ ] Capture idea: {{cursor}}
+{{input:【TBD】}}
+{{key:Enter}}
+{{input:Follow-up task}}
+```
+
+```markdown
+- [ ] Create input: {{cursor}}
+{{hotkey:Alt+1}}
+{{wait:800}}
+{{key:Enter}}
+```
+
+- All five keywords (`command`, `hotkey`, `input`, `key`, `wait`) share one queue and run in content order; they are stripped wherever they appear (inline or on their own line), never prompted as variables, and never left in the task content; use `\{{input:abc}}` to output literal braces; a placeholder on its own line is removed together with that line
+- `input` / `key` / `wait` await their own completion before the next step (so after Enter splits a line or Tab reindents and the editor is rebuilt, the next step still targets the new editor); `command` / `hotkey` still return immediately, so add `{{wait:<ms>}}` after a command when a dialog needs time
+- An empty `input` value, a `key` outside the whitelist, or a non-positive-integer `wait` value is treated as an invalid action
+- Input target priority (re-resolved on every step): (1) the focused editable control (`<input>` / `<textarea>` that are not disabled/read-only, `contenteditable`, or `.cm-content`); (2) otherwise the new entry's live inline editor (card / continuation / section edit); (3) otherwise stop with a notice
+- If any action (`input` / `key` / `wait`) fails (empty value, invalid key, invalid wait, missing target, key not accepted, wait budget exceeded, …), a Notice reports the template name and placeholder text and **the remaining actions are stopped immediately**; the template itself is already written and is not rolled back
+- Command placeholders (`command` / `hotkey`) keep their existing behavior: unbound / ambiguous / not ready / failed commands only show a Notice and continue with the remaining placeholders
+
+Key whitelist and semantics:
+
+| Key | Semantics in the card editor |
+| --- | --- |
+| `Enter` | Splits the line at the caret and creates a new sibling task (enters edit mode) |
+| `Shift+Enter` | Enters / creates the continuation block |
+| `Mod+Enter` | Inserts `<br>` |
+| `Tab` / `Shift+Tab` | Indent +1 / -1 |
+| `Escape` (alias `Esc`) | Commits and exits edit mode |
+| `Backspace` / `Delete` / `ArrowUp` / `ArrowDown` / `ArrowLeft` / `ArrowRight` / `Home` / `End` | Basic editing and caret movement |
+
+- Continuation editor: supports `Enter` / `Shift+Enter` (line break), `Escape`, and basic editing/caret keys; `Tab` / `Shift+Tab` / `Mod+Enter` are not supported
+- Section editor: supports `Enter` / `Shift+Enter` (line break), `Escape`, and basic editing/caret keys; `Tab` / `Shift+Tab` / `Mod+Enter` are not supported
+- Only `Shift` / `Mod` modifiers are supported: allowed combinations are `Enter` / `Shift+Enter` / `Mod+Enter` and `Tab` / `Shift+Tab`; other keys reject modifiers; use `{{hotkey:...}}` for command hotkeys such as `Alt+1`
+- When focus is in a dialog / external input / external CodeMirror editor: only `Enter`, `Escape`, and arrow keys (without `Shift` / `Mod`) are supported, dispatched as synthetic `keydown` events with no `keypress` / `beforeinput` and no browser default behavior (such as form submission or Tab focus traversal); external CodeMirror only supports `Enter` to insert a line break and returns unsupported for other keys
+- The plugin does not simulate system-level key presses or support arbitrary key combinations; `input` is constrained by the placeholder regex, so its text cannot contain `{` or `}` and must be single-line (use `{{key:Enter}}` / `{{key:Shift+Enter}}` for line breaks / new tasks)
+- Non-numeric, zero, negative, and decimal `wait` values are invalid; values above 10000 ms take effect as 10000 ms; if the accumulated wait exceeds 30000 ms, a notice is shown and the remaining actions are stopped
+- Safety reminder: action chains can type into and confirm dialogs (including destructive confirmations); review the action placeholders in a template carefully before using it
+
 ## Quick Start
 
 ### 1. Prepare your folder structure

@@ -254,3 +254,345 @@ test('saveInlineEdits：只调用 autosaveEdit，不触发 flushInlineEdits / co
 
 	assert.deepEqual(events, ['save']);
 });
+
+/* ------------------------- 动作占位符动作链 ------------------------- */
+
+function makeActionView(options = {}) {
+	const events = [];
+	const registry = options.registry ?? {
+		commands: {
+			'cmd.a': { id: 'cmd.a' },
+			'cmd.b': { id: 'cmd.b' },
+		},
+		executeCommandById(commandId) {
+			events.push(`exec:${commandId}`);
+			if (options.execError) {
+				throw options.execError;
+			}
+			return options.execResult ?? true;
+		},
+	};
+	const view = {
+		editingLine: options.editingLine === undefined ? 2 : options.editingLine,
+		editingHandle: null,
+		continuationLine: options.continuationLine ?? null,
+		sectionEditLine: options.sectionEditLine ?? null,
+		sectionTitleEditLine: null,
+		continuationHandle: options.continuationHandle ?? null,
+		sectionEditHandle: options.sectionEditHandle ?? null,
+		app: {
+			vault: { configDir: '' },
+			commands: registry,
+			hotkeyManager: options.hotkeyManager,
+		},
+		async autosaveEdit() {
+			events.push('save');
+		},
+		async flushInlineEdits() {
+			events.push('flush');
+		},
+		async commitEdit() {
+			events.push('commit');
+		},
+	};
+	const makeHandle = (name, behavior = {}) => ({
+		name,
+		containsElement() {
+			return false;
+		},
+		insertText(text) {
+			if (behavior.insertError) {
+				throw behavior.insertError;
+			}
+			events.push(`insert:${name}:${text}`);
+		},
+		async pressKey(spec) {
+			if (behavior.pressError) {
+				throw behavior.pressError;
+			}
+			const label = `press:${name}:${spec.key}${spec.shift ? '+shift' : ''}${spec.mod ? '+mod' : ''}`;
+			events.push(label);
+			if (typeof behavior.onPress === 'function') {
+				await behavior.onPress(view, spec);
+			}
+			return behavior.pressResult ?? true;
+		},
+	});
+	const handle = options.handle ?? makeHandle('h1', options.handleBehavior ?? {});
+	view.editingHandle = view.editingLine === null ? null : handle;
+	return { view, events, handle, makeHandle };
+}
+
+function withSyncTimeouts(run, events = null) {
+	const original = window.setTimeout;
+	const waits = [];
+	window.setTimeout = (fn, ms) => {
+		waits.push(ms);
+		if (events) {
+			events.push(`wait:${ms}`);
+		}
+		fn();
+		return 0;
+	};
+	return Promise.resolve()
+		.then(() => run(waits))
+		.finally(() => {
+			window.setTimeout = original;
+		});
+}
+
+test('动作链：input 按顺序调用活内嵌 handle.insertText', async () => {
+	noticeInstances.length = 0;
+	const { view, events } = makeActionView();
+
+	await dispatchEntryTemplateCommands(view, '模板动作', [
+		token('input', '第一段'),
+		token('input', '第二段'),
+	]);
+
+	assert.deepEqual(events, ['insert:h1:第一段', 'insert:h1:第二段']);
+	assert.equal(noticeInstances.length, 0);
+});
+
+test('动作链：input 空值 → Notice 并停止后续动作', async () => {
+	noticeInstances.length = 0;
+	const { view, events } = makeActionView();
+
+	await dispatchEntryTemplateCommands(view, '模板动作', [
+		token('input', ''),
+		token('input', '不会执行'),
+	]);
+
+	assert.deepEqual(events, []);
+	assert.equal(noticeInstances.length, 1);
+	assert.match(noticeInstances[0].message, /模板动作/);
+	assert.match(noticeInstances[0].message, /\{\{input:\}\}/);
+});
+
+test('动作链：key 解析后调用 pressKey，Enter 重建 handle 后下一步命中新 handle', async () => {
+	noticeInstances.length = 0;
+	const { view, events, handle, makeHandle } = makeActionView();
+	const nextHandle = makeHandle('h2');
+	handle.pressKey = async (spec) => {
+		events.push(`press:h1:${spec.key}`);
+		await handle.onPress?.(view, spec);
+		view.editingHandle = nextHandle;
+		return true;
+	};
+	view.editingHandle = handle;
+
+	await dispatchEntryTemplateCommands(view, '模板动作', [
+		token('key', 'Enter'),
+		token('input', '后续任务'),
+	]);
+
+	assert.deepEqual(events, ['press:h1:Enter', 'insert:h2:后续任务']);
+	assert.equal(view.editingHandle, nextHandle);
+	assert.equal(noticeInstances.length, 0);
+});
+
+test('动作链：Shift+Enter / Mod+Enter 修饰键传入 pressKey spec', async () => {
+	noticeInstances.length = 0;
+	const { view, events } = makeActionView();
+
+	await dispatchEntryTemplateCommands(view, '模板动作', [
+		token('key', 'Shift+Enter'),
+		token('key', 'Mod+Enter'),
+	]);
+
+	assert.deepEqual(events, ['press:h1:Enter+shift', 'press:h1:Enter+mod']);
+});
+
+test('动作链：key 非法 → Notice 并停止后续动作', async () => {
+	noticeInstances.length = 0;
+	const { view, events } = makeActionView();
+
+	await dispatchEntryTemplateCommands(view, '模板动作', [
+		token('key', 'Alt+1'),
+		token('input', '不会执行'),
+	]);
+
+	assert.deepEqual(events, []);
+	assert.equal(noticeInstances.length, 1);
+	assert.match(noticeInstances[0].message, /\{\{key:Alt\+1\}\}/);
+});
+
+test('动作链：wait 在下一步之前完成，顺序为 input → wait → key → input', async () => {
+	noticeInstances.length = 0;
+	const { view, events } = makeActionView();
+
+	await withSyncTimeouts(async (waits) => {
+		await dispatchEntryTemplateCommands(view, '模板动作', [
+			token('input', 'A'),
+			token('wait', '300'),
+			token('key', 'Enter'),
+			token('input', 'B'),
+		]);
+		assert.deepEqual(waits, [300]);
+	}, events);
+
+	assert.deepEqual(events, [
+		'insert:h1:A',
+		'wait:300',
+		'press:h1:Enter',
+		'insert:h1:B',
+	]);
+});
+
+test('动作链：非法 wait → Notice 并停止后续动作', async () => {
+	for (const value of ['abc', '0', '-5', '1.5']) {
+		noticeInstances.length = 0;
+		const { view: v, events: ev } = makeActionView();
+		await dispatchEntryTemplateCommands(v, '模板动作', [
+			token('wait', value),
+			token('input', '不会执行'),
+		]);
+		assert.deepEqual(ev, []);
+		assert.equal(noticeInstances.length, 1);
+		assert.match(noticeInstances[0].message, /\{\{wait:/);
+	}
+});
+
+test('动作链：wait 单步超过 10000 按 10000 生效', async () => {
+	noticeInstances.length = 0;
+	const { view, events } = makeActionView();
+
+	await withSyncTimeouts(async (waits) => {
+		await dispatchEntryTemplateCommands(view, '模板动作', [
+			token('wait', '20000'),
+			token('input', '继续'),
+		]);
+		assert.deepEqual(waits, [10000]);
+	}, events);
+
+	assert.deepEqual(events, ['wait:10000', 'insert:h1:继续']);
+});
+
+test('动作链：累计等待超过 30000 → Notice 并停止后续动作', async () => {
+	noticeInstances.length = 0;
+	const { view, events } = makeActionView();
+
+	await withSyncTimeouts(async (waits) => {
+		await dispatchEntryTemplateCommands(view, '模板动作', [
+			token('wait', '10000'),
+			token('wait', '10000'),
+			token('wait', '10000'),
+			token('wait', '1'),
+			token('input', '不会执行'),
+		]);
+		assert.deepEqual(waits, [10000, 10000, 10000]);
+	}, events);
+
+	assert.deepEqual(events, ['wait:10000', 'wait:10000', 'wait:10000']);
+	assert.equal(noticeInstances.length, 1);
+	assert.match(noticeInstances[0].message, /\{\{wait:1\}\}/);
+});
+
+test('动作链：无焦点且无活内嵌编辑器 → 目标缺失 Notice 并停止', async () => {
+	noticeInstances.length = 0;
+	const { view, events } = makeActionView({ editingLine: null });
+
+	await dispatchEntryTemplateCommands(view, '模板动作', [
+		token('input', '不会执行'),
+	]);
+
+	assert.deepEqual(events, []);
+	assert.equal(noticeInstances.length, 1);
+	assert.match(noticeInstances[0].message, /\{\{input:不会执行\}\}/);
+});
+
+test('动作链：pressKey 返回 false → Notice 并停止，编辑态不被破坏', async () => {
+	noticeInstances.length = 0;
+	const { view, events, handle } = makeActionView({
+		handleBehavior: { pressResult: false },
+	});
+	const kindBefore = resolveEditingKind(view);
+
+	await dispatchEntryTemplateCommands(view, '模板动作', [
+		token('key', 'Tab'),
+		token('input', '不会执行'),
+	]);
+
+	assert.deepEqual(events, ['press:h1:Tab']);
+	assert.equal(noticeInstances.length, 1);
+	assert.match(noticeInstances[0].message, /\{\{key:Tab\}\}/);
+	assert.equal(resolveEditingKind(view), kindBefore);
+	assert.equal(view.editingHandle, handle);
+});
+
+test('动作链：pressKey / insertText 抛错 → 内部消化并 Notice + 停止', async () => {
+	const restore = restoreConsoleError();
+	try {
+		noticeInstances.length = 0;
+		const first = makeActionView({
+			handleBehavior: { pressError: new Error('press boom') },
+		});
+		await dispatchEntryTemplateCommands(first.view, '模板动作', [
+			token('key', 'Enter'),
+			token('input', '不会执行'),
+		]);
+		assert.equal(noticeInstances.length, 1);
+		assert.match(noticeInstances[0].message, /\{\{key:Enter\}\}/);
+		assert.equal(first.events.length, 0);
+
+		noticeInstances.length = 0;
+		const second = makeActionView({
+			handleBehavior: { insertError: new Error('insert boom') },
+		});
+		await dispatchEntryTemplateCommands(second.view, '模板动作', [
+			token('input', '失败'),
+			token('input', '不会执行'),
+		]);
+		assert.equal(noticeInstances.length, 1);
+		assert.match(noticeInstances[0].message, /\{\{input:失败\}\}/);
+		assert.equal(second.events.length, 0);
+	} finally {
+		restore();
+	}
+});
+
+test('动作链：command → wait → input → key → input 顺序与落盘顺序', async () => {
+	noticeInstances.length = 0;
+	const { view, events, handle, makeHandle } = makeActionView();
+	const nextHandle = makeHandle('h2');
+	const originalPress = handle.pressKey.bind(handle);
+	handle.pressKey = async (spec) => {
+		const ok = await originalPress(spec);
+		view.editingHandle = nextHandle;
+		return ok;
+	};
+
+	await withSyncTimeouts(async (waits) => {
+		await dispatchEntryTemplateCommands(view, '模板动作', [
+			token('command', 'cmd.a'),
+			token('wait', '100'),
+			token('input', 'X'),
+			token('key', 'Enter'),
+			token('input', 'Y'),
+		]);
+		assert.deepEqual(waits, [100]);
+	}, events);
+
+	assert.deepEqual(events, [
+		'save',
+		'exec:cmd.a',
+		'wait:100',
+		'insert:h1:X',
+		'press:h1:Enter',
+		'insert:h2:Y',
+	]);
+});
+
+test('动作链：command 失败仍 Notice 并继续后续动作 token（既有口径）', async () => {
+	noticeInstances.length = 0;
+	const { view, events } = makeActionView({ execResult: false });
+
+	await dispatchEntryTemplateCommands(view, '模板动作', [
+		token('command', 'cmd.a'),
+		token('input', '继续执行'),
+	]);
+
+	assert.deepEqual(events, ['save', 'exec:cmd.a', 'insert:h1:继续执行']);
+	assert.equal(noticeInstances.length, 1);
+	assert.match(noticeInstances[0].message, /\{\{command:cmd\.a\}\}/);
+});

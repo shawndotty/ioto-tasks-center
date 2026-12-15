@@ -644,7 +644,7 @@ const zhTW = {
 	'settings.entryTemplates.editModal.description': '說明（可選）',
 	'settings.entryTemplates.editModal.content': '範本正文（任務條目）',
 	'settings.entryTemplates.editModal.contentHint':
-		'首個非空行必須是任務條目（- [ ]）。每層用 2 個空格縮排。內建變數：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示變數寫作 {{名稱}} 或 {{名稱:預設值}}。右鍵「基於交付物使用條目範本」會自動把 {{deliverable}}（等價於 {{deliverable1}}）填成來源條目的完整 wikilink；多個交付物可寫 {{deliverable1}}、{{deliverable2}}…按來源條目行內 @[[…]] 去重後的出現順序取用。值是完整 wikilink，範本正文不要再自己包 [[ ]]；一般入口仍會彈窗詢問這些變數。不要硬編碼 #ioto/depends/N（行號語義）。命令佔位符：{{command:<命令ID>}} 按命令 ID 觸發，{{hotkey:<快速鍵>}} 按目前鍵位反查命令觸發；範本寫入完成後執行，寫在任意位置都會從正文中剝離（建議寫在最後一行）；可用 \\{{ 轉義輸出自面量。無法等待命令執行完成，建議單個範本只寫一個命令。',
+		'首個非空行必須是任務條目（- [ ]）。每層用 2 個空格縮排。內建變數：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示變數寫作 {{名稱}} 或 {{名稱:預設值}}。右鍵「基於交付物使用條目範本」會自動把 {{deliverable}}（等價於 {{deliverable1}}）填成來源條目的完整 wikilink；多個交付物可寫 {{deliverable1}}、{{deliverable2}}…按來源條目行內 @[[…]] 去重後的出現順序取用。值是完整 wikilink，範本正文不要再自己包 [[ ]]；一般入口仍會彈窗詢問這些變數。不要硬編碼 #ioto/depends/N（行號語義）。命令佔位符：{{command:<命令ID>}} 按命令 ID 觸發，{{hotkey:<快速鍵>}} 按目前鍵位反查命令觸發；範本寫入完成後執行，寫在任意位置都會從正文中剝離（建議寫在最後一行）；可用 \\{{ 轉義輸出自面量。無法等待命令執行完成，建議單個範本只寫一個命令。動作佔位符：{{input:<文字>}} 插入字面文字，{{key:<按鍵>}} 傳送一個白名單按鍵（Enter、Shift+Enter、Mod+Enter、Tab、Shift+Tab、Esc、Backspace、Delete、方向鍵、Home、End），{{wait:<毫秒>}} 等待後執行下一步（單步上限 10000、總上限 30000）；三者按正文出現順序串行執行，寫在任意位置都會被剝離，可用 \\{{ 轉義。命令佔位符觸發後不會等待完成，需要等待彈窗時請在命令後手動寫 wait。按鍵與輸入作用於目前焦點可編輯控制項（否則回落新條目編輯器）；任一動作失敗會提示並停止後續動作。請逐條核對範本動作，避免自動確認危險彈窗。',
 	'settings.entryTemplates.editModal.contentPlaceholder':
 		'- [ ] 任務條目\n  - [ ] 子步驟\n說明續行',
 	'settings.entryTemplates.editModal.projects': '專案範圍',
@@ -686,6 +686,14 @@ const zhTW = {
 		'套用條目範本「{0}」後，找不到綁定快速鍵 {1} 的命令。',
 	'notice.entryTemplate.hotkeyAmbiguous':
 		'條目範本「{0}」的快速鍵 {1} 綁定了多個命令，無法確定要執行哪一個；請改用 {{command:<命令ID>}}。',
+	'notice.entryTemplate.actionInvalid':
+		'條目範本「{0}」的動作佔位符 {1} 無效（值為空、按鍵不受支援或等待值不是正整數）。',
+	'notice.entryTemplate.actionTargetMissing':
+		'套用條目範本「{0}」後，動作佔位符 {1} 找不到可操作的輸入目標，已停止後續動作。',
+	'notice.entryTemplate.actionFailed':
+		'套用條目範本「{0}」後，動作佔位符 {1} 執行失敗或按鍵未被接受，已停止後續動作。',
+	'notice.entryTemplate.actionBudgetExceeded':
+		'套用條目範本「{0}」後，動作佔位符 {1} 超出動作鏈總等待時長上限，已停止後續動作。',
 	'command.insertEntryTemplate': '在任務檢視中插入條目範本',
 	'command.markAllTasksDone': '把當前檔案中的所有任務都標記為完成',
 	'notice.markAllTasksDone.done': '已將 {0} 個任務標記為完成。',

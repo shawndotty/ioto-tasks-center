@@ -643,7 +643,7 @@ const zhCN = {
 	'settings.entryTemplates.editModal.description': '说明（可选）',
 	'settings.entryTemplates.editModal.content': '模板正文（任务条目）',
 	'settings.entryTemplates.editModal.contentHint':
-		'首个非空行必须是任务条目（- [ ]）。每级用 2 个空格缩进。内置变量：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示变量写作 {{名称}} 或 {{名称:默认值}}。右键「基于交付物使用条目模板」会自动把 {{deliverable}}（等价于 {{deliverable1}}）填成源条目的完整 wikilink；多个交付物可写 {{deliverable1}}、{{deliverable2}}…按源条目行内 @[[…]] 去重后的出现顺序取用。值是完整 wikilink，模板正文不要再自己包 [[ ]]；普通入口仍会弹窗询问这些变量。不要硬编码 #ioto/depends/N（行号语义）。命令占位符：{{command:<命令ID>}} 按命令 ID 触发，{{hotkey:<快捷键>}} 按当前键位反查命令触发；模板写入完成后执行，写在任意位置都会从正文中剥离（建议写在最后一行）；可用 \\{{ 转义输出字面量。无法等待命令执行完成，建议单个模板只写一个命令。',
+		'首个非空行必须是任务条目（- [ ]）。每级用 2 个空格缩进。内置变量：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示变量写作 {{名称}} 或 {{名称:默认值}}。右键「基于交付物使用条目模板」会自动把 {{deliverable}}（等价于 {{deliverable1}}）填成源条目的完整 wikilink；多个交付物可写 {{deliverable1}}、{{deliverable2}}…按源条目行内 @[[…]] 去重后的出现顺序取用。值是完整 wikilink，模板正文不要再自己包 [[ ]]；普通入口仍会弹窗询问这些变量。不要硬编码 #ioto/depends/N（行号语义）。命令占位符：{{command:<命令ID>}} 按命令 ID 触发，{{hotkey:<快捷键>}} 按当前键位反查命令触发；模板写入完成后执行，写在任意位置都会从正文中剥离（建议写在最后一行）；可用 \\{{ 转义输出字面量。无法等待命令执行完成，建议单个模板只写一个命令。动作占位符：{{input:<文本>}} 插入字面文本，{{key:<按键>}} 发送一个白名单按键（Enter、Shift+Enter、Mod+Enter、Tab、Shift+Tab、Esc、Backspace、Delete、方向键、Home、End），{{wait:<毫秒>}} 等待后执行下一步（单步上限 10000、总上限 30000）；三者按正文出现顺序串行执行，写在任意位置都会被剥离，可用 \\{{ 转义。命令占位符触发后不会等待完成，需要等待弹窗时请在命令后手动写 wait。按键与输入作用于当前焦点可编辑控件（否则回落新条目编辑器）；任一动作失败会提示并停止后续动作。请逐条核对模板动作，避免自动确认危险弹窗。',
 	'settings.entryTemplates.editModal.contentPlaceholder':
 		'- [ ] 任务条目\n  - [ ] 子步骤\n说明续行',
 	'settings.entryTemplates.editModal.projects': '项目范围',
@@ -685,6 +685,14 @@ const zhCN = {
 		'应用条目模板「{0}」后，找不到绑定快捷键 {1} 的命令。',
 	'notice.entryTemplate.hotkeyAmbiguous':
 		'条目模板「{0}」的快捷键 {1} 绑定了多个命令，无法确定要执行哪一个；请改用 {{command:<命令ID>}}。',
+	'notice.entryTemplate.actionInvalid':
+		'条目模板「{0}」的动作占位符 {1} 无效（值为空、按键不受支持或等待值不是正整数）。',
+	'notice.entryTemplate.actionTargetMissing':
+		'应用条目模板「{0}」后，动作占位符 {1} 找不到可操作的输入目标，已停止后续动作。',
+	'notice.entryTemplate.actionFailed':
+		'应用条目模板「{0}」后，动作占位符 {1} 执行失败或按键未被接受，已停止后续动作。',
+	'notice.entryTemplate.actionBudgetExceeded':
+		'应用条目模板「{0}」后，动作占位符 {1} 超出动作链总等待时长上限，已停止后续动作。',
 	'command.insertEntryTemplate': '在任务视图中插入条目模板',
 	'command.markAllTasksDone': '把当前文件中的所有任务都标记为完成',
 	'notice.markAllTasksDone.done': '已将 {0} 个任务标记为完成。',

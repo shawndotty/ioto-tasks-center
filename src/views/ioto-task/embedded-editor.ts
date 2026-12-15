@@ -24,6 +24,8 @@ import { Prec, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import type { App, Component, TFile } from 'obsidian';
 
+import type { EntryTemplateKeySpec } from '../../tasks-center/task-entry-template-command';
+
 function noop(): void {
 	/* intentionally empty */
 }
@@ -226,6 +228,12 @@ export interface EmbeddedEditorHandle {
 	 * `scrollIntoView` 默认关（卡片落点另有 `scrollCardIntoView`，两条滚动叠着没收益）。
 	 */
 	setCursor(offset: number, options?: { scrollIntoView?: boolean }): void;
+	/** 当前编辑器 DOM 是否包含给定元素（动作占位符识别聚焦中的内嵌编辑器）。 */
+	containsElement(el: Element): boolean;
+	/** 在当前选区插入字面文本（覆盖选区，光标落到插入文本末尾，不派发键盘事件）。 */
+	insertText(text: string): void;
+	/** 发送一个白名单语义按键；返回 false 表示该编辑器不支持或执行失败。 */
+	pressKey(spec: EntryTemplateKeySpec): Promise<boolean>;
 	destroy(): void;
 }
 
@@ -241,6 +249,15 @@ export interface EmbeddedEditorHandlers {
 	onIndent: (delta: number, cm: EditorView) => boolean;
 	/** Esc：取消编辑 */
 	onEscape: (cm: EditorView) => void;
+	/**
+	 * 动作占位符语义键：Enter / Shift+Enter / Mod+Enter / Tab / Shift+Tab / Escape
+	 * 交给宿主处理器并等待其完成（编辑器重建 / 提交完成后再 resolve）；未提供或返回
+	 * false 时 `pressKey` 返回 false。
+	 */
+	onKeyAction?: (
+		spec: EntryTemplateKeySpec,
+		cm: EditorView,
+	) => Promise<boolean> | boolean;
 	/** 失焦：触发提交 */
 	onBlur: () => void;
 	/** 文档内容变化（不含 IME 组字中间态）：宿主据此排一次自动落盘 */
@@ -730,6 +747,208 @@ export async function mountEmbeddedEditor(
 			}
 		};
 
+		const pressKeyInternal = async (
+			spec: EntryTemplateKeySpec,
+		): Promise<boolean> => {
+			if (destroyed) {
+				return false;
+			}
+			const cm = editor?.cm as EditorView | undefined;
+			if (!cm) {
+				return false;
+			}
+			const isSemanticKey =
+				spec.key === 'Enter' ||
+				spec.key === 'Tab' ||
+				spec.key === 'Escape';
+			if (isSemanticKey) {
+				if (!handlers.onKeyAction) {
+					return false;
+				}
+				const result = await handlers.onKeyAction(spec, cm);
+				return result === true;
+			}
+			if (spec.shift || spec.mod) {
+				return false;
+			}
+			const selection = cm.state.selection.main;
+			const docLength = cm.state.doc.length;
+			const isHighSurrogate = (code: number): boolean =>
+				code >= 0xd800 && code <= 0xdbff;
+			const isLowSurrogate = (code: number): boolean =>
+				code >= 0xdc00 && code <= 0xdfff;
+			const computeCursorTarget = (): number | null => {
+				const head = selection.head;
+				switch (spec.key) {
+					case 'ArrowLeft': {
+						if (selection.from !== selection.to) {
+							return selection.from;
+						}
+						if (head <= 0) {
+							return 0;
+						}
+						const before = cm.state.sliceDoc(
+							Math.max(0, head - 2),
+							head,
+						);
+						if (
+							before.length >= 2 &&
+							isHighSurrogate(before.charCodeAt(before.length - 2)) &&
+							isLowSurrogate(before.charCodeAt(before.length - 1))
+						) {
+							return head - 2;
+						}
+						return head - 1;
+					}
+					case 'ArrowRight': {
+						if (selection.from !== selection.to) {
+							return selection.to;
+						}
+						if (head >= docLength) {
+							return docLength;
+						}
+						const after = cm.state.sliceDoc(
+							head,
+							Math.min(docLength, head + 2),
+						);
+						if (
+							after.length >= 2 &&
+							isHighSurrogate(after.charCodeAt(0)) &&
+							isLowSurrogate(after.charCodeAt(1))
+						) {
+							return head + 2;
+						}
+						return head + 1;
+					}
+					case 'ArrowUp': {
+						const line = cm.state.doc.lineAt(head);
+						if (line.number <= 1) {
+							return head;
+						}
+						const previous = cm.state.doc.line(line.number - 1);
+						const column = head - line.from;
+						return previous.from + Math.min(column, previous.length);
+					}
+					case 'ArrowDown': {
+						const line = cm.state.doc.lineAt(head);
+						if (line.number >= cm.state.doc.lines) {
+							return head;
+						}
+						const next = cm.state.doc.line(line.number + 1);
+						const column = head - line.from;
+						return next.from + Math.min(column, next.length);
+					}
+					case 'Home':
+						return cm.state.doc.lineAt(head).from;
+					case 'End':
+						return cm.state.doc.lineAt(head).to;
+					default:
+						return null;
+				}
+			};
+			switch (spec.key) {
+				case 'Backspace': {
+					if (selection.from !== selection.to) {
+						cm.dispatch({
+							changes: {
+								from: selection.from,
+								to: selection.to,
+								insert: '',
+							},
+							selection: { anchor: selection.from },
+							scrollIntoView: true,
+						});
+						return true;
+					}
+					if (docLength === 0) {
+						return handlers.onDeleteEmpty(cm);
+					}
+					if (selection.from === 0) {
+						return true;
+					}
+					const before = cm.state.sliceDoc(
+						Math.max(0, selection.from - 2),
+						selection.from,
+					);
+					let deleteCount = 1;
+					if (
+						before.length >= 2 &&
+						isHighSurrogate(before.charCodeAt(before.length - 2)) &&
+						isLowSurrogate(before.charCodeAt(before.length - 1))
+					) {
+						deleteCount = 2;
+					}
+					cm.dispatch({
+						changes: {
+							from: selection.from - deleteCount,
+							to: selection.from,
+							insert: '',
+						},
+						selection: { anchor: selection.from - deleteCount },
+						scrollIntoView: true,
+					});
+					return true;
+				}
+				case 'Delete': {
+					if (selection.from !== selection.to) {
+						cm.dispatch({
+							changes: {
+								from: selection.from,
+								to: selection.to,
+								insert: '',
+							},
+							selection: { anchor: selection.from },
+							scrollIntoView: true,
+						});
+						return true;
+					}
+					if (selection.to >= docLength) {
+						return true;
+					}
+					const after = cm.state.sliceDoc(
+						selection.to,
+						Math.min(docLength, selection.to + 2),
+					);
+					let deleteCount = 1;
+					if (
+						after.length >= 2 &&
+						isHighSurrogate(after.charCodeAt(0)) &&
+						isLowSurrogate(after.charCodeAt(1))
+					) {
+						deleteCount = 2;
+					}
+					cm.dispatch({
+						changes: {
+							from: selection.to,
+							to: selection.to + deleteCount,
+							insert: '',
+						},
+						selection: { anchor: selection.to },
+						scrollIntoView: true,
+					});
+					return true;
+				}
+				case 'ArrowUp':
+				case 'ArrowDown':
+				case 'ArrowLeft':
+				case 'ArrowRight':
+				case 'Home':
+				case 'End': {
+					const target = computeCursorTarget();
+					if (target === null) {
+						return false;
+					}
+					cm.dispatch({
+						selection: { anchor: target },
+						scrollIntoView: true,
+					});
+					return true;
+				}
+				default:
+					return false;
+			}
+		};
+
 		return {
 			getValue: getEditorValue,
 			setValue: (value: string) => {
@@ -748,6 +967,39 @@ export async function mountEmbeddedEditor(
 			},
 			setCursor: (offset: number, options?: { scrollIntoView?: boolean }) => {
 				setCursorInternal(offset, options?.scrollIntoView ?? false);
+			},
+			containsElement: (el: Element) => {
+				try {
+					return Boolean(el) && hostEl.contains(el);
+				} catch {
+					return false;
+				}
+			},
+			insertText: (text: string) => {
+				try {
+					const cm = editor?.cm as EditorView | undefined;
+					if (!cm || destroyed) {
+						return;
+					}
+					const selection = cm.state.selection.main;
+					const from = Math.min(selection.from, cm.state.doc.length);
+					const to = Math.min(selection.to, cm.state.doc.length);
+					cm.dispatch({
+						changes: { from, to, insert: text },
+						selection: { anchor: from + text.length },
+						scrollIntoView: true,
+					});
+				} catch (error) {
+					console.error('[IOTO Task] 内嵌编辑器插入文本失败', error);
+				}
+			},
+			pressKey: async (spec: EntryTemplateKeySpec): Promise<boolean> => {
+				try {
+					return await pressKeyInternal(spec);
+				} catch (error) {
+					console.error('[IOTO Task] 内嵌编辑器按键执行失败', error);
+					return false;
+				}
 			},
 			destroy,
 		};

@@ -2,6 +2,7 @@ import type { EditorView } from '@codemirror/view';
 import { Notice, setIcon } from 'obsidian';
 
 import { t } from '../../lang/helpter';
+import type { EntryTemplateKeySpec } from '../../tasks-center/task-entry-template-command';
 import {
 	buildSiblingTaskLine,
 	flattenTitleLineBreaks,
@@ -59,19 +60,35 @@ export function onEditorEscape(view: TaskViewHost): void {
 	view.selectedLine = line;
 	// 延后一拍：避免在核心编辑器自己的 keydown 回调里同步卸载它
 	window.setTimeout(() => {
-		void view.commitEdit().then(() => {
-			const cardEl = view.queryCard(line);
-			if (!cardEl) {
-				// 冲突重绘把卡挪没/折叠了：重建后回填
-				view.renderNote(view.data);
-				view.syncSelectionClass();
-				return;
-			}
-			// 走 `applySelection`：它会先清掉上一张卡的残留选中类
-			//（旧路径只 addClass，实测会留下 2 张 `.is-selected`）。
-			view.applySelection(line);
-		});
+		void performEditorEscape(view);
 	}, 0);
+}
+
+/** `Esc` 的可等待核心：供动作占位符 `pressKey` 直接 await 完成。 */
+export async function performEditorEscape(view: TaskViewHost): Promise<void> {
+	if (!isCardEditing(view.editingKind)) {
+		return;
+	}
+	const line = view.editingLine;
+	if (line === null || view.editingHandle === null) {
+		return;
+	}
+	if (view.zoomLine === line) {
+		await view.flushZoomEdit();
+		return;
+	}
+	view.selectedLine = line;
+	await view.commitEdit();
+	const cardEl = view.queryCard(line);
+	if (!cardEl) {
+		// 冲突重绘把卡挪没/折叠了：重建后回填
+		view.renderNote(view.data);
+		view.syncSelectionClass();
+		return;
+	}
+	// 走 `applySelection`：它会先清掉上一张卡的残留选中类
+	//（旧路径只 addClass，实测会留下 2 张 `.is-selected`）。
+	view.applySelection(line);
 }
 
 /**
@@ -108,6 +125,28 @@ export function onEditorEnter(
 	if (!handle || line === null) {
 		return false;
 	}
+	// 延后一拍执行，避免在核心编辑器自己的 keymap 回调里同步卸载它。
+	window.setTimeout(() => {
+		void performEditorEnter(view, cm, shiftKey);
+	}, 0);
+	return true;
+}
+
+/**
+ * 卡片编辑器 Enter / Shift+Enter 的可等待核心：
+ * - Enter 光标处拆行并新建同级任务，等待 `runLineAction`（含 `beginEdit(nextEditLine)`）完成；
+ * - Shift+Enter 进入 / 新建续写区，等待 `beginContinuationOrNew` 完成。
+ */
+export async function performEditorEnter(
+	view: TaskViewHost,
+	cm: EditorView,
+	shiftKey: boolean,
+): Promise<boolean> {
+	const handle = view.editingHandle;
+	const line = view.editingLine;
+	if (!handle || line === null) {
+		return false;
+	}
 
 	const text = handle.getValue();
 	const originalLine = view.editingOriginalLine;
@@ -118,10 +157,7 @@ export function onEditorEnter(
 	// 内部的 commitEdit）——与 Markdown View 的「Shift+Enter 软换行续写」手感一致。
 	// 选择态 Shift+Enter 仍是新建同级任务（insertSibling），此处只改编辑态。
 	if (shiftKey) {
-		// 延后一拍执行，避免在核心编辑器自己的 keymap 回调里同步卸载它。
-		window.setTimeout(() => {
-			void view.beginContinuationOrNew(line);
-		}, 0);
+		await view.beginContinuationOrNew(line);
 		return true;
 	}
 
@@ -131,24 +167,21 @@ export function onEditorEnter(
 	const before = flattenTitleLineBreaks(text.slice(0, head));
 	const after = flattenTitleLineBreaks(text.slice(head));
 
-	// 延后一拍执行，避免在核心编辑器自己的 keymap 回调里同步卸载它。
-	window.setTimeout(() => {
-		void runLineAction(
-			view,
-			line,
-			originalLine,
-			(raw) => {
-				const first = replaceTaskBody(raw, before);
-				const sibling = buildSiblingTaskLine(raw, after);
-				if (first === null || sibling === null) {
-					return null;
-				}
-				return [first, sibling];
-			},
-			nextEditLine,
-			{ insertAfterContinuations: true, animateRecentSwap: true },
-		);
-	}, 0);
+	await runLineAction(
+		view,
+		line,
+		originalLine,
+		(raw) => {
+			const first = replaceTaskBody(raw, before);
+			const sibling = buildSiblingTaskLine(raw, after);
+			if (first === null || sibling === null) {
+				return null;
+			}
+			return [first, sibling];
+		},
+		nextEditLine,
+		{ insertAfterContinuations: true, animateRecentSwap: true },
+	);
 	return true;
 }
 
@@ -168,17 +201,64 @@ export function onEditorIndent(view: TaskViewHost, delta: number): boolean {
 	if (line === null) {
 		return false;
 	}
-	const originalLine = view.editingOriginalLine;
 	window.setTimeout(() => {
-		void runLineAction(
-			view,
-			line,
-			originalLine,
-			(raw) => setTaskIndent(raw, delta),
-			line,
-		);
+		void performEditorIndent(view, delta);
 	}, 0);
 	return true;
+}
+
+/** 卡片编辑器 Tab / Shift+Tab 的可等待核心：等待 `runLineAction`（编辑器重建）完成。 */
+export async function performEditorIndent(
+	view: TaskViewHost,
+	delta: number,
+): Promise<boolean> {
+	const line = view.editingLine;
+	if (line === null) {
+		return false;
+	}
+	const originalLine = view.editingOriginalLine;
+	await runLineAction(
+		view,
+		line,
+		originalLine,
+		(raw) => setTaskIndent(raw, delta),
+		line,
+	);
+	return true;
+}
+
+/**
+ * 动作占位符 `{{key:...}}` 在卡片编辑器内的语义映射：
+ * Enter 拆行新建、Shift+Enter 续写、Mod+Enter `<br>`、Tab / Shift+Tab 缩进、
+ * Escape 提交退出。返回 false 表示未处理/不支持。
+ */
+export async function pressCardEditorKey(
+	view: TaskViewHost,
+	spec: EntryTemplateKeySpec,
+	cm: EditorView,
+): Promise<boolean> {
+	switch (spec.key) {
+		case 'Enter': {
+			if (spec.mod) {
+				return onEditorSoftBreak(view, cm);
+			}
+			return performEditorEnter(view, cm, spec.shift);
+		}
+		case 'Tab':
+			return performEditorIndent(view, spec.shift ? -1 : 1);
+		case 'Escape': {
+			if (spec.shift || spec.mod) {
+				return false;
+			}
+			if (!isCardEditing(view.editingKind)) {
+				return false;
+			}
+			await performEditorEscape(view);
+			return true;
+		}
+		default:
+			return false;
+	}
 }
 
 export async function runLineAction(

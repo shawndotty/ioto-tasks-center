@@ -1,6 +1,8 @@
+import type { EditorView } from '@codemirror/view';
 import { Notice } from 'obsidian';
 
 import { t } from '../../lang/helpter';
+import type { EntryTemplateKeySpec } from '../../tasks-center/task-entry-template-command';
 import {
 	composeSectionBlockLines,
 	parseSections,
@@ -119,6 +121,7 @@ export async function beginSectionEdit(
 			onDeleteEmpty: () => false,
 			onIndent: () => false, // Tab 放行核心，本期不接管
 			onEscape: () => onSectionEscape(view),
+			onKeyAction: (spec, cm) => view.pressSectionEditorKey(spec, cm),
 			shouldDeferBlur: () => view.externalWritebackActive,
 			onBlurDeferred: () => {
 				view.externalWritebackBlurred = true;
@@ -183,8 +186,56 @@ export function onSectionEscape(view: TaskViewHost): void {
 	}
 	// 延后一拍：避免在核心编辑器自己的 keydown 回调里同步卸载它
 	window.setTimeout(() => {
-		void view.commitSectionEdit();
+		void performSectionEscape(view);
 	}, 0);
+}
+
+/** `Esc` 的可等待核心：供动作占位符 `pressKey` 直接 await 提交完成。 */
+export async function performSectionEscape(
+	view: TaskViewHost,
+): Promise<void> {
+	if (view.sectionEditLine === null || view.sectionEditHandle === null) {
+		return;
+	}
+	await view.commitSectionEdit();
+}
+
+/**
+ * 动作占位符 `{{key:...}}` 在 Section 编辑器内的语义映射：
+ * Enter / Shift+Enter 在光标处插入 `\n`；Escape 提交退出；
+ * Tab / Shift+Tab / Mod+Enter 不支持返回 false。
+ */
+export async function pressSectionEditorKey(
+	view: TaskViewHost,
+	spec: EntryTemplateKeySpec,
+	cm: EditorView,
+): Promise<boolean> {
+	switch (spec.key) {
+		case 'Enter': {
+			if (spec.mod) {
+				return false;
+			}
+			const { from, to } = cm.state.selection.main;
+			cm.dispatch({
+				changes: { from, to, insert: '\n' },
+				selection: { anchor: from + 1 },
+				scrollIntoView: true,
+			});
+			return true;
+		}
+		case 'Escape': {
+			if (spec.shift || spec.mod) {
+				return false;
+			}
+			if (view.sectionEditLine === null || view.sectionEditHandle === null) {
+				return false;
+			}
+			await performSectionEscape(view);
+			return true;
+		}
+		default:
+			return false;
+	}
 }
 
 /**

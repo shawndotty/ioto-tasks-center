@@ -109,6 +109,7 @@ export async function beginEdit(
 			onDeleteEmpty: () => view.onEditorDeleteEmpty(),
 			onIndent: (delta) => view.onEditorIndent(delta),
 			onEscape: () => view.onEditorEscape(),
+			onKeyAction: (spec, cm) => view.pressCardEditorKey(spec, cm),
 			shouldDeferBlur: () => view.externalWritebackActive,
 			onBlurDeferred: () => {
 				view.externalWritebackBlurred = true;

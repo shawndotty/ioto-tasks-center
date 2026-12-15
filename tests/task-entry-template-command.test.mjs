@@ -12,10 +12,13 @@ const jiti = createJiti(import.meta.url, {
 
 const {
 	ENTRY_TEMPLATE_COMMAND_KEYWORDS,
+	ENTRY_TEMPLATE_WAIT_STEP_MAX_MS,
 	isEntryTemplateCommandVariableName,
 	matchHotkeyBindings,
 	normalizeHotkeySpec,
 	parseEntryTemplateCommands,
+	parseEntryTemplateKeySpec,
+	parseEntryTemplateWaitMs,
 } = await jiti.import(
 	'../src/tasks-center/task-entry-template-command.ts',
 );
@@ -144,7 +147,85 @@ test('parseEntryTemplateCommands：关键字常量导出', () => {
 	assert.deepEqual([...ENTRY_TEMPLATE_COMMAND_KEYWORDS], [
 		'command',
 		'hotkey',
+		'input',
+		'key',
+		'wait',
 	]);
+});
+
+test('parseEntryTemplateCommands：抽取 input / key / wait 并完整移除', () => {
+	const result = parseEntryTemplateCommands(
+		'- [ ] 任务 {{input:待补充}} 尾\n{{key:Enter}}\n{{wait:300}}',
+	);
+	assert.deepEqual(result.commands, [
+		{ kind: 'input', value: '待补充', raw: '{{input:待补充}}' },
+		{ kind: 'key', value: 'Enter', raw: '{{key:Enter}}' },
+		{ kind: 'wait', value: '300', raw: '{{wait:300}}' },
+	]);
+	assert.equal(result.cleanedContent, '- [ ] 任务  尾');
+});
+
+test('parseEntryTemplateCommands：五关键字混排按正文出现顺序收集', () => {
+	const result = parseEntryTemplateCommands(
+		'- [ ] 任务\n{{command:cmd.a}}\n{{Input: 文本 }} {{key:Shift+Enter}}\n{{wait:600}}\n{{hotkey:Alt+1}}',
+	);
+	assert.deepEqual(
+		result.commands.map((token) => [token.kind, token.value]),
+		[
+			['command', 'cmd.a'],
+			['input', '文本'],
+			['key', 'Shift+Enter'],
+			['wait', '600'],
+			['hotkey', 'Alt+1'],
+		],
+	);
+	assert.equal(result.cleanedContent, '- [ ] 任务');
+});
+
+test('parseEntryTemplateCommands：input 值可含冒号完整保留', () => {
+	const result = parseEntryTemplateCommands(
+		'- [ ] 任务 {{input:https://example.com/a:b}}',
+	);
+	assert.deepEqual(result.commands, [
+		{
+			kind: 'input',
+			value: 'https://example.com/a:b',
+			raw: '{{input:https://example.com/a:b}}',
+		},
+	]);
+	assert.equal(result.cleanedContent, '- [ ] 任务');
+});
+
+test('parseEntryTemplateCommands：独立行的新动作占位符整行移除', () => {
+	const result = parseEntryTemplateCommands(
+		'- [ ] 第一行\n{{input:abc}}\n{{key:Enter}}\n{{wait:100}}\n- [ ] 第二行',
+	);
+	assert.equal(result.cleanedContent, '- [ ] 第一行\n- [ ] 第二行');
+	assert.equal(result.commands.length, 3);
+});
+
+test('parseEntryTemplateCommands：转义的新动作占位符不收集、不剥离', () => {
+	const result = parseEntryTemplateCommands(
+		'- [ ] 任务 \\{{input:abc}} \\{{key:Enter}} \\{{wait:300}}',
+	);
+	assert.deepEqual(result.commands, []);
+	assert.equal(result.cleanedContent, '- [ ] 任务 \\{{input:abc}} \\{{key:Enter}} \\{{wait:300}}');
+	assert.equal(
+		renderEntryTemplate(result.cleanedContent, {}, ctx()),
+		'- [ ] 任务 {{input:abc}} {{key:Enter}} {{wait:300}}',
+	);
+});
+
+test('parseEntryTemplateCommands：新关键字空值 token 仍收集', () => {
+	const result = parseEntryTemplateCommands(
+		'- [ ] 任务\n{{input:}}\n{{key:}}\n{{wait:}}',
+	);
+	assert.deepEqual(result.commands, [
+		{ kind: 'input', value: '', raw: '{{input:}}' },
+		{ kind: 'key', value: '', raw: '{{key:}}' },
+		{ kind: 'wait', value: '', raw: '{{wait:}}' },
+	]);
+	assert.equal(result.cleanedContent, '- [ ] 任务');
 });
 
 /* ------------------------- 变量引擎联动 ------------------------- */
@@ -153,7 +234,11 @@ test('isEntryTemplateCommandVariableName：命中 command/hotkey 及大小写变
 	assert.equal(isEntryTemplateCommandVariableName('command'), true);
 	assert.equal(isEntryTemplateCommandVariableName(' HotKey '), true);
 	assert.equal(isEntryTemplateCommandVariableName('COMMAND'), true);
+	assert.equal(isEntryTemplateCommandVariableName('input'), true);
+	assert.equal(isEntryTemplateCommandVariableName('KEY'), true);
+	assert.equal(isEntryTemplateCommandVariableName('Wait'), true);
 	assert.equal(isEntryTemplateCommandVariableName('commandx'), false);
+	assert.equal(isEntryTemplateCommandVariableName('inputx'), false);
 });
 
 test('extractEntryTemplateVariables：排除 command / hotkey 保留前缀', () => {
@@ -162,6 +247,53 @@ test('extractEntryTemplateVariables：排除 command / hotkey 保留前缀', () 
 			'{{command:a}} {{hotkey:Alt+1}} {{HOTKEY:b}} {{commandx:c}}',
 		),
 		[{ name: 'commandx', defaultValue: 'c' }],
+	);
+});
+
+test('extractEntryTemplateVariables：排除 input / key / wait 保留关键字', () => {
+	assert.deepEqual(
+		extractEntryTemplateVariables(
+			'{{input:x}} {{key:Enter}} {{wait:100}} {{INPUT:y}} {{keyx:z}}',
+		),
+		[{ name: 'keyx', defaultValue: 'z' }],
+	);
+});
+
+test('混合模板：新动作占位符剥离后正常抽取提示变量并渲染', () => {
+	const template =
+		'- [ ] 给 {{谁}} 写报告 {{cursor}}\n{{input:【待补充】}}\n{{key:Enter}}\n{{wait:100}}\n{{command:a}}';
+	const { cleanedContent, commands } = parseEntryTemplateCommands(template);
+	assert.equal(commands.length, 4);
+	assert.deepEqual(extractEntryTemplateVariables(cleanedContent), [
+		{ name: '谁', defaultValue: null },
+	]);
+	assert.equal(
+		renderEntryTemplate(cleanedContent, { 谁: '小明' }, ctx()),
+		'- [ ] 给 小明 写报告 %%Cursor%%',
+	);
+});
+
+test('isEntryTemplateValid：任务行 + 独立行新动作占位符判合法', () => {
+	assert.equal(
+		isEntryTemplateValid({
+			id: 't',
+			name: 't',
+			content: '- [ ]\n{{input:待补充}}\n{{key:Enter}}\n{{wait:100}}',
+			projects: [],
+		}),
+		true,
+	);
+});
+
+test('isEntryTemplateValid：纯新动作占位符且无任务行仍非法', () => {
+	assert.equal(
+		isEntryTemplateValid({
+			id: 't',
+			name: 't',
+			content: '{{input:abc}}',
+			projects: [],
+		}),
+		false,
 	);
 });
 
@@ -402,4 +534,96 @@ test('matchHotkeyBindings：忽略字段缺失或非法 binding', () => {
 	assert.deepEqual(matchHotkeyBindings('Alt+1', messy, false), [
 		'cmd:good',
 	]);
+});
+
+/* ------------------------- 按键白名单与等待校验 ------------------------- */
+
+test('parseEntryTemplateKeySpec：白名单合法按键与别名/大小写', () => {
+	const plain = [
+		['Enter', 'Enter'],
+		['enter', 'Enter'],
+		['Escape', 'Escape'],
+		['esc', 'Escape'],
+		['Tab', 'Tab'],
+		['Backspace', 'Backspace'],
+		['Delete', 'Delete'],
+		['ArrowUp', 'ArrowUp'],
+		['arrowdown', 'ArrowDown'],
+		['ArrowLeft', 'ArrowLeft'],
+		['ArrowRight', 'ArrowRight'],
+		['Home', 'Home'],
+		['End', 'End'],
+	];
+	for (const [input, key] of plain) {
+		assert.deepEqual(
+			parseEntryTemplateKeySpec(input),
+			{ key, shift: false, mod: false },
+			input,
+		);
+	}
+	assert.deepEqual(parseEntryTemplateKeySpec('Shift+Enter'), {
+		key: 'Enter',
+		shift: true,
+		mod: false,
+	});
+	assert.deepEqual(parseEntryTemplateKeySpec(' shift + enter '), {
+		key: 'Enter',
+		shift: true,
+		mod: false,
+	});
+	assert.deepEqual(parseEntryTemplateKeySpec('Mod+Enter'), {
+		key: 'Enter',
+		shift: false,
+		mod: true,
+	});
+	assert.deepEqual(parseEntryTemplateKeySpec('Shift+Mod+Enter'), {
+		key: 'Enter',
+		shift: true,
+		mod: true,
+	});
+	assert.deepEqual(parseEntryTemplateKeySpec('Shift+Tab'), {
+		key: 'Tab',
+		shift: true,
+		mod: false,
+	});
+});
+
+test('parseEntryTemplateKeySpec：非法写法返回 null', () => {
+	const invalid = [
+		'',
+		'   ',
+		'Space',
+		'Alt+1',
+		'Ctrl+Enter',
+		'Meta+Enter',
+		'Shift+Shift+Enter',
+		'Mod+Mod+Enter',
+		'Shift+Backspace',
+		'Mod+Tab',
+		'Shift+Tab+ Enter',
+		'Shift+',
+		'+Enter',
+		'Enter+Shift',
+		'Alt+Shift+1',
+	];
+	for (const input of invalid) {
+		assert.equal(parseEntryTemplateKeySpec(input), null, input);
+	}
+});
+
+test('parseEntryTemplateWaitMs：合法正整数与单步 clamp', () => {
+	assert.equal(parseEntryTemplateWaitMs('1'), 1);
+	assert.equal(parseEntryTemplateWaitMs(' 600 '), 600);
+	assert.equal(
+		parseEntryTemplateWaitMs(String(ENTRY_TEMPLATE_WAIT_STEP_MAX_MS)),
+		ENTRY_TEMPLATE_WAIT_STEP_MAX_MS,
+	);
+	assert.equal(parseEntryTemplateWaitMs('20000'), ENTRY_TEMPLATE_WAIT_STEP_MAX_MS);
+});
+
+test('parseEntryTemplateWaitMs：非法值返回 null', () => {
+	const invalid = ['', '  ', '0', '-1', '1.5', '1e3', 'abc', '100ms', '+5'];
+	for (const input of invalid) {
+		assert.equal(parseEntryTemplateWaitMs(input), null, input);
+	}
 });

@@ -704,7 +704,7 @@ const en = {
 	'settings.entryTemplates.editModal.content':
 		'Template content (task entry)',
 	'settings.entryTemplates.editModal.contentHint':
-		'The first non-empty line must be a task item (- [ ]). Indent with 2 spaces per level. Built-in variables: {{date}}, {{time}}, {{project}}, {{subject}}, {{cursor}}; use {{name}} or {{name:default}} for prompted variables. The "create task from deliverable" context-menu action fills {{deliverable}} (equivalent to {{deliverable1}}) with the source task\'s full wikilink; for multiple deliverables use {{deliverable1}}, {{deliverable2}}, … in the order the source line\'s deduplicated @[[…]] links appear — do not wrap values in [[ ]] in the template content. The normal insert action still prompts for these variables. Do not hardcode #ioto/depends/N (it is line-number based). Command placeholders: {{command:<command ID>}} triggers by command ID, {{hotkey:<hotkey>}} resolves the command by the current keymap; they run after the template is written and are stripped from the content wherever they appear (putting them on the last line is recommended); use \\{{ to output literal braces. Commands cannot be awaited, so use one command per template.',
+		'The first non-empty line must be a task item (- [ ]). Indent with 2 spaces per level. Built-in variables: {{date}}, {{time}}, {{project}}, {{subject}}, {{cursor}}; use {{name}} or {{name:default}} for prompted variables. The "create task from deliverable" context-menu action fills {{deliverable}} (equivalent to {{deliverable1}}) with the source task\'s full wikilink; for multiple deliverables use {{deliverable1}}, {{deliverable2}}, … in the order the source line\'s deduplicated @[[…]] links appear — do not wrap values in [[ ]] in the template content. The normal insert action still prompts for these variables. Do not hardcode #ioto/depends/N (it is line-number based). Command placeholders: {{command:<command ID>}} triggers by command ID, {{hotkey:<hotkey>}} resolves the command by the current keymap; they run after the template is written and are stripped from the content wherever they appear (putting them on the last line is recommended); use \\{{ to output literal braces. Commands cannot be awaited, so use one command per template. Action placeholders: {{input:<text>}} inserts literal text, {{key:<key>}} sends one whitelisted key (Enter, Shift+Enter, Mod+Enter, Tab, Shift+Tab, Esc, Backspace, Delete, arrows, Home, End), and {{wait:<ms>}} waits before the next step (10000 ms per step, 30000 ms total); all three run serially in content order and are stripped wherever they appear; use \\{{ to output literal braces. Commands are not awaited, so add an explicit wait after a command when a dialog needs time. Input and key actions target the focused editable control first, otherwise the new entry\'s editor; any action failure shows a notice and stops the remaining actions. Review template actions carefully to avoid auto-confirming risky dialogs.',
 	'settings.entryTemplates.editModal.contentPlaceholder':
 		'- [ ] Task entry\n  - [ ] Sub step\nNotes line',
 	'settings.entryTemplates.editModal.projects': 'Projects',
@@ -749,6 +749,14 @@ const en = {
 		'No command is bound to hotkey {1} from entry template "{0}".',
 	'notice.entryTemplate.hotkeyAmbiguous':
 		'Hotkey {1} in entry template "{0}" matches multiple commands; use {{command:<command ID>}} instead.',
+	'notice.entryTemplate.actionInvalid':
+		'Entry template "{0}" has an invalid action placeholder {1} (empty value, unsupported key, or wait value is not a positive integer).',
+	'notice.entryTemplate.actionTargetMissing':
+		'Action placeholder {1} in entry template "{0}" could not find an editable input target; remaining actions were stopped.',
+	'notice.entryTemplate.actionFailed':
+		'Action placeholder {1} in entry template "{0}" failed or the key was not accepted; remaining actions were stopped.',
+	'notice.entryTemplate.actionBudgetExceeded':
+		'Action placeholder {1} in entry template "{0}" exceeds the total wait budget of the action chain; remaining actions were stopped.',
 	'command.insertEntryTemplate': 'Insert entry template in task view',
 	'command.markAllTasksDone': 'Mark all tasks in current file as done',
 	'notice.markAllTasksDone.done': 'Marked {0} task(s) as done.',
