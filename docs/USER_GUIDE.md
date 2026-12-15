@@ -288,6 +288,17 @@ Each task type has an independent template configuration:
 
 Templater integration is optional. If you use template files handled by Templater, configure the corresponding template path here.
 
+### Entry templates and deliverables
+
+Entry templates let you quickly insert a task entry in the task view. Configure template content under **Settings → IOTO Tasks Center → Entry templates**; built-in variables include `{{date}}`, `{{time}}`, `{{project}}`, `{{subject}}`, `{{cursor}}`, plus custom `{{variable}}` prompts.
+
+Right-click a task card in the task view and choose **Create task from deliverable using entry template** to fill the template's `{{deliverable}}` with the deliverable marked by `@[[…]]` on that task line and create a new task:
+
+- Example template content: `- [ ] Split {{deliverable}} into the vault` (`{{deliverable}}` is already a full wikilink — do not wrap it in `[[ ]]`)
+- Only entry templates available for the current project whose content uses `{{deliverable}}` are listed
+- If the source task has multiple `@[[…]]` deliverables, you pick one first; `@[[…]]` in indented continuation lines does not count
+- Other prompted variables in the template are still asked in the usual dialog
+
 ## Quick Start
 
 ### 1. Prepare your folder structure

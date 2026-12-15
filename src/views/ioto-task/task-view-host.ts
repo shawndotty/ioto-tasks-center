@@ -443,6 +443,8 @@ export interface TaskViewHost extends Component {
 	insertEntryTemplate(): Promise<void>;
 	/** 卡片右键「基于此条目创建条目模板」（[[Plan-20261204-063321]] §2.5）。 */
 	createEntryTemplateFromEntry(lines: readonly number[]): Promise<void>;
+	/** 卡片右键「基于交付物使用条目模板」（[[Plan-20261215-055616]]）。 */
+	createTaskFromDeliverable(lines: readonly number[]): Promise<void>;
 	// ---- 薄代理方法：笔记级右键菜单的视图动作（[[Plan-20261103-155712]]）----
 	/** 与命令面板 `itc-insert-entry-template` 同一门禁（`file !== null && supportsInlineEdit()`）。 */
 	canInsertEntryTemplate(): boolean;

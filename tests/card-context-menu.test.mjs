@@ -75,6 +75,7 @@ function baseOptions(overrides = {}) {
 		onDuplicate: () => {},
 		onCreateTemplateFromEntry: () => {},
 		canCreateTemplateFromEntry: () => true,
+		onCreateFromDeliverable: () => {},
 		onMoveToFile: () => {},
 		onDelete: () => {},
 		...overrides,
@@ -93,6 +94,7 @@ test('单选（targets 长度 1）：七项文案，顺序含一条分隔线', (
 		'---',
 		'Duplicate task',
 		'Create entry template from this task',
+		'Create task from deliverable using entry template',
 		'Move to…',
 		'Delete task',
 	]);
@@ -123,6 +125,7 @@ test('多选（targets 长度 3）：八项，批量项带条数，删除复用�
 		'---',
 		'Duplicate 3 tasks',
 		'Create entry template from 3 tasks',
+		'Create task from deliverable using entry template',
 		'Move to… (3)',
 		'Delete 3',
 	]);
@@ -145,7 +148,7 @@ test('writable:false（单选）→ 其余项置灰，唯「基于此条目创�
 	buildCardContextMenu(menu, baseOptions({ writable: false }));
 
 	const entries = entriesOf(menu);
-	assert.equal(entries.length, 6);
+	assert.equal(entries.length, 7);
 	for (const entry of entries) {
 		if (entry.title === 'Create entry template from this task') {
 			assert.equal(entry.disabled, false, entry.title);
@@ -218,6 +221,8 @@ test('点击回调收到完整 targets 数组；onPin / onRepeat 收到相反方
 			onDuplicate: (lines) => received.push(['duplicate', lines]),
 			onCreateTemplateFromEntry: (lines) =>
 				received.push(['createTemplate', lines]),
+			onCreateFromDeliverable: (lines) =>
+				received.push(['createFromDeliverable', lines]),
 			onMoveToFile: (lines) => received.push(['move', lines]),
 			onDelete: (lines) => received.push(['delete', lines]),
 		}),
@@ -231,6 +236,7 @@ test('点击回调收到完整 targets 数组；onPin / onRepeat 收到相反方
 	entries[4].click();
 	entries[5].click();
 	entries[6].click();
+	entries[7].click();
 
 	assert.deepEqual(received, []);
 	await wait(80);
@@ -240,7 +246,35 @@ test('点击回调收到完整 targets 数组；onPin / onRepeat 收到相反方
 		['done', [3, 7, 11]],
 		['duplicate', [3, 7, 11]],
 		['createTemplate', [3, 7, 11]],
+		['createFromDeliverable', [3, 7, 11]],
 		['move', [3, 7, 11]],
 		['delete', [3, 7, 11]],
 	]);
+});
+
+test('基于交付物使用条目模板：回调缺省 / 多选 / 只读 均置灰', () => {
+	const title = 'Create task from deliverable using entry template';
+	const findItem = (menu) =>
+		entriesOf(menu).find((entry) => entry.title === title);
+
+	const missingMenu = createFakeMenu();
+	buildCardContextMenu(
+		missingMenu,
+		baseOptions({ onCreateFromDeliverable: undefined }),
+	);
+	assert.equal(findItem(missingMenu).disabled, true);
+
+	const manyMenu = createFakeMenu();
+	buildCardContextMenu(manyMenu, baseOptions({ targets: [3, 7] }));
+	assert.equal(findItem(manyMenu).disabled, true);
+
+	const readonlyMenu = createFakeMenu();
+	buildCardContextMenu(readonlyMenu, baseOptions({ writable: false }));
+	assert.equal(findItem(readonlyMenu).disabled, true);
+
+	const enabledMenu = createFakeMenu();
+	buildCardContextMenu(enabledMenu, baseOptions());
+	const item = findItem(enabledMenu);
+	assert.equal(item.disabled, false);
+	assert.equal(item.icon, 'list-plus');
 });

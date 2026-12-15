@@ -44,11 +44,17 @@ import { DuplicateTaskModal } from '../../ui/duplicateTaskModal';
 import { isTemplateAvailableForProject } from '../../tasks-center/batch-task-template';
 import { extractListPropertyValuesFromContent } from '../../tasks-center/task-creation';
 import {
+	ENTRY_TEMPLATE_DELIVERABLE_VARIABLE,
 	buildEntryTemplateLines,
 	createEntryTemplateId,
 	extractEntryTemplateVariables,
 	renderEntryTemplate,
 } from '../../tasks-center/task-entry-template';
+import {
+	extractTaskDeliverables,
+	templateUsesDeliverable,
+	toDeliverableLinkValue,
+} from '../../tasks-center/task-entry-deliverable';
 import {
 	buildEntryTemplateSeedForLines,
 	canCreateTemplateFromLines,
@@ -57,6 +63,7 @@ import {
 import { resolveAvailableProjectNames } from '../../ui/settings-tab/helpers';
 import { EntryTemplateEditModal } from '../../ui/entryTemplateEditModal';
 import {
+	DeliverableSelectModal,
 	EntryTemplateSelectModal,
 	EntryTemplateVariablesModal,
 } from '../../ui/entryTemplateModals';
@@ -145,10 +152,6 @@ export async function insertEntryTemplate(view: TaskViewHost): Promise<void> {
 	const anchorLine = view.selectedLine ?? view.editingLine;
 	await view.commitEdit();
 
-	// 主任务区命中时优先于锚点，与普通「添加任务」同口径：锚点分支绕过
-	// `appendTaskBlock`，从未接进主任务区判定，是历史分流缺口（[[Research-20261212-160214]]）。
-	const primary = resolvePrimarySection(view.data);
-
 	const onlyTemplate = available[0];
 	const template =
 		available.length === 1
@@ -181,13 +184,27 @@ export async function insertEntryTemplate(view: TaskViewHost): Promise<void> {
 		subject: resolveCurrentSubject(view),
 	});
 
-	// 主任务区命中（status === 'ok'）→ 让位锚点，回落下方 appendTaskBlock 落主任务区末尾。
-	// status === 'missing' 仍 fail-open 走锚点（appendTaskBlock 会弹「已不存在」提示）。
+	const raw = anchorLine !== null ? lineAt(view, anchorLine) : '';
+	await insertRenderedEntryTemplate(view, anchorLine, raw, rendered);
+}
+
+/**
+ * 已渲染的条目模板落点：主任务区命中时优先于锚点，交给 `appendTaskBlock` 落主任务区末尾
+ * （与普通「添加任务」同口径，[[Research-20261212-160214]]）；未标记主任务区 → 有锚点时
+ * 插到源卡片（含续行）之后同级；无锚点 → 追加到末条任务之后。
+ * `insertEntryTemplate` 与 `createTaskFromDeliverable` 共用。
+ */
+async function insertRenderedEntryTemplate(
+	view: TaskViewHost,
+	anchorLine: number | null,
+	rawLine: string,
+	rendered: string,
+): Promise<void> {
+	const primary = resolvePrimarySection(view.data);
 	if (anchorLine !== null && primary.status !== 'ok') {
-		const raw = lineAt(view, anchorLine);
-		const parts = splitTaskLine(raw);
+		const parts = splitTaskLine(rawLine);
 		const built = buildEntryTemplateLines(rendered, {
-			line: raw,
+			line: rawLine,
 			indentLevel: parts ? indentLevelOf(parts.indent) : 0,
 			listMarker: parts?.listMarker ?? '- ',
 		});
@@ -199,7 +216,7 @@ export async function insertEntryTemplate(view: TaskViewHost): Promise<void> {
 		await runLineAction(
 			view,
 			anchorLine,
-			raw,
+			rawLine,
 			(line) => [line, ...built.lines],
 			nextEditLine,
 			{
@@ -211,7 +228,7 @@ export async function insertEntryTemplate(view: TaskViewHost): Promise<void> {
 		return;
 	}
 
-	// 无锚点（极少）：退化为「追加到末条任务之后」的顶层落点，与 addTask 同口径。
+	// 主任务区命中（status === 'ok'）或无锚点：交给 appendTaskBlock 落主任务区末尾 / 末条任务之后。
 	const built = buildEntryTemplateLines(rendered, {
 		line: '- ',
 		indentLevel: 0,
@@ -971,6 +988,132 @@ export async function createEntryTemplateFromEntry(
 		templates: [...config.templates, result],
 	});
 	new Notice(t('notice.entryTemplate.createdFromEntry', [result.name]));
+}
+
+/**
+ * 右键菜单「基于交付物使用条目模板」（[[Plan-20261215-055616]] §三 阶段 3）：
+ * 从被右键任务行的 `@[[…]]` 交付物取值，自动填入条目模板的 `{{deliverable}}` 并创建新任务。
+ * 仅桌面端、单选卡片、可写状态（菜单层已置灰，这里兜底）。
+ */
+export async function createTaskFromDeliverable(
+	view: TaskViewHost,
+	lines: readonly number[],
+): Promise<void> {
+	if (!view.file || !view.supportsInlineEdit() || lines.length !== 1) {
+		return;
+	}
+	const sourceLine = lines[0];
+	if (sourceLine === undefined) {
+		return;
+	}
+
+	// ① 卡片可能正在内联编辑，不落盘会取到旧字节
+	await view.flushInlineEdits();
+
+	// ② 快照源行原文，从任务行 body 提取 `@[[…]]` 交付物（续行不算）
+	const rawLine = view.lineAt(sourceLine);
+	const tokens = extractTaskDeliverables(rawLine);
+	if (tokens.length === 0) {
+		new Notice(t('notice.entryTemplate.noDeliverable'));
+		return;
+	}
+
+	// ③ 交付物：单个直接取用；多个弹选择器选一个
+	const deliverableValues = tokens.map(toDeliverableLinkValue);
+	let deliverable = deliverableValues[0] ?? '';
+	if (deliverableValues.length > 1) {
+		const picked = await new DeliverableSelectModal(
+			view.app,
+			deliverableValues,
+		).openAndGetValue();
+		if (picked === null) {
+			return;
+		}
+		deliverable = picked;
+	}
+
+	// ④ 模板：仅列当前项目可用且显式使用 `{{deliverable}}` 的模板
+	const config = view.entryTemplateProvider();
+	if (!config.enabled || config.templates.length === 0) {
+		new Notice(t('notice.entryTemplate.notConfigured'));
+		return;
+	}
+	const currentProject = resolveCurrentProjectNames(view)[0] ?? '';
+	const available = config.templates.filter(
+		(template) =>
+			isTemplateAvailableForProject(template, currentProject) &&
+			templateUsesDeliverable(template.content),
+	);
+	if (available.length === 0) {
+		new Notice(t('notice.entryTemplate.noDeliverableTemplate'));
+		return;
+	}
+	const onlyTemplate = available[0];
+	const template =
+		available.length === 1
+			? onlyTemplate
+			: await new EntryTemplateSelectModal(
+					view.app,
+					available,
+					currentProject,
+				).openAndGetValue();
+	if (!template) {
+		return;
+	}
+
+	// ⑤ 变量：deliverable 已自动填充并剔除，其余提示变量照常弹窗（无则跳过）
+	const variables = extractEntryTemplateVariables(template.content).filter(
+		(variable) => variable.name !== ENTRY_TEMPLATE_DELIVERABLE_VARIABLE,
+	);
+	const values: Record<string, string> = {
+		[ENTRY_TEMPLATE_DELIVERABLE_VARIABLE]: deliverable,
+	};
+	if (variables.length > 0) {
+		const collected = await new EntryTemplateVariablesModal(
+			view.app,
+			variables,
+		).openAndGetValue();
+		if (!collected) {
+			return;
+		}
+		Object.assign(values, collected);
+	}
+
+	// ⑥ 弹窗是长窗口：用快照原文在最新 `view.data` 二次定位，防行号漂移写错行
+	const rawLines = view.data.split('\n');
+	let anchor = sourceLine;
+	if (rawLines[anchor] !== rawLine) {
+		let best = -1;
+		let bestDistance = Number.POSITIVE_INFINITY;
+		for (let i = 0; i < rawLines.length; i += 1) {
+			if (rawLines[i] !== rawLine) {
+				continue;
+			}
+			const distance = Math.abs(i - sourceLine);
+			if (distance < bestDistance) {
+				bestDistance = distance;
+				best = i;
+			}
+		}
+		anchor = best;
+	}
+	if (anchor < 0) {
+		new Notice(t('notice.iotoTaskView.commitConflict'));
+		await view.reloadFromVault();
+		view.renderNote(view.data);
+		return;
+	}
+	const currentRawLine = rawLines[anchor] ?? rawLine;
+
+	// ⑦ 求值
+	const rendered = renderEntryTemplate(template.content, values, {
+		now: new Date(),
+		project: currentProject,
+		subject: resolveCurrentSubject(view),
+	});
+
+	// ⑧ 落点：与 insertEntryTemplate 同一套主任务区 / 锚点逻辑
+	await insertRenderedEntryTemplate(view, anchor, currentRawLine, rendered);
 }
 
 /** 命令入口（`itc-duplicate-task`）：从 `selectedLine` 取行号，与 pin 家族同构。 */

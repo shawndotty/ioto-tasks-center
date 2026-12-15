@@ -250,6 +250,7 @@ import {
 	canTogglePrimarySection,
 	canToggleSelectedTaskPin,
 	createEntryTemplateFromEntry,
+	createTaskFromDeliverable,
 	duplicateSelectedTask,
 	duplicateTask,
 	duplicateTasks,
@@ -1013,6 +1014,7 @@ export class IOTOTaskView extends TextFileView {
 	canInsertEntryTemplate(): boolean { return canInsertEntryTemplate(this); }
 	async insertEntryTemplate(): Promise<void> { await insertEntryTemplate(this); }
 	async createEntryTemplateFromEntry(lines: readonly number[]): Promise<void> { await createEntryTemplateFromEntry(this, lines); }
+	async createTaskFromDeliverable(lines: readonly number[]): Promise<void> { await createTaskFromDeliverable(this, lines); }
 	canMoveToProject(): boolean {
 		return this.file !== null && this.supportsInlineEdit();
 	}

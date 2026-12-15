@@ -86,6 +86,72 @@ export class EntryTemplateSelectModal extends Modal {
 }
 
 /**
+ * 从源条目的多个 `@[[…]]` 交付物中选一个（传入值已去 `@`，仍是完整 wikilink 文本）。
+ * 返回 null 表示用户取消。
+ */
+export class DeliverableSelectModal extends Modal {
+	private readonly deliverables: string[];
+	private resolvePromise: ((value: string | null) => void) | null = null;
+	private isResolved = false;
+
+	constructor(app: Modal['app'], deliverables: string[]) {
+		super(app);
+		this.deliverables = deliverables;
+	}
+
+	openAndGetValue(): Promise<string | null> {
+		return new Promise((resolve) => {
+			this.resolvePromise = resolve;
+			this.open();
+		});
+	}
+
+	onOpen(): void {
+		this.setTitle(t('modal.deliverableSelect.title'));
+
+		const descriptionEl = this.contentEl.createEl('p', {
+			text: t('modal.deliverableSelect.desc'),
+		});
+		descriptionEl.addClass('ioto-tasks-center__modal-desc');
+
+		if (this.deliverables.length === 0) {
+			const emptyEl = this.contentEl.createEl('p', {
+				text: t('modal.deliverableSelect.empty'),
+			});
+			emptyEl.addClass('ioto-tasks-center__modal-hint');
+			return;
+		}
+
+		for (const deliverable of this.deliverables) {
+			const rowEl = this.contentEl.createDiv({
+				cls: 'ioto-tasks-center__batch-template-option',
+			});
+			rowEl.createSpan({
+				cls: 'ioto-tasks-center__batch-template-option-name',
+				text: deliverable,
+			});
+			rowEl.addEventListener('click', () => {
+				this.resolve(deliverable);
+				this.close();
+			});
+		}
+	}
+
+	onClose(): void {
+		this.contentEl.empty();
+		this.resolve(null);
+	}
+
+	private resolve(value: string | null): void {
+		if (this.isResolved) {
+			return;
+		}
+		this.isResolved = true;
+		this.resolvePromise?.(value);
+	}
+}
+
+/**
  * 按顺序收集模板里的「提示变量」值。返回 null 表示取消。
  */
 export class EntryTemplateVariablesModal extends Modal {

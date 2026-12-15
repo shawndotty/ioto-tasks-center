@@ -643,7 +643,7 @@ const zhCN = {
 	'settings.entryTemplates.editModal.description': '说明（可选）',
 	'settings.entryTemplates.editModal.content': '模板正文（任务条目）',
 	'settings.entryTemplates.editModal.contentHint':
-		'首个非空行必须是任务条目（- [ ]）。每级用 2 个空格缩进。内置变量：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示变量写作 {{名称}} 或 {{名称:默认值}}。不要硬编码 #ioto/depends/N（行号语义）。',
+		'首个非空行必须是任务条目（- [ ]）。每级用 2 个空格缩进。内置变量：{{date}}、{{time}}、{{project}}、{{subject}}、{{cursor}}；提示变量写作 {{名称}} 或 {{名称:默认值}}。右键「基于交付物使用条目模板」会自动把 {{deliverable}} 填成源条目的完整 wikilink，模板正文不要再自己包 [[ ]]；普通入口仍会弹窗询问该变量。不要硬编码 #ioto/depends/N（行号语义）。',
 	'settings.entryTemplates.editModal.contentPlaceholder':
 		'- [ ] 任务条目\n  - [ ] 子步骤\n说明续行',
 	'settings.entryTemplates.editModal.projects': '项目范围',
@@ -656,12 +656,20 @@ const zhCN = {
 	'modal.entryTemplateSelect.title': '选择条目模板',
 	'modal.entryTemplateSelect.desc': '选择要插入到选中卡片下方的模板。',
 	'modal.entryTemplateSelect.empty': '当前项目没有可用的条目模板。',
+	'modal.deliverableSelect.title': '选择交付物',
+	'modal.deliverableSelect.desc':
+		'该条目标注了多个交付物，请选择用于创建任务的一个。',
+	'modal.deliverableSelect.empty': '没有可用的交付物。',
 	'modal.entryTemplateVars.title': '填写模板变量',
 	'modal.entryTemplateVars.desc': '为该模板中的变量填写取值。',
 	'notice.entryTemplate.notConfigured':
 		'条目模板未启用或未配置，请先在设置中配置。',
 	'notice.entryTemplate.noTemplateForProject':
 		'当前项目没有可用的条目模板。',
+	'notice.entryTemplate.noDeliverable':
+		'该条目没有用 @[[…]] 标注的交付物（缩进续行里的 @[[…]] 不算交付物）。',
+	'notice.entryTemplate.noDeliverableTemplate':
+		'当前项目没有使用 {{deliverable}} 的条目模板，请先在设置中给模板正文添加 {{deliverable}}。',
 	'notice.entryTemplate.createdFromEntry':
 		'已创建条目模板「{0}」，并已启用条目模板。',
 	'command.insertEntryTemplate': '在任务视图中插入条目模板',
@@ -903,6 +911,7 @@ const zhCN = {
 	'view.iotoTaskView.contextMenu.unrepeatTask': '取消重复',
 	'view.iotoTaskView.contextMenu.duplicateTask': '创建任务副本',
 	'view.iotoTaskView.contextMenu.createTemplateFromEntry': '基于此条目创建条目模板',
+	'view.iotoTaskView.contextMenu.createTaskFromDeliverable': '基于交付物使用条目模板',
 	'view.iotoTaskView.contextMenu.moveToFile': '移动到…',
 	// 卡片右键菜单的批量文案（[[Plan-20261104-060428]] C12）：多选（≥2）时出现
 	'view.iotoTaskView.contextMenu.pinTasks': '固定 {0} 项任务',

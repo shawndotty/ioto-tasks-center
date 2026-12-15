@@ -41,6 +41,9 @@ export const DEFAULT_ENTRY_TEMPLATE_CONFIG: EntryTemplateConfig = {
 	templates: [],
 };
 
+/** 右键入口自动填充的变量名；不加入内置变量表，普通入口仍弹窗询问。 */
+export const ENTRY_TEMPLATE_DELIVERABLE_VARIABLE = 'deliverable';
+
 /** 内置变量名（自动解析，不作为提示变量弹窗收集）。 */
 export const ENTRY_TEMPLATE_BUILTIN_VARIABLES: readonly string[] = [
 	'date',

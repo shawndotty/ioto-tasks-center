@@ -498,6 +498,10 @@ export function buildEditingController(view: TaskViewHost): TaskNoteEditing {
 					duplicateTasks: (lines) => {
 						void view.duplicateTasks(lines);
 					},
+					// 右键菜单「基于交付物使用条目模板」：会写笔记正文，必须在可写门禁内。
+					createTaskFromDeliverable: (lines) => {
+						void view.createTaskFromDeliverable(lines);
+					},
 					// 右键菜单的「移动到…」：打开任务文件选择器，选中后走跨文件搬运。
 					moveTasksToFile: (lines) => {
 						view.promptMoveTasksToFile(lines);

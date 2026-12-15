@@ -454,6 +454,8 @@ export function renderChecklistGroup(options: {
 					editing.createTemplateFromEntry?.(lines),
 				canCreateTemplateFromEntry: (lines) =>
 					editing.canCreateTemplateFromEntry?.(lines) ?? true,
+				onCreateFromDeliverable: (lines) =>
+					editing.createTaskFromDeliverable?.(lines),
 				onMoveToFile: (lines) => editing.moveTasksToFile?.(lines),
 				onDelete: (lines) => editing.deleteCards?.(lines),
 			});

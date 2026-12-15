@@ -1,10 +1,10 @@
 /**
  * 任务卡右键菜单（[[Plan-20261023-104335]] §4.6，批量语义见 [[Plan-20261104-060428]] C5）。
  *
- * 单选七项：固定任务 / 取消固定 → 标记为重复任务 / 取消重复 → 分隔线
- * → 创建任务副本 → 基于此条目创建条目模板 → 移动到… → 删除
+ * 单选八项：固定任务 / 取消固定 → 标记为重复任务 / 取消重复 → 分隔线
+ * → 创建任务副本 → 基于此条目创建条目模板 → 基于交付物使用条目模板 → 移动到… → 删除
  * （顺序由 Johnny 拍板，[[Research-20261023-090756]] §八 #3 / [[Plan-20261023-145916]] §二 #4；
- * 多选八项，多一项「标记为完成」）。
+ * 多选九项，多一项「标记为完成」）。
  *
  * 作用对象是**目标行集合** `targets`：长度 1 = 既有单选语义（文案逐字不变），
  * ≥2 = 批量（文案带条数，动作一次落盘）。构造（`buildCardContextMenu`）与弹出
@@ -56,6 +56,11 @@ export interface CardContextMenuOptions {
 	 * 返回 `false` → 置灰（孤立子任务）。缺省 = 不额外拦；单选零回归。
 	 */
 	canCreateTemplateFromEntry?(lines: readonly number[]): boolean;
+	/**
+	 * 基于交付物使用条目模板创建新任务（[[Plan-20261215-055616]]）：会写笔记正文，
+	 * 仅在桌面端、单选、可写时可用；**缺省 = 置灰**。
+	 */
+	onCreateFromDeliverable?(lines: readonly number[]): void;
 	/** 跨任务文件搬运（[[Plan-20261031-205655]] §四.8）：显式行号，不依赖选中态。 */
 	onMoveToFile: (lines: readonly number[]) => void;
 	onDelete: (lines: readonly number[]) => void;
@@ -177,7 +182,23 @@ export function buildCardContextMenu(
 			),
 	);
 
-	// ⑦ 移动到其他任务文件（跨文件搬运，与命令面板同入口）
+	// ⑦ 基于交付物使用条目模板（[[Plan-20261215-055616]]）：会写笔记正文，
+	// 必须在可写门禁内；仅单选可用（语义是「基于此条目」）。
+	menu.addItem((item) =>
+		item
+			.setTitle(
+				t('view.iotoTaskView.contextMenu.createTaskFromDeliverable'),
+			)
+			.setIcon('list-plus')
+			.setDisabled(
+				!writable || many || !options.onCreateFromDeliverable,
+			)
+			.onClick(() =>
+				defer(() => options.onCreateFromDeliverable?.(targets)),
+			),
+	);
+
+	// ⑧ 移动到其他任务文件（跨文件搬运，与命令面板同入口）
 	menu.addItem((item) =>
 		item
 			.setTitle(
@@ -192,7 +213,7 @@ export function buildCardContextMenu(
 			.onClick(() => defer(() => options.onMoveToFile(targets))),
 	);
 
-	// ⑧ 删除任务（复用既有文案键；走 requestDelete 的二次确认链 / 多选批量确认）
+	// ⑨ 删除任务（复用既有文案键；走 requestDelete 的二次确认链 / 多选批量确认）
 	menu.addItem((item) =>
 		item
 			.setTitle(

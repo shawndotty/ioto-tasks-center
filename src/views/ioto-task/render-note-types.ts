@@ -126,6 +126,11 @@ export interface TaskNoteEditing {
 	 */
 	canCreateTemplateFromEntry?(lines: readonly number[]): boolean;
 	/**
+	 * 右键菜单：基于交付物使用条目模板创建新任务（[[Plan-20261215-055616]]）。
+	 * 会写笔记正文，故与其它写操作同处可写门禁内；**缺省 = 菜单项置灰**。
+	 */
+	createTaskFromDeliverable?(lines: readonly number[]): void;
+	/**
 	 * 右键菜单：把该组任务移动到另一个任务文件（同上）。
 	 * **缺省 = 菜单项置灰**（只读 / 不支持内联编辑时不可写）。
 	 */

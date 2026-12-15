@@ -704,7 +704,7 @@ const en = {
 	'settings.entryTemplates.editModal.content':
 		'Template content (task entry)',
 	'settings.entryTemplates.editModal.contentHint':
-		'The first non-empty line must be a task item (- [ ]). Indent with 2 spaces per level. Built-in variables: {{date}}, {{time}}, {{project}}, {{subject}}, {{cursor}}; use {{name}} or {{name:default}} for prompted variables. Do not hardcode #ioto/depends/N (it is line-number based).',
+		'The first non-empty line must be a task item (- [ ]). Indent with 2 spaces per level. Built-in variables: {{date}}, {{time}}, {{project}}, {{subject}}, {{cursor}}; use {{name}} or {{name:default}} for prompted variables. The "create task from deliverable" context-menu action fills {{deliverable}} with the source task\'s full wikilink — do not wrap it in [[ ]] in the template content; the normal insert action still prompts for this variable. Do not hardcode #ioto/depends/N (it is line-number based).',
 	'settings.entryTemplates.editModal.contentPlaceholder':
 		'- [ ] Task entry\n  - [ ] Sub step\nNotes line',
 	'settings.entryTemplates.editModal.projects': 'Projects',
@@ -719,6 +719,10 @@ const en = {
 		'Choose a template to insert below the selected card.',
 	'modal.entryTemplateSelect.empty':
 		'No templates available for this project.',
+	'modal.deliverableSelect.title': 'Select a deliverable',
+	'modal.deliverableSelect.desc':
+		'This task has multiple deliverables. Choose one to create the task from.',
+	'modal.deliverableSelect.empty': 'No deliverables available.',
 	'modal.entryTemplateVars.title': 'Fill in template variables',
 	'modal.entryTemplateVars.desc':
 		'Enter values for the variables in this template.',
@@ -726,6 +730,10 @@ const en = {
 		'Entry templates are disabled or not configured. Configure them in settings first.',
 	'notice.entryTemplate.noTemplateForProject':
 		'No entry template is available for the current project.',
+	'notice.entryTemplate.noDeliverable':
+		'This task has no deliverable marked with @[[…]] (indented continuation lines do not count).',
+	'notice.entryTemplate.noDeliverableTemplate':
+		'No entry template for this project uses {{deliverable}}. Add {{deliverable}} to a template in settings first.',
 	'notice.entryTemplate.createdFromEntry':
 		'Created entry template "{0}". Entry templates are now enabled.',
 	'command.insertEntryTemplate': 'Insert entry template in task view',
@@ -993,6 +1001,8 @@ const en = {
 	'view.iotoTaskView.contextMenu.duplicateTask': 'Duplicate task',
 	'view.iotoTaskView.contextMenu.createTemplateFromEntry':
 		'Create entry template from this task',
+	'view.iotoTaskView.contextMenu.createTaskFromDeliverable':
+		'Create task from deliverable using entry template',
 	'view.iotoTaskView.contextMenu.moveToFile': 'Move to…',
 	// Batch card menu ([[Plan-20261104-060428]] C12): shown when >1 card is selected
 	'view.iotoTaskView.contextMenu.pinTasks': 'Pin {0} tasks',
