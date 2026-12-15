@@ -7,6 +7,10 @@ import type { TemplateEditMode } from '../entryTemplateEditModal';
 import { ConfirmModal } from '../confirmModal';
 import type IOTOTasksCenter from '../../main';
 import { resolveAvailableProjectNames } from './helpers';
+import {
+	exportBatchTemplates,
+	importBatchTemplates,
+} from './template-transfer-actions';
 
 /** 「批量模板」标签页：开关 + 模板列表 + 新增 / 编辑 / 删除。 */
 export function renderBatchTemplateSection(
@@ -42,6 +46,24 @@ function renderBatchTemplateSettings(
 	new Setting(containerEl)
 		.setName(t('settings.batchTemplates.heading'))
 		.setHeading()
+		.setClass('ioto-tasks-center__templates-heading-actions')
+		.addButton((button) =>
+			button
+				.setButtonText(t('settings.batchTemplates.import'))
+				.onClick(() => {
+					void importBatchTemplates(app, plugin, () =>
+						renderBatchTemplateSettings(containerEl, app, plugin),
+					);
+				}),
+		)
+		.addButton((button) =>
+			button
+				.setButtonText(t('settings.batchTemplates.export'))
+				.setDisabled(config.templates.length === 0)
+				.onClick(() => {
+					void exportBatchTemplates(app, plugin);
+				}),
+		)
 		.addButton((button) =>
 			button
 				.setButtonText(t('settings.batchTemplates.add'))

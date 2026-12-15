@@ -288,6 +288,26 @@ Each task type has an independent template configuration:
 
 Templater integration is optional. If you use template files handled by Templater, configure the corresponding template path here.
 
+### Template import and export
+
+Both **Task Entry Templates** and **Batch Task Templates** support import / export. Each section heading row places **Import templates** and **Export templates** before **Add template**:
+
+- **Export templates**: opens a selection dialog listing template names and project scopes for the current section, all selected by default; use **Select all** / **Clear** to adjust. The confirm button shows the selected count (**Export (N)**) and is disabled at 0, while **Cancel** or closing the dialog produces no file. Confirming exports only the selected templates as one JSON file in settings-list order (the button is disabled when the list is empty). The export never includes the enable toggle, so importing into another vault cannot turn the feature on unexpectedly.
+  - File name: `ioto-tasks-center-entry-templates-YYYYMMDD-HHmmss.json` / `ioto-tasks-center-batch-templates-YYYYMMDD-HHmmss.json` (local time)
+  - Structure: `{ format: "ioto-tasks-center-templates", version: 1, kind: "entry" | "batch", exportedAt, templates: [...] }`
+  - Partially exported files can still be imported normally; bundle format, fields, and file name rules are unchanged
+  - Desktop triggers a download; mobile writes the file into a vault attachment path (following your attachment location setting) and shows the path in a Notice so you can open or share it in the vault
+- **Import templates**: pick a local `.json` file (up to 5 MB). After parsing and validation, a preview dialog shows templates to add, renamed items, skipped duplicates, skipped invalid entries, and missing project warnings; nothing is written until you click **Import**, and **Cancel** leaves settings unchanged.
+  - Accepts the bundle format above and plain arrays of template objects (the template type is detected from fields)
+  - Import always **appends and merges**; existing templates are never deleted or overwritten, and the enable toggle is unchanged
+  - Merge rules:
+    - Same `id` and identical content as an existing template → treated as a duplicate and skipped
+    - Same `id` with different content → a new `id` is generated so later edit / delete actions never target the wrong template
+    - Name collides with an existing or newly imported template → appends a copy suffix, then `2`, `3`, … if still taken
+    - Invalid entries (empty name, entry content whose first non-empty line is not a task item, batch content with no list items) → skipped and listed in the preview and summary
+    - Project scope is kept as-is; projects missing from the current vault are flagged in the preview and in a Notice
+  - A completion Notice summarizes imported, skipped duplicates, renamed, and skipped invalid counts
+
 ### Entry templates and deliverables
 
 Entry templates let you quickly insert a task entry in the task view. Configure template content under **Settings → IOTO Tasks Center → Entry templates**; built-in variables include `{{date}}`, `{{time}}`, `{{project}}`, `{{subject}}`, `{{cursor}}`, plus custom `{{variable}}` prompts.

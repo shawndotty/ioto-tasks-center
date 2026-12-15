@@ -1389,6 +1389,60 @@ const en = {
 	'modal.editProjectCategory.title': 'Edit project category',
 	'modal.editProjectCategory.placeholder': 'Search or choose a category',
 	'projectCenter.notice.categoryUpdated': 'Project category updated.',
+	'settings.batchTemplates.import': 'Import templates',
+	'settings.batchTemplates.export': 'Export templates',
+	'settings.entryTemplates.import': 'Import templates',
+	'settings.entryTemplates.export': 'Export templates',
+	'modal.templateImportPreview.title.entry': 'Import entry templates',
+	'modal.templateImportPreview.title.batch': 'Import batch templates',
+	'modal.templateImportPreview.overview':
+		'Will add {0}, skip duplicates {1}, rename {2}, skip invalid {3}.',
+	'modal.templateImportPreview.addedHeading': 'To be added',
+	'modal.templateImportPreview.addedItem': '{0} ({1})',
+	'modal.templateImportPreview.renamedItem': '{0} → {1}',
+	'modal.templateImportPreview.projects': 'Projects: {0}',
+	'modal.templateImportPreview.allProjects': 'All projects',
+	'modal.templateImportPreview.skippedHeading': 'Skipped duplicates',
+	'modal.templateImportPreview.invalidHeading': 'Invalid skipped',
+	'modal.templateImportPreview.indexedItem': '#{0} {1}',
+	'modal.templateImportPreview.unnamedTemplate': '(unnamed)',
+	'modal.templateImportPreview.missingProjectsWarning':
+		'The following projects do not exist in this vault; templates may not appear in these projects: {0}',
+	'modal.templateImportPreview.confirm': 'Import',
+	'modal.templateExportSelect.title.entry':
+		'Select entry templates to export',
+	'modal.templateExportSelect.title.batch':
+		'Select batch templates to export',
+	'modal.templateExportSelect.desc':
+		'Select the templates to export ({0} in total).',
+	'modal.templateExportSelect.selectAll': 'Select all',
+	'modal.templateExportSelect.clearAll': 'Clear',
+	'modal.templateExportSelect.confirm': 'Export ({0})',
+	'notice.templateTransfer.noTemplatesToExport': 'No templates to export.',
+	'notice.templateTransfer.exportSuccessDownload': 'Templates exported: {0}',
+	'notice.templateTransfer.exportSuccessVault':
+		'Templates exported to vault file: {0}',
+	'notice.templateTransfer.exportFailed': 'Failed to export templates: {0}',
+	'notice.templateTransfer.importFailed': 'Failed to import templates: {0}',
+	'notice.templateTransfer.fileTooLarge':
+		'The file is too large (limit 5 MB).',
+	'notice.templateTransfer.emptyFile': 'The selected file is empty.',
+	'notice.templateTransfer.invalidJson':
+		'Failed to parse JSON. Please check the file content.',
+	'notice.templateTransfer.invalidRoot': 'Invalid template file structure.',
+	'notice.templateTransfer.formatMismatch':
+		'This is not an IOTO Tasks Center template file.',
+	'notice.templateTransfer.kindMismatch':
+		'This file does not match the current template type.',
+	'notice.templateTransfer.unsupportedVersion':
+		'Unsupported template file version.',
+	'notice.templateTransfer.emptyTemplates': 'No templates found in the file.',
+	'notice.templateTransfer.noValidTemplates':
+		'No valid templates to import (skipped duplicates {0}, skipped invalid {1}).',
+	'notice.templateTransfer.importSummary':
+		'Imported {0}, skipped duplicates {1}, renamed {2}, skipped invalid {3}.',
+	'notice.templateTransfer.missingProjects':
+		'Projects not found in this vault: {0}',
 } as const;
 
 export default en;

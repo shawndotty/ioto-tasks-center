@@ -9,6 +9,10 @@ import {
 import { ConfirmModal } from '../confirmModal';
 import type IOTOTasksCenter from '../../main';
 import { resolveAvailableProjectNames } from './helpers';
+import {
+	exportEntryTemplates,
+	importEntryTemplates,
+} from './template-transfer-actions';
 
 /** 「条目模板」标签页：开关 + 模板列表 + 新增 / 编辑 / 删除。 */
 export function renderEntryTemplateSection(
@@ -44,6 +48,24 @@ function renderEntryTemplateSettings(
 	new Setting(containerEl)
 		.setName(t('settings.entryTemplates.heading'))
 		.setHeading()
+		.setClass('ioto-tasks-center__templates-heading-actions')
+		.addButton((button) =>
+			button
+				.setButtonText(t('settings.entryTemplates.import'))
+				.onClick(() => {
+					void importEntryTemplates(app, plugin, () =>
+						renderEntryTemplateSettings(containerEl, app, plugin),
+					);
+				}),
+		)
+		.addButton((button) =>
+			button
+				.setButtonText(t('settings.entryTemplates.export'))
+				.setDisabled(config.templates.length === 0)
+				.onClick(() => {
+					void exportEntryTemplates(app, plugin);
+				}),
+		)
 		.addButton((button) =>
 			button
 				.setButtonText(t('settings.entryTemplates.add'))
