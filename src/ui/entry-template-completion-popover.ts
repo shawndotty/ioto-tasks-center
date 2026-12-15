@@ -18,6 +18,14 @@ import {
 	type EntryTemplateCompletionSources,
 } from '../tasks-center/task-entry-template-completion';
 import { applyTextareaEdit } from './list-edit-textarea';
+import {
+	CARET_POPOVER_MAX_WIDTH,
+	CARET_POPOVER_MOBILE_BREAKPOINT,
+	computeCaretPopoverPlacement,
+	createCaretMirror,
+	measureTextareaCaret,
+	type CaretPopoverBounds,
+} from './textarea-caret-position';
 
 export interface EntryTemplateCompletionPopoverOptions {
 	getSources: () => Promise<EntryTemplateCompletionSources>;
@@ -56,6 +64,9 @@ export class EntryTemplateCompletionPopover {
 	private sourcesPromise: Promise<EntryTemplateCompletionSources> | null = null;
 	private refreshToken = 0;
 	private blurTimer: number | null = null;
+	private mirrorEl: HTMLDivElement | null = null;
+	private positionFrame: number | null = null;
+	private readonly mobileQuery: MediaQueryList | null;
 
 	constructor(
 		textArea: HTMLTextAreaElement,
@@ -65,6 +76,12 @@ export class EntryTemplateCompletionPopover {
 		this.options = options;
 		this.doc = textArea.ownerDocument;
 		this.win = this.doc.defaultView ?? window;
+		this.mobileQuery =
+			typeof this.win.matchMedia === 'function'
+				? this.win.matchMedia(
+						`(max-width: ${CARET_POPOVER_MOBILE_BREAKPOINT}px)`,
+					)
+				: null;
 
 		this.wrapperEl = this.doc.createElement('div');
 		this.wrapperEl.className =
@@ -91,6 +108,10 @@ export class EntryTemplateCompletionPopover {
 			cleanup();
 		}
 		this.cleanups.length = 0;
+		if (this.mirrorEl) {
+			this.mirrorEl.remove();
+			this.mirrorEl = null;
+		}
 		if (this.wrapperEl.parentElement) {
 			if (this.textArea.parentElement === this.wrapperEl) {
 				this.wrapperEl.parentElement.insertBefore(
@@ -225,6 +246,10 @@ export class EntryTemplateCompletionPopover {
 				return;
 			}
 			const target = event.target;
+			if (target === this.textArea) {
+				this.schedulePositionUpdate();
+				return;
+			}
 			if (target instanceof Node && this.popoverEl.contains(target)) {
 				return;
 			}
@@ -233,6 +258,28 @@ export class EntryTemplateCompletionPopover {
 		this.win.addEventListener('scroll', onWindowScroll, true);
 		this.cleanups.push(() => {
 			this.win.removeEventListener('scroll', onWindowScroll, true);
+		});
+
+		const onTextAreaScroll = (): void => {
+			if (!this.isOpen) {
+				return;
+			}
+			this.schedulePositionUpdate();
+		};
+		this.textArea.addEventListener('scroll', onTextAreaScroll);
+		this.cleanups.push(() => {
+			this.textArea.removeEventListener('scroll', onTextAreaScroll);
+		});
+
+		const onWindowResize = (): void => {
+			if (!this.isOpen) {
+				return;
+			}
+			this.schedulePositionUpdate();
+		};
+		this.win.addEventListener('resize', onWindowResize);
+		this.cleanups.push(() => {
+			this.win.removeEventListener('resize', onWindowResize);
 		});
 	}
 
@@ -310,6 +357,12 @@ export class EntryTemplateCompletionPopover {
 			this.win.clearTimeout(this.blurTimer);
 			this.blurTimer = null;
 		}
+		if (this.positionFrame !== null) {
+			if (typeof this.win.cancelAnimationFrame === 'function') {
+				this.win.cancelAnimationFrame(this.positionFrame);
+			}
+			this.positionFrame = null;
+		}
 		this.isOpen = false;
 		this.context = null;
 		this.items = [];
@@ -318,6 +371,14 @@ export class EntryTemplateCompletionPopover {
 		this.sources = null;
 		this.sourcesPromise = null;
 		this.popoverEl.empty();
+		this.popoverEl.classList.remove('is-caret-positioned');
+		this.popoverEl.setCssStyles({
+			top: '',
+			left: '',
+			maxWidth: '',
+			maxHeight: '',
+			overflowY: '',
+		});
 		this.popoverEl.classList.add('is-hidden');
 	}
 
@@ -338,6 +399,7 @@ export class EntryTemplateCompletionPopover {
 				cls: 'ioto-tasks-center__entry-template-completion-empty',
 				text: t(emptyKey),
 			});
+			this.updatePosition();
 			return;
 		}
 		const listEl = this.popoverEl.createDiv({
@@ -379,6 +441,126 @@ export class EntryTemplateCompletionPopover {
 				this.accept(item);
 			});
 			this.itemEls.push(buttonEl);
+		});
+		this.updatePosition();
+	}
+
+	private isCaretModeAvailable(): boolean {
+		if (!this.mobileQuery || this.mobileQuery.matches) {
+			return false;
+		}
+		return !this.doc.body?.classList.contains('is-phone');
+	}
+
+	private schedulePositionUpdate(): void {
+		if (this.destroyed) {
+			return;
+		}
+		if (typeof this.win.requestAnimationFrame !== 'function') {
+			this.updatePosition();
+			return;
+		}
+		if (this.positionFrame !== null) {
+			return;
+		}
+		this.positionFrame = this.win.requestAnimationFrame(() => {
+			this.positionFrame = null;
+			this.updatePosition();
+		});
+	}
+
+	private getCaretBounds(): CaretPopoverBounds {
+		const container = this.textArea.closest<HTMLElement>('.modal-content');
+		const containerRect = container
+			? container.getBoundingClientRect()
+			: {
+					top: 0,
+					left: 0,
+					bottom: this.win.innerHeight,
+					right: this.win.innerWidth,
+				};
+		const wrapperRect = this.wrapperEl.getBoundingClientRect();
+		return {
+			top: Math.max(containerRect.top, 0) - wrapperRect.top,
+			bottom:
+				Math.min(containerRect.bottom, this.win.innerHeight) -
+				wrapperRect.top,
+			left: Math.max(containerRect.left, 0) - wrapperRect.left,
+			right:
+				Math.min(containerRect.right, this.win.innerWidth) -
+				wrapperRect.left,
+		};
+	}
+
+	private applyFallbackPosition(): void {
+		this.popoverEl.classList.remove('is-caret-positioned');
+		this.popoverEl.setCssStyles({
+			top: '',
+			left: '',
+			maxWidth: '',
+			maxHeight: '',
+			overflowY: '',
+		});
+	}
+
+	private updatePosition(): void {
+		if (!this.isOpen || this.popoverEl.classList.contains('is-hidden')) {
+			return;
+		}
+		if (!this.isCaretModeAvailable()) {
+			this.applyFallbackPosition();
+			return;
+		}
+		if (!this.mirrorEl) {
+			this.mirrorEl = createCaretMirror(this.doc);
+			this.wrapperEl.appendChild(this.mirrorEl);
+		}
+		this.popoverEl.setCssStyles({ maxHeight: '', overflowY: '' });
+		const anchor = measureTextareaCaret(
+			this.wrapperEl,
+			this.textArea,
+			this.mirrorEl,
+		);
+		if (!anchor) {
+			this.applyFallbackPosition();
+			return;
+		}
+		const bounds = this.getCaretBounds();
+		const boundsWidth = bounds.right - bounds.left;
+		const boundsHeight = bounds.bottom - bounds.top;
+		if (boundsWidth <= 0 || boundsHeight <= 0) {
+			this.applyFallbackPosition();
+			return;
+		}
+		const maxWidth = Math.max(
+			0,
+			Math.min(CARET_POPOVER_MAX_WIDTH, boundsWidth),
+		);
+		this.popoverEl.setCssStyles({ maxWidth: `${maxWidth}px` });
+		const popupWidth = this.popoverEl.offsetWidth;
+		const popupHeight = this.popoverEl.offsetHeight;
+		if (popupWidth <= 0 || popupHeight <= 0) {
+			this.applyFallbackPosition();
+			return;
+		}
+		const placement = computeCaretPopoverPlacement({
+			anchor,
+			popupWidth,
+			popupHeight,
+			bounds,
+		});
+		if (!placement) {
+			this.applyFallbackPosition();
+			return;
+		}
+		this.popoverEl.classList.add('is-caret-positioned');
+		this.popoverEl.setCssStyles({
+			top: `${placement.top}px`,
+			left: `${placement.left}px`,
+			maxWidth: `${placement.maxWidth}px`,
+			maxHeight:
+				placement.maxHeight !== null ? `${placement.maxHeight}px` : '',
+			overflowY: placement.maxHeight !== null ? 'auto' : '',
 		});
 	}
 
