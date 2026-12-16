@@ -618,9 +618,10 @@ const zhTW = {
 		'範本名稱不能為空，且內容至少包含一個列表項。',
 	'settings.batchTemplates.editModal.projects': '所屬專案',
 	'settings.batchTemplates.editModal.projectsDesc':
-		'指定該範本可被哪些專案使用，留空表示可被所有專案使用。每行一個專案名稱。',
+		'指定該範本可被哪些專案使用，留空表示可被所有專案使用。每行一個專案名稱，輸入時可從目前專案名稱候選中選擇。',
 	'settings.batchTemplates.editModal.projectsPlaceholder':
 		'範例：\nIOTO Task Center\n學習AI',
+	'settings.templates.projectScopeCompletion.ariaLabel': '專案名稱候選列表',
 	'view.projectMenu.batchCreateTasks': '批次建立任務',
 	'modal.batchSelect.title': '選擇批次範本',
 	'modal.batchSelect.desc': '選擇一個範本，在目前專案下批次建立任務。',
@@ -651,7 +652,7 @@ const zhTW = {
 		'- [ ] 任務條目\n  - [ ] 子步驟\n說明續行',
 	'settings.entryTemplates.editModal.projects': '專案範圍',
 	'settings.entryTemplates.editModal.projectsDesc':
-		'指定哪些專案可使用該範本。留空表示所有專案可用。每行一個專案名稱。',
+		'指定哪些專案可使用該範本。留空表示所有專案可用。每行一個專案名稱，輸入時可從目前專案名稱候選中選擇。',
 	'settings.entryTemplates.editModal.projectsPlaceholder':
 		'例如：\nIOTO Task Center\n學習AI',
 	'settings.entryTemplates.editModal.invalid':

@@ -21,8 +21,10 @@ import {
 	type BatchTaskType,
 } from '../tasks-center/batch-task-template';
 import type { ListMarker } from '../tasks-center/list-edit-ops';
+import { splitProjectScopeLines } from '../tasks-center/project-scope-completion';
 import type { TemplateEditMode } from './entryTemplateEditModal';
 import { bindListMarkdownEditing } from './list-edit-textarea';
+import { ProjectScopeCompletionPopover } from './project-scope-completion-popover';
 import {
 	focusTextAreaAtEnd,
 	resolveCreateSeedContent,
@@ -52,6 +54,7 @@ export class BatchTemplateEditModal extends Modal {
 	private levelTaskTypes: BatchTaskType[] = [...DEFAULT_LEVEL_TASK_TYPES];
 	private listContent = '';
 	private projects: string[] = [];
+	private projectsPopover: ProjectScopeCompletionPopover | null = null;
 	private levelTypesContainerEl: HTMLElement | null = null;
 	private lastDisplayLevelCount = -1;
 	private resolvePromise: ((value: BatchTaskTemplate | null) => void) | null =
@@ -118,11 +121,21 @@ export class BatchTemplateEditModal extends Modal {
 				);
 				textArea.inputEl.rows = 3;
 				textArea.onChange((value) => {
-					this.projects = value
-						.split('\n')
-						.map((line) => line.trim())
-						.filter((line) => line.length > 0);
+					this.projects = splitProjectScopeLines(value);
 				});
+				if (this.availableProjects.length > 0) {
+					this.projectsPopover = new ProjectScopeCompletionPopover(
+						textArea.inputEl,
+						{
+							availableProjects: this.availableProjects,
+							onAccept: (value) => {
+								this.projects = splitProjectScopeLines(value);
+							},
+							parentScope: this.scope,
+							keymap: this.app.keymap,
+						},
+					);
+				}
 			});
 
 		this.levelTypesContainerEl = this.contentEl.createDiv({
@@ -173,6 +186,8 @@ export class BatchTemplateEditModal extends Modal {
 	}
 
 	onClose(): void {
+		this.projectsPopover?.destroy();
+		this.projectsPopover = null;
 		this.contentEl.empty();
 		this.resolve(null);
 	}

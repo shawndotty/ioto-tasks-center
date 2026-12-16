@@ -532,6 +532,8 @@ export class EntryTemplateCompletionPopover {
 			this.applyFallbackPosition();
 			return;
 		}
+		// 定位类必须在测宽前就位，否则首帧量到未定位宽度，后续刷新会水平跳动
+		this.popoverEl.classList.add('is-caret-positioned');
 		const maxWidth = Math.max(
 			0,
 			Math.min(CARET_POPOVER_MAX_WIDTH, boundsWidth),
@@ -553,7 +555,6 @@ export class EntryTemplateCompletionPopover {
 			this.applyFallbackPosition();
 			return;
 		}
-		this.popoverEl.classList.add('is-caret-positioned');
 		this.popoverEl.setCssStyles({
 			top: `${placement.top}px`,
 			left: `${placement.left}px`,

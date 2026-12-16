@@ -617,9 +617,10 @@ const zhCN = {
 		'模板名称不能为空，且内容至少包含一个列表项。',
 	'settings.batchTemplates.editModal.projects': '所属项目',
 	'settings.batchTemplates.editModal.projectsDesc':
-		'指定该模板可被哪些项目使用，留空表示可被所有项目使用。每行一个项目名称。',
+		'指定该模板可被哪些项目使用，留空表示可被所有项目使用。每行一个项目名称，输入时可从当前项目名候选中选择。',
 	'settings.batchTemplates.editModal.projectsPlaceholder':
 		'示例：\nIOTO Task Center\n学习AI',
+	'settings.templates.projectScopeCompletion.ariaLabel': '项目名候选列表',
 	'view.projectMenu.batchCreateTasks': '批量创建任务',
 	'modal.batchSelect.title': '选择批量模板',
 	'modal.batchSelect.desc': '选择一个模板，在当前项目下批量创建任务。',
@@ -650,7 +651,7 @@ const zhCN = {
 		'- [ ] 任务条目\n  - [ ] 子步骤\n说明续行',
 	'settings.entryTemplates.editModal.projects': '项目范围',
 	'settings.entryTemplates.editModal.projectsDesc':
-		'指定哪些项目可使用该模板。留空表示所有项目可用。每行一个项目名。',
+		'指定哪些项目可使用该模板。留空表示所有项目可用。每行一个项目名，输入时可从当前项目名候选中选择。',
 	'settings.entryTemplates.editModal.projectsPlaceholder':
 		'例如：\nIOTO Task Center\n学习AI',
 	'settings.entryTemplates.editModal.invalid':

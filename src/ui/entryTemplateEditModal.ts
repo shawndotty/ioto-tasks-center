@@ -10,6 +10,7 @@ import {
 import { t } from '../lang/helpter';
 import { collectEntryTemplateCommandSources } from '../tasks-center/entry-template-command-sources';
 import type { ListMarker } from '../tasks-center/list-edit-ops';
+import { splitProjectScopeLines } from '../tasks-center/project-scope-completion';
 import type { EntryTemplateCompletionSources } from '../tasks-center/task-entry-template-completion';
 import {
 	createEntryTemplateId,
@@ -21,6 +22,7 @@ import { EntryTemplateCompletionPopover } from './entry-template-completion-popo
 import { EntryTemplateHelpModal } from './entry-template-help-modal';
 import { EntryTemplateSyntaxPanel } from './entry-template-syntax-panel';
 import { bindListMarkdownEditing } from './list-edit-textarea';
+import { ProjectScopeCompletionPopover } from './project-scope-completion-popover';
 import {
 	focusTextAreaAtEnd,
 	resolveCreateSeedContent,
@@ -51,6 +53,7 @@ export class EntryTemplateEditModal extends Modal {
 		null;
 	private isResolved = false;
 	private completionPopover: EntryTemplateCompletionPopover | null = null;
+	private projectsPopover: ProjectScopeCompletionPopover | null = null;
 	private syntaxPanel: EntryTemplateSyntaxPanel | null = null;
 	private previewTimer: number | null = null;
 
@@ -119,11 +122,21 @@ export class EntryTemplateEditModal extends Modal {
 				);
 				textArea.inputEl.rows = 3;
 				textArea.onChange((value) => {
-					this.projects = value
-						.split('\n')
-						.map((line) => line.trim())
-						.filter((line) => line.length > 0);
+					this.projects = splitProjectScopeLines(value);
 				});
+				if (this.availableProjects.length > 0) {
+					this.projectsPopover = new ProjectScopeCompletionPopover(
+						textArea.inputEl,
+						{
+							availableProjects: this.availableProjects,
+							onAccept: (value) => {
+								this.projects = splitProjectScopeLines(value);
+							},
+							parentScope: this.scope,
+							keymap: this.app.keymap,
+						},
+					);
+				}
 			});
 
 		const contentSetting = new Setting(this.contentEl)
@@ -198,6 +211,8 @@ export class EntryTemplateEditModal extends Modal {
 		}
 		this.completionPopover?.destroy();
 		this.completionPopover = null;
+		this.projectsPopover?.destroy();
+		this.projectsPopover = null;
 		this.syntaxPanel = null;
 		this.contentEl.empty();
 		this.resolve(null);

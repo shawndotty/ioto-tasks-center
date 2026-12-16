@@ -675,9 +675,10 @@ const en = {
 		'Template name cannot be empty and content must contain at least one list item.',
 	'settings.batchTemplates.editModal.projects': 'Projects',
 	'settings.batchTemplates.editModal.projectsDesc':
-		'Specify which projects can use this template. Leave empty to allow all projects. One project name per line.',
+		'Specify which projects can use this template. Leave empty to allow all projects. One project name per line; suggestions appear while typing.',
 	'settings.batchTemplates.editModal.projectsPlaceholder':
 		'Example:\nIOTO Task Center\nAI Learning',
+	'settings.templates.projectScopeCompletion.ariaLabel': 'Project name suggestions',
 	'view.projectMenu.batchCreateTasks': 'Batch create tasks',
 	'modal.batchSelect.title': 'Select a batch template',
 	'modal.batchSelect.desc':
@@ -712,7 +713,7 @@ const en = {
 		'- [ ] Task entry\n  - [ ] Sub step\nNotes line',
 	'settings.entryTemplates.editModal.projects': 'Projects',
 	'settings.entryTemplates.editModal.projectsDesc':
-		'Specify which projects can use this template. Leave empty to allow all projects. One project name per line.',
+		'Specify which projects can use this template. Leave empty to allow all projects. One project name per line; suggestions appear while typing.',
 	'settings.entryTemplates.editModal.projectsPlaceholder':
 		'Example:\nIOTO Task Center\nAI Learning',
 	'settings.entryTemplates.editModal.invalid':
