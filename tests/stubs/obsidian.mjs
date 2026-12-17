@@ -180,6 +180,8 @@ export class Modal {
 		this.isOpen = false;
 		this.onClose?.();
 	}
+	onOpen() {}
+	onClose() {}
 	setTitle() {}
 }
 
@@ -253,7 +255,19 @@ export class WorkspaceLeaf {}
 // 批量栏渲染链路会经 menus.ts → settings.ts → 设置页各分节，间接静态引入
 // 继承 obsidian 基类的弹窗 / 设置页。这里只要求「能被继承」，方法体一律留空。
 export class SuggestModal extends Modal {}
-export class FuzzySuggestModal extends SuggestModal {}
+// 记录每个 FuzzySuggestModal 实例，供「先 close() 再 onChooseItem()」时序测试取到本次打开的模态。
+// 记录数组挂在 globalThis 上（同 Menu.instances / Notice.instances）：jiti 缓存关闭时本文件会被加载多份。
+const fuzzyPickerInstances = (globalThis.__iotoFuzzyPickerInstances ??= []);
+
+export class FuzzySuggestModal extends SuggestModal {
+	static instances = fuzzyPickerInstances;
+
+	constructor(app) {
+		super(app);
+		fuzzyPickerInstances.push(this);
+	}
+	setPlaceholder() {}
+}
 export class PluginSettingTab {
 	constructor(app, plugin) {
 		this.app = app;

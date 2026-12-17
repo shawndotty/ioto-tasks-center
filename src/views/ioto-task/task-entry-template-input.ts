@@ -8,6 +8,7 @@
  */
 
 import { EditorView } from '@codemirror/view';
+import type { App } from 'obsidian';
 
 import type { EntryTemplateKeySpec } from '../../tasks-center/task-entry-template-command';
 import type { EmbeddedEditorHandle } from './embedded-editor';
@@ -64,6 +65,29 @@ function resolveOwnerDocument(view: TaskViewHost): Document | null {
 		/* ignore */
 	}
 	return resolveGlobalDocument();
+}
+
+/** 外部入口的文档解析：优先 activeDocument（popout 安全），再全局 document。 */
+function resolveDocumentForApp(app: App): Document | null {
+	try {
+		if (typeof activeDocument !== 'undefined' && activeDocument) {
+			return activeDocument;
+		}
+	} catch {
+		/* ignore */
+	}
+	const globalDoc = resolveGlobalDocument();
+	if (globalDoc) {
+		return globalDoc;
+	}
+	try {
+		const workspace = app?.workspace as unknown as
+			| { containerEl?: { ownerDocument?: Document } | null }
+			| undefined;
+		return workspace?.containerEl?.ownerDocument ?? null;
+	} catch {
+		return null;
+	}
 }
 
 function windowFromDocument(doc: Document | null): WindowLike | null {
@@ -167,6 +191,22 @@ function isContentEditableElement(element: Element): boolean {
 	return htmlEl.isContentEditable === true;
 }
 
+function classifyFocusedElement(
+	active: Element,
+): EntryTemplateActionTarget | null {
+	const cmContent = findCmContent(active);
+	if (cmContent) {
+		return { kind: 'cm-editor', element: cmContent };
+	}
+	if (isDomInputElement(active)) {
+		return { kind: 'dom-input', element: active };
+	}
+	if (isContentEditableElement(active)) {
+		return { kind: 'contenteditable', element: active as HTMLElement };
+	}
+	return null;
+}
+
 function classifyActiveElement(
 	view: TaskViewHost,
 	active: Element,
@@ -181,13 +221,7 @@ function classifyActiveElement(
 		}
 		return { kind: 'cm-editor', element: cmContent };
 	}
-	if (isDomInputElement(active)) {
-		return { kind: 'dom-input', element: active };
-	}
-	if (isContentEditableElement(active)) {
-		return { kind: 'contenteditable', element: active as HTMLElement };
-	}
-	return null;
+	return classifyFocusedElement(active);
 }
 
 /** 每步执行前重新解析：焦点可编辑控件优先，否则回落活内嵌编辑器。 */
@@ -207,6 +241,18 @@ export function resolveEntryTemplateActionTarget(
 		return { kind: 'embedded', handle };
 	}
 	return { kind: 'none' };
+}
+
+/** 外部入口（无任务视图）每步执行前重新解析：只看活动文档焦点控件。 */
+export function resolveEntryTemplateActionTargetFromApp(
+	app: App,
+): EntryTemplateActionTarget {
+	const doc = resolveDocumentForApp(app);
+	const active = doc?.activeElement ?? null;
+	if (!active) {
+		return { kind: 'none' };
+	}
+	return classifyFocusedElement(active) ?? { kind: 'none' };
 }
 
 function safeFocus(element: HTMLElement): void {
@@ -550,7 +596,7 @@ function dispatchSyntheticDomKey(
 
 /** 向目标发送受限语义按键；不支持或未执行返回 `false`。 */
 export async function pressKeyOnActionTarget(
-	view: TaskViewHost,
+	view: TaskViewHost | undefined,
 	target: EntryTemplateActionTarget,
 	spec: EntryTemplateKeySpec,
 ): Promise<boolean> {

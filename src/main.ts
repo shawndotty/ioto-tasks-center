@@ -80,6 +80,19 @@ import {
 	normalizeEntryTemplateConfig,
 } from './tasks-center/task-entry-template';
 import { isTaskNoteFile, buildTaskNoteMenu } from './tasks-center/task-note-menu';
+import {
+	canBindLinkedTaskFile,
+	canRunLinkedSelectionCommand,
+	canUnbindLinkedTask,
+	executeLinkedTaskCommand,
+	extractActiveSelection,
+	type LinkedTaskCommandContext,
+	type LinkedTaskCommandId,
+} from './tasks-center/linked-task-actions';
+import {
+	LinkedTaskIconManager,
+	registerLinkedTaskIcon,
+} from './ui/linked-task-icon';
 import { moveTaskNoteToProject } from './tasks-center/task-note-project-move';
 import { markAllTasksDoneInMarkdown } from './tasks-center/mark-all-tasks-done';
 import {
@@ -197,6 +210,8 @@ export default class IOTOTasksCenter extends Plugin {
 	private toggleSyncFrame: number | null = null;
 	/** onLayoutReady 回调可能晚于 onunload 到达（禁用/重载），用它摘掉迟到注册。 */
 	private unloaded = false;
+	/** 非任务笔记 ↔ 任务文件绑定：标签页标题区图标管理器（[[Plan-20261217-213823]] §4.5）。 */
+	private linkedTaskIconManager: LinkedTaskIconManager | null = null;
 	/** 解析缓存持久化接线（[[Plan-20261127-142715]] §P0-1-3）。 */
 	private taskFileCacheShardPath: string | null = null;
 	private taskFileCacheFlushTimer: number | null = null;
@@ -941,6 +956,122 @@ export default class IOTOTasksCenter extends Plugin {
 			},
 		});
 
+		// 非任务笔记 ↔ 任务文件绑定（[[Plan-20261217-213823]] §4.4）：
+		// 4 条命令与标签页图标菜单共用 `executeLinkedTaskCommand` 同一实现。
+		this.addCommand({
+			id: 'itc-bind-linked-task',
+			name: t('command.bindLinkedTask'),
+			checkCallback: (checking) => {
+				const view =
+					this.app.workspace.getActiveViewOfType(MarkdownView);
+				const file = view?.file ?? null;
+				if (!canBindLinkedTaskFile(file, this.settings.tasksRootPath)) {
+					return false;
+				}
+				if (!checking) {
+					this.runLinkedTaskCommand('itc-bind-linked-task', {
+						app: this.app,
+						sourceFile: file,
+						selection: view?.editor.getSelection() ?? '',
+						tasksRootPath: this.settings.tasksRootPath,
+						entryTemplateConfig: this.settings.entryTemplateConfig,
+					});
+				}
+				return true;
+			},
+		});
+
+		this.addCommand({
+			id: 'itc-unbind-linked-task',
+			name: t('command.unbindLinkedTask'),
+			checkCallback: (checking) => {
+				const view =
+					this.app.workspace.getActiveViewOfType(MarkdownView);
+				const file = view?.file ?? null;
+				if (
+					!canUnbindLinkedTask(
+						this.app,
+						file,
+						this.settings.tasksRootPath,
+					)
+				) {
+					return false;
+				}
+				if (!checking) {
+					this.runLinkedTaskCommand('itc-unbind-linked-task', {
+						app: this.app,
+						sourceFile: file,
+						selection: view?.editor.getSelection() ?? '',
+						tasksRootPath: this.settings.tasksRootPath,
+						entryTemplateConfig: this.settings.entryTemplateConfig,
+					});
+				}
+				return true;
+			},
+		});
+
+		this.addCommand({
+			id: 'itc-create-task-from-linked-selection',
+			name: t('command.createTaskFromLinkedSelection'),
+			editorCheckCallback: (checking, editor, ctx) => {
+				const file = ctx.file;
+				if (
+					!canRunLinkedSelectionCommand(
+						file,
+						this.settings.tasksRootPath,
+					) ||
+					extractActiveSelection(editor).length === 0
+				) {
+					return false;
+				}
+				if (!checking) {
+					this.runLinkedTaskCommand(
+						'itc-create-task-from-linked-selection',
+						{
+							app: this.app,
+							sourceFile: file,
+							selection: editor.getSelection(),
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						},
+					);
+				}
+				return true;
+			},
+		});
+
+		this.addCommand({
+			id: 'itc-insert-entry-template-from-linked-selection',
+			name: t('command.insertEntryTemplateFromLinkedSelection'),
+			editorCheckCallback: (checking, editor, ctx) => {
+				const file = ctx.file;
+				if (
+					!canRunLinkedSelectionCommand(
+						file,
+						this.settings.tasksRootPath,
+					) ||
+					extractActiveSelection(editor).length === 0
+				) {
+					return false;
+				}
+				if (!checking) {
+					this.runLinkedTaskCommand(
+						'itc-insert-entry-template-from-linked-selection',
+						{
+							app: this.app,
+							sourceFile: file,
+							selection: editor.getSelection(),
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						},
+					);
+				}
+				return true;
+			},
+		});
+
 		this.addSettingTab(new IOTOTasksCenterSettingTab(this.app, this));
 		// vault 刷新事件与悬浮按钮首扫延后到布局就绪：启动期任务文件的
 		// create/modify 事件风暴不再进入 queueVaultRefresh，去抖全量刷新不再
@@ -958,6 +1089,26 @@ export default class IOTOTasksCenter extends Plugin {
 		this.registerFoldStoreMaintenance();
 		this.registerViewToggleEvents();
 		this.registerTaskNoteMenuEvent();
+		// 非任务笔记 ↔ 任务文件绑定：自定义图标 + 标签页标题区图标管理器（[[Plan-20261217-213823]] §4.5）。
+		registerLinkedTaskIcon();
+		const linkedTaskIconManager = new LinkedTaskIconManager({
+			app: this.app,
+			getTasksRootPath: () => this.settings.tasksRootPath,
+			openMenu: (menu, evt) => {
+				menu.showAtMouseEvent(evt);
+			},
+			runCommand: (commandId, view, file) => {
+				this.runLinkedTaskCommand(commandId, {
+					app: this.app,
+					sourceFile: file,
+					selection: view.editor.getSelection(),
+					tasksRootPath: this.settings.tasksRootPath,
+					entryTemplateConfig: this.settings.entryTemplateConfig,
+				});
+			},
+		});
+		linkedTaskIconManager.registerEvents(this);
+		this.linkedTaskIconManager = linkedTaskIconManager;
 		// 「条目控制」桥接：让 IOTOTask 卡片内联编辑态下的 Option+I 可用
 		// （[[Plan-20261003-105625]]）；`register` 会在 onunload 时还原原方法。
 		this.register(installItemControlBridge(this.app));
@@ -1659,6 +1810,21 @@ export default class IOTOTasksCenter extends Plugin {
 
 	// 让用户在文件列表右键、标签页右键、笔记标题栏 ⋯ 菜单以及内部链接右键中，
 	// 直接给任务笔记设置核心任务与优先级，无需回到任务中心。
+	private runLinkedTaskCommand(
+		commandId: LinkedTaskCommandId,
+		context: LinkedTaskCommandContext,
+	): void {
+		void executeLinkedTaskCommand(commandId, context)
+			.catch((error: unknown) => {
+				const message =
+					error instanceof Error ? error.message : String(error);
+				new Notice(message);
+			})
+			.finally(() => {
+				this.linkedTaskIconManager?.syncAll();
+			});
+	}
+
 	private registerTaskNoteMenuEvent(): void {
 		this.registerEvent(
 			this.app.workspace.on('file-menu', (menu, file, _source, leaf) => {

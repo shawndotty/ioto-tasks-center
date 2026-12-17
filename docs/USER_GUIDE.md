@@ -387,6 +387,7 @@ Examples:
 - Input target priority (re-resolved on every step): (1) the focused editable control (`<input>` / `<textarea>` that are not disabled/read-only, `contenteditable`, or `.cm-content`); (2) otherwise the new entry's live inline editor (card / continuation / section edit); (3) otherwise stop with a notice
 - If any action (`input` / `key` / `wait`) fails (empty value, invalid key, invalid wait, missing target, key not accepted, wait budget exceeded, …), a Notice reports the template name and placeholder text and **the remaining actions are stopped immediately**; the template itself is already written and is not rolled back
 - Command placeholders (`command` / `hotkey`) keep their existing behavior: unbound / ambiguous / not ready / failed commands only show a Notice and continue with the remaining placeholders
+- When an entry template is triggered from a non-task note (bound task), action placeholders are also dispatched in content order after the entry is written: `command` / `hotkey` / `wait` dispatch globally without switching the current note; `input` / `key` act on the currently focused editable control (usually the source note editor), and show a notice and stop the remaining actions when no focus target is available
 
 Key whitelist and semantics:
 

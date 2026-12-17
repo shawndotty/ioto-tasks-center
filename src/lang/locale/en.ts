@@ -948,6 +948,32 @@ const en = {
 	'command.toggleBatchEditMode': 'Toggle batch edit mode',
 	'command.focusTaskSearch': 'Focus task search field',
 	'command.clearTaskSearch': 'Clear task search',
+	'command.bindLinkedTask': 'Bind note to task file',
+	'command.unbindLinkedTask': 'Unbind linked task',
+	'command.createTaskFromLinkedSelection':
+		'Create task from selection in linked task file',
+	'command.insertEntryTemplateFromLinkedSelection':
+		'Use entry template from selection in linked task file',
+	'linkedTask.icon.tooltip': 'Linked task: {0}',
+	'linkedTask.icon.tooltipUnbound': 'Linked task',
+	'linkedTask.menu.createTask': 'Create task from selection',
+	'linkedTask.menu.useEntryTemplate': 'Use entry template from selection',
+	'linkedTask.menu.changeBinding': 'Change linked task',
+	'linkedTask.menu.unbind': 'Unbind linked task',
+	'modal.linkedTaskOverwrite.title': 'Replace linked task',
+	'modal.linkedTaskOverwrite.desc':
+		'This note is currently bound to {0}. Replace it with {1}?',
+	'modal.linkedTaskPicker.placeholder': 'Select a task file to bind',
+	'notice.linkedTask.bound': 'Bound to task file: {0}',
+	'notice.linkedTask.alreadyBound': 'Already bound to this task file: {0}',
+	'notice.linkedTask.unbound': 'Unbound linked task',
+	'notice.linkedTask.invalidBinding':
+		'The linked task is unavailable. Bind a task file again.',
+	'notice.linkedTask.taskCreated': 'Created task in: {0}',
+	'notice.linkedTask.entryCreated': 'Created task entry in: {0}',
+	'notice.linkedTask.noEntryTemplate':
+		'No entry template with prompt variables is available for this project. Add a variable to a template or use "Create task" instead.',
+	'notice.linkedTask.noTaskFile': 'No task file is available to bind.',
 	'command.batchSelectAll': 'Select all visible tasks',
 	'command.batchDeleteTasks': 'Batch delete selected tasks',
 	'command.batchSetPriority': 'Batch set task priority',

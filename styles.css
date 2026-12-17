@@ -9339,3 +9339,11 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	min-width: 0;
 	max-width: 100%;
 }
+
+/* 非任务笔记 ↔ 任务文件绑定（R2）：标签页标题区图标区分样式与隐藏态 */
+.view-action.ioto-linked-task-indicator {
+	color: var(--interactive-accent);
+}
+.view-action.ioto-linked-task-indicator.is-hidden {
+	display: none;
+}

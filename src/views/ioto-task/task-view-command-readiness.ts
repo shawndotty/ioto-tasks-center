@@ -18,8 +18,11 @@ import {
  * 照 `runTask()` 的判据抽成方法，供编辑控制器按可用性隐藏按钮
  * （[[Plan-20261005-111411]] §三 步骤 4）。
  */
-export function canDispatch(view: TaskViewHost, commandId: string): boolean {
-	const registry = (view.app as App & { commands?: CommandRegistryLike })
+export function canDispatch(
+	host: { app: App },
+	commandId: string,
+): boolean {
+	const registry = (host.app as App & { commands?: CommandRegistryLike })
 		.commands;
 	return Boolean(
 		registry?.commands &&

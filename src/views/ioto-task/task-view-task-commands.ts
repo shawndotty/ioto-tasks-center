@@ -3,7 +3,6 @@ import type { App } from 'obsidian';
 
 import { t } from '../../lang/helpter';
 import {
-	buildTasksSectionHeading,
 	buildTopLevelTaskLine,
 	findSectionAtLine,
 	findSectionByTitle,
@@ -24,10 +23,10 @@ import {
 } from '../../tasks-center/frontmatter-properties';
 import {
 	PRIMARY_SECTION_PROPERTY,
-	computeSectionEndInsertion,
 	readPrimarySectionTitle,
 	resolvePrimarySection,
 } from '../../tasks-center/primary-section';
+import { computeTaskBlockInsertion } from '../../tasks-center/task-insertion';
 import { sectionFoldKey } from './section-fold-key';
 import { persistSectionFolds } from './task-view-section-fold';
 import { shiftTrackedLines } from './task-view-filters';
@@ -270,12 +269,11 @@ export async function addTask(view: TaskViewHost): Promise<void> {
 }
 
 /**
- * 「添加任务」与「无锚点插入条目模板」共用的三段式落点：
- * 文件末条之后 → `任务` Section 段首 → 文末新建 `# 任务` 段。
+ * 「添加任务」与「无锚点插入条目模板」共用的落点（[[Plan-20261217-213823]] §4.2）：
+ * 主任务区命中 / 缺失 fail-open → 文件末条之后 → `任务` Section 段首 → 文末新建段。
  *
- * `buildNewLines(referenceLine)` 返回要追加的行（不含定位行本身）：既有的
- * 「添加任务」传「一条顶层空任务」，条目模板传模板展开后的多行。
- * 逐字保持原 `addTask` 的行为（[[Plan-20261006-225329]] §5.1）。
+ * 落点计算抽到共享纯函数 `computeTaskBlockInsertion`（Task View 与外部入口同口径），
+ * 这里只保留 view 侧适配：退出 zoom、先 `commitEdit`、折叠态展开、`runLineAction`、Notice。
  */
 export async function appendTaskBlock(
 	view: TaskViewHost,
@@ -297,129 +295,43 @@ export async function appendTaskBlock(
 	// 先落盘未提交正文，否则 runLineAction 里的 destroyActiveEditor 会丢弃它。
 	await view.commitEdit();
 
-	// ① 最高优先级：笔记标记了主任务区 → 落到该 Section 末尾
-	// （[[Plan-20261024-072014]] §4.1）。原三段落点一行不动，只在此前置分流。
-	const primary = resolvePrimarySection(view.data);
-	if (primary.status === 'ok') {
+	const plan = computeTaskBlockInsertion(view.data, buildNewLines('- '), {
+		tasksSectionTitle: t('view.iotoTaskView.tasksSectionTitle'),
+	});
+
+	if (plan.kind === 'primary-ok') {
 		// 折叠态不展开 → 新任务落进看不见的块，紧随的 beginEdit 打在隐藏卡上
-		const foldKey = sectionFoldKey(primary.section.level, primary.section.title);
-		if (view.collapsedSections.delete(foldKey)) {
-			persistSectionFolds(view);
+		const primary = resolvePrimarySection(view.data);
+		if (primary.status === 'ok') {
+			const foldKey = sectionFoldKey(
+				primary.section.level,
+				primary.section.title,
+			);
+			if (view.collapsedSections.delete(foldKey)) {
+				persistSectionFolds(view);
+			}
 		}
-		const plan = computeSectionEndInsertion(
-			view.data,
-			primary.section,
-			buildNewLines('- '),
-		);
-		await runLineAction(
-			view,
-			plan.line,
-			plan.originalLine,
-			() => plan.nextLines,
-			plan.nextEditLine,
-			{
-				animateRecentSwap: true,
-				caretOffset: options?.caretOffset,
-				dropFollowingLines: plan.dropFollowingLines,
-			},
-		);
-		return;
 	}
-	if (primary.status === 'missing') {
-		// fail-open：不清属性（自动清会静默吞掉用户意图），继续走原三段
+	if (plan.primaryMissingTitle !== undefined) {
+		// fail-open：不清属性（自动清会静默吞掉用户意图），继续走兜底落点
 		new Notice(
-			t('notice.iotoTaskView.primarySectionMissing', [primary.title]),
+			t('notice.iotoTaskView.primarySectionMissing', [
+				plan.primaryMissingTitle,
+			]),
 		);
-	}
-
-	const items = parseChecklistItems(view.data, { includeEmpty: true });
-	const last = items.length > 0 ? items[items.length - 1] : undefined;
-
-	if (last) {
-		// 文件级末条任务之后追加**顶层 0 级**任务。
-		// 落点跨过末条任务的续行，避免新任务插到续行之前（同 insertSibling）。
-		await runLineAction(
-			view,
-			last.line,
-			lineAt(view, last.line),
-			(raw) => [raw, ...buildNewLines(raw)],
-			last.line + 1 + countContinuationLines(view, last.line),
-			{
-				insertAfterContinuations: true,
-				animateRecentSwap: true,
-				caretOffset: options?.caretOffset,
-			},
-		);
-		return;
-	}
-
-	const section = findTasksSection(view);
-	if (section) {
-		// 无任务 → 在 `任务`/`Tasks` Section **段首**（标题行下一行）插入。
-		await runLineAction(
-			view,
-			section.startLine,
-			lineAt(view, section.startLine),
-			(heading) => [heading, ...buildNewLines('- ')],
-			section.startLine + 1,
-			{
-				animateRecentSwap: true,
-				caretOffset: options?.caretOffset,
-			},
-		);
-		return;
-	}
-
-	// 无 Section → 文末新建 `# 任务`（en `# Tasks`）再建任务。
-	// 裸标题只用于 findTasksSection 的精确匹配（见 :1471），写进笔记时必须补 `# `，
-	// 否则建出的是普通段落而非标题块。
-	const sectionTitle = buildTasksSectionHeading(
-		t('view.iotoTaskView.tasksSectionTitle'),
-	);
-	const lines = view.data.split('\n');
-	const lastIndex = lines.length - 1;
-	const lastLine = lines[lastIndex] ?? '';
-
-	if (view.data.length === 0) {
-		await runLineAction(
-			view,
-			0,
-			'',
-			() => [sectionTitle, ...buildNewLines('- ')],
-			1,
-			{
-				animateRecentSwap: true,
-				caretOffset: options?.caretOffset,
-			},
-		);
-		return;
-	}
-
-	if (lastLine.trim() === '') {
-		// 末行已是空行：直接复用为分隔，避免双空行。
-		await runLineAction(
-			view,
-			lastIndex,
-			lastLine,
-			() => ['', sectionTitle, ...buildNewLines('- ')],
-			lastIndex + 2,
-			{
-				animateRecentSwap: true,
-				caretOffset: options?.caretOffset,
-			},
-		);
-		return;
 	}
 
 	await runLineAction(
 		view,
-		lastIndex,
-		lastLine,
-		(raw) => [raw, '', sectionTitle, ...buildNewLines('- ')],
-		lastIndex + 3,
+		plan.edit.startLine,
+		plan.edit.originalLines[0] ?? '',
+		() => plan.edit.nextLines,
+		plan.newStartLine,
 		{
 			animateRecentSwap: true,
 			caretOffset: options?.caretOffset,
+			dropFollowingLines: plan.dropFollowingLines,
+			insertAfterContinuations: plan.insertAfterContinuations,
 		},
 	);
 }
