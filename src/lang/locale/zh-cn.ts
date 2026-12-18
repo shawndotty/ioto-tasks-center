@@ -883,6 +883,8 @@ const zhCN = {
 	'linkedTask.menu.useEntryTemplate': '基于选中文本使用条目模板',
 	'linkedTask.menu.changeBinding': '更换绑定任务',
 	'linkedTask.menu.unbind': '解除绑定',
+	'fileLink.menu.createTask': '基于文件链接创建任务',
+	'fileLink.menu.useEntryTemplate': '基于文件链接使用条目模板',
 	'modal.linkedTaskOverwrite.title': '覆盖绑定任务',
 	'modal.linkedTaskOverwrite.desc':
 		'此笔记当前绑定到 {0}，确定改为 {1} 吗？',
@@ -899,6 +901,8 @@ const zhCN = {
 	'notice.linkedTask.noEntryTemplate':
 		'该项目没有带提示变量的条目模板。请先给模板添加变量，或改用「创建任务」。',
 	'notice.linkedTask.noTaskFile': '没有可绑定的任务文件。',
+	'notice.linkedTask.fileLinkSelfTarget':
+		'不能基于当前任务笔记自身创建链接任务。',
 	'command.createTaskFromHeadingLink':
 		'基于标题链接在绑定任务中创建任务',
 	'command.insertEntryTemplateFromHeadingLink':

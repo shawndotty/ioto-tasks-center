@@ -269,6 +269,18 @@ Select text in a non-task note and run **Create task from selection in linked ta
 - Tasks previewed in the tasks center / priority matrix and task notes opened in a Markdown view do not count as open task views
 - These commands work only in editable Markdown views (source mode and live preview) and are hidden in reading mode or read-only views; on mobile the editor right-click menu is not available, use the command palette instead
 
+### File link context menu
+
+Right-click any single file in Obsidian's built-in file explorer (long-press on mobile) to get **Create task from file link** and **Use entry template from file link** in the menu.
+
+- Only appears when right-clicking / long-pressing a single file in the file explorer; tab right-click, internal link right-click, canvas right-click, folder right-click, and multi-select right-click are not included
+- The link is always a plain wikilink `[[linktext]]` (attachments such as images and PDFs do not get a `!` embed prefix) and is written to the currently active task note
+- The active task note is the current active file when it is a task note (Markdown view or `IOTOTask` view), or the task currently opened in the active tasks center / priority matrix leaf
+- When there is no active task note: exactly one open task view is used directly; several open task views open the task file picker (open files first and marked **Currently open**); no open task view opens the full picker. Fallback targets never write any binding property
+- Canceling or having no task file changes nothing; if the source file is the resolved target task note itself (self-reference), a notice is shown and nothing is written
+- The source file's content and frontmatter are never modified, and no `ioto-linked-task` binding property is written
+- Task line placement, entry template filtering, variable injection, and success notices match the selection / heading link / block link entries
+
 ## Settings Reference
 
 ### Basic settings

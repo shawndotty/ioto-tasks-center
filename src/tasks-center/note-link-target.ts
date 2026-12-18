@@ -60,6 +60,11 @@ export function buildBlockWikilink(linktext: string, blockId: string): string {
 	return `[[${linktext}#^${blockId}]]`;
 }
 
+/** 构造普通文件链接 wikilink（不嵌图、不加别名）。 */
+export function buildFileWikilink(linktext: string): string {
+	return `[[${linktext}]]`;
+}
+
 /** 生成 6 位小写 base36 Block ID；与已有集合冲突时重试。 */
 export function generateBlockId(
 	existingIds: ReadonlySet<string>,

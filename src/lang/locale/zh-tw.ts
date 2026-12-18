@@ -884,6 +884,8 @@ const zhTW = {
 	'linkedTask.menu.useEntryTemplate': '基於選中文字使用條目模板',
 	'linkedTask.menu.changeBinding': '更換綁定任務',
 	'linkedTask.menu.unbind': '解除綁定',
+	'fileLink.menu.createTask': '基於檔案連結建立任務',
+	'fileLink.menu.useEntryTemplate': '基於檔案連結使用條目模板',
 	'modal.linkedTaskOverwrite.title': '覆寫綁定任務',
 	'modal.linkedTaskOverwrite.desc':
 		'此筆記目前綁定到 {0}，確定改為 {1} 嗎？',
@@ -900,6 +902,8 @@ const zhTW = {
 	'notice.linkedTask.noEntryTemplate':
 		'該專案沒有帶提示變數的條目模板。請先給模板新增變數，或改用「建立任務」。',
 	'notice.linkedTask.noTaskFile': '沒有可綁定的任務檔案。',
+	'notice.linkedTask.fileLinkSelfTarget':
+		'不能基於目前任務筆記自身建立連結任務。',
 	'command.createTaskFromHeadingLink':
 		'基於標題連結在綁定任務中建立任務',
 	'command.insertEntryTemplateFromHeadingLink':

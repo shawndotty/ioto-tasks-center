@@ -9,6 +9,7 @@ const {
 	stripTrailingBlockId,
 	buildHeadingWikilink,
 	buildBlockWikilink,
+	buildFileWikilink,
 	generateBlockId,
 	shouldInsertBlockIdOnNewLine,
 	buildBlockIdSuffix,
@@ -79,6 +80,12 @@ test('buildBlockWikilink：生成 Block 引用链接', () => {
 		buildBlockWikilink('folder/Note', 'abc123'),
 		'[[folder/Note#^abc123]]',
 	);
+});
+
+test('buildFileWikilink：普通、带路径与附件 linktext 均生成普通链接', () => {
+	assert.equal(buildFileWikilink('Note'), '[[Note]]');
+	assert.equal(buildFileWikilink('folder/Note'), '[[folder/Note]]');
+	assert.equal(buildFileWikilink('附件/图片.png'), '[[附件/图片.png]]');
 });
 
 test('generateBlockId：6 位小写 base36', () => {

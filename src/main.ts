@@ -97,6 +97,13 @@ import {
 } from './tasks-center/note-link-actions';
 import { appendLinkedTaskEditorMenuItems } from './tasks-center/editor-context-menu';
 import {
+	appendFileLinkMenuItems,
+	executeFileLinkCommand,
+	resolveFileLinkMenuFile,
+	type FileLinkCommandContext,
+	type FileLinkCommandId,
+} from './tasks-center/file-link-actions';
+import {
 	LinkedTaskIconManager,
 	registerLinkedTaskIcon,
 } from './ui/linked-task-icon';
@@ -1258,6 +1265,7 @@ export default class IOTOTasksCenter extends Plugin {
 		this.registerFoldStoreMaintenance();
 		this.registerViewToggleEvents();
 		this.registerTaskNoteMenuEvent();
+		this.registerFileLinkMenuEvent();
 		// 非任务笔记 ↔ 任务文件绑定：自定义图标 + 标签页标题区图标管理器（[[Plan-20261217-213823]] §4.5）。
 		registerLinkedTaskIcon();
 		this.registerPopoutWorkspaceEvents();
@@ -2076,6 +2084,51 @@ export default class IOTOTasksCenter extends Plugin {
 			.finally(() => {
 				this.linkedTaskIconManager?.syncAll();
 			});
+	}
+
+	private runFileLinkCommand(
+		commandId: FileLinkCommandId,
+		context: FileLinkCommandContext,
+	): void {
+		void executeFileLinkCommand(commandId, {
+			...context,
+			extraWorkspaces: [...this.popoutWorkspaces],
+		})
+			.catch((error: unknown) => {
+				const message =
+					error instanceof Error ? error.message : String(error);
+				new Notice(message);
+			})
+			.finally(() => {
+				this.linkedTaskIconManager?.syncAll();
+			});
+	}
+
+	// 文件浏览器右键 / 移动端长按单个文件：基于文件链接创建任务或使用条目模板。
+	// 只认 `file-explorer-context-menu` 来源；文件夹与多选右键不在本入口范围内。
+	private registerFileLinkMenuEvent(): void {
+		this.registerEvent(
+			this.app.workspace.on('file-menu', (menu, file, source) => {
+				const sourceFile = resolveFileLinkMenuFile(file, source);
+				if (!sourceFile) {
+					return;
+				}
+				appendFileLinkMenuItems(menu, {
+					onRun: (commandId) => {
+						if (typeof menu.hide === 'function') {
+							menu.hide();
+						}
+						this.runFileLinkCommand(commandId, {
+							app: this.app,
+							sourceFile,
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						});
+					},
+				});
+			}),
+		);
 	}
 
 	private registerTaskNoteMenuEvent(): void {

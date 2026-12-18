@@ -968,6 +968,8 @@ const en = {
 	'linkedTask.menu.useEntryTemplate': 'Use entry template from selection',
 	'linkedTask.menu.changeBinding': 'Change linked task',
 	'linkedTask.menu.unbind': 'Unbind linked task',
+	'fileLink.menu.createTask': 'Create task from file link',
+	'fileLink.menu.useEntryTemplate': 'Use entry template from file link',
 	'modal.linkedTaskOverwrite.title': 'Replace linked task',
 	'modal.linkedTaskOverwrite.desc':
 		'This note is currently bound to {0}. Replace it with {1}?',
@@ -984,6 +986,8 @@ const en = {
 	'notice.linkedTask.noEntryTemplate':
 		'No entry template with prompt variables is available for this project. Add a variable to a template or use "Create task" instead.',
 	'notice.linkedTask.noTaskFile': 'No task file is available to bind.',
+	'notice.linkedTask.fileLinkSelfTarget':
+		'Cannot create a task that links to this task note itself.',
 	'command.createTaskFromHeadingLink':
 		'Create task from heading link in linked task file',
 	'command.insertEntryTemplateFromHeadingLink':
