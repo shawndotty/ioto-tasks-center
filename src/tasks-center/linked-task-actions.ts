@@ -428,6 +428,42 @@ export async function runInsertEntryTemplateFromLinkedText(
 	}
 }
 
+/**
+ * 解析并必要时建立绑定，返回目标任务文件。
+ * - 失效绑定：提示重新绑定，返回 null；
+ * - 未绑定：弹任务文件选择器，选中后一步绑定并直接返回该文件；
+ * - 取消 / 无候选：返回 null，零改动。
+ */
+export async function ensureLinkedTargetFile(
+	app: App,
+	sourceFile: TFile,
+	tasksRootPath: string,
+): Promise<TFile | null> {
+	const resolved = resolveLinkedTask(app, sourceFile, tasksRootPath);
+	if (resolved.status === 'ok') {
+		return resolved.file;
+	}
+	if (resolved.status === 'invalid') {
+		new Notice(t('notice.linkedTask.invalidBinding'));
+		return null;
+	}
+
+	const candidates = app.vault
+		.getMarkdownFiles()
+		.filter((file) => isTaskSwitchTargetFile(file, tasksRootPath));
+	if (candidates.length === 0) {
+		new Notice(t('notice.linkedTask.noTaskFile'));
+		return null;
+	}
+	const picked = await pickTaskFile(app, candidates);
+	if (!picked) {
+		return null;
+	}
+	await bindSourceNoteToTask(app, sourceFile, picked);
+	new Notice(t('notice.linkedTask.bound', [picked.basename]));
+	return picked;
+}
+
 /** R3：基于选区在绑定任务文件中创建顶层任务。 */
 export async function runCreateTaskFromLinkedSelection(
 	options: LinkedTaskCommandContext,
@@ -438,13 +474,16 @@ export async function runCreateTaskFromLinkedSelection(
 		return;
 	}
 
-	const resolved = resolveLinkedTask(app, sourceFile, tasksRootPath);
-	if (resolved.status !== 'ok') {
-		new Notice(t('notice.linkedTask.invalidBinding'));
+	const targetFile = await ensureLinkedTargetFile(
+		app,
+		sourceFile,
+		tasksRootPath,
+	);
+	if (targetFile === null) {
 		return;
 	}
 
-	await runCreateTaskFromLinkedText(app, resolved.file, normalized);
+	await runCreateTaskFromLinkedText(app, targetFile, normalized);
 }
 
 /** R4：基于选区在绑定任务文件中用条目模板创建任务条目。 */
@@ -457,15 +496,18 @@ export async function runInsertEntryTemplateFromLinkedSelection(
 		return;
 	}
 
-	const resolved = resolveLinkedTask(app, sourceFile, tasksRootPath);
-	if (resolved.status !== 'ok') {
-		new Notice(t('notice.linkedTask.invalidBinding'));
+	const targetFile = await ensureLinkedTargetFile(
+		app,
+		sourceFile,
+		tasksRootPath,
+	);
+	if (targetFile === null) {
 		return;
 	}
 
 	await runInsertEntryTemplateFromLinkedText(
 		app,
-		resolved.file,
+		targetFile,
 		normalized,
 		entryTemplateConfig,
 	);

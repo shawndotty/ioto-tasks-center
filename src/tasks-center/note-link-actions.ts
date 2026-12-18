@@ -19,8 +19,7 @@ import {
 import { t } from '../lang/helpter';
 import { ConfirmModal } from '../ui/confirmModal';
 import {
-	bindSourceNoteToTask,
-	pickTaskFile,
+	ensureLinkedTargetFile,
 	resolveLinkedTask,
 	runCreateTaskFromLinkedText,
 	runInsertEntryTemplateFromLinkedText,
@@ -34,7 +33,6 @@ import {
 	sanitizeHeadingForLink,
 	stripTrailingBlockId,
 } from './note-link-target';
-import { isTaskSwitchTargetFile } from './task-note-menu';
 import type { EntryTemplateConfig } from './task-entry-template';
 
 export type NoteLinkSource = 'heading' | 'block';
@@ -383,42 +381,6 @@ export function appendNoteLinkMenuItems(
 				),
 			),
 	);
-}
-
-/**
- * 解析并必要时建立绑定，返回目标任务文件。
- * - 失效绑定：提示重新绑定，返回 null；
- * - 未绑定：弹任务文件选择器，选中后一步绑定并直接返回该文件；
- * - 取消 / 无候选：返回 null，零改动。
- */
-export async function ensureLinkedTargetFile(
-	app: App,
-	sourceFile: TFile,
-	tasksRootPath: string,
-): Promise<TFile | null> {
-	const resolved = resolveLinkedTask(app, sourceFile, tasksRootPath);
-	if (resolved.status === 'ok') {
-		return resolved.file;
-	}
-	if (resolved.status === 'invalid') {
-		new Notice(t('notice.linkedTask.invalidBinding'));
-		return null;
-	}
-
-	const candidates = app.vault
-		.getMarkdownFiles()
-		.filter((file) => isTaskSwitchTargetFile(file, tasksRootPath));
-	if (candidates.length === 0) {
-		new Notice(t('notice.linkedTask.noTaskFile'));
-		return null;
-	}
-	const picked = await pickTaskFile(app, candidates);
-	if (!picked) {
-		return null;
-	}
-	await bindSourceNoteToTask(app, sourceFile, picked);
-	new Notice(t('notice.linkedTask.bound', [picked.basename]));
-	return picked;
 }
 
 async function confirmDuplicateHeading(

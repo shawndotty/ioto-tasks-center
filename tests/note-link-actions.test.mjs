@@ -21,7 +21,11 @@ const {
 	runNoteLinkAction,
 } = await jiti.import('../src/tasks-center/note-link-actions.ts');
 const {
+	appendLinkedTaskEditorMenuItems,
+} = await jiti.import('../src/tasks-center/editor-context-menu.ts');
+const {
 	canBindLinkedTaskFile,
+	executeLinkedTaskCommand,
 	runCreateTaskFromLinkedSelection,
 	runInsertEntryTemplateFromLinkedSelection,
 } = await jiti.import('../src/tasks-center/linked-task-actions.ts');
@@ -1177,4 +1181,160 @@ test('命令门控只读：定位与分类不产生任何写盘或补写', () =>
 	assert.equal(h.editor.state.replaceCalls.length, 0);
 	assert.equal(h.calls.processFrontMatter.length, 0);
 	assert.equal(h.calls.vaultProcess.length, 0);
+});
+
+test('选区入口：unbound → 选择器选中后绑定并继续创建任务', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({ binding: 'unbound', files });
+	files.push(h.targetFile);
+
+	const pending = runCreateTaskFromLinkedSelection({
+		app: h.app,
+		sourceFile: h.sourceFile,
+		selection: '  选中   文本  ',
+		tasksRootPath: h.tasksRootPath,
+		entryTemplateConfig: { enabled: false, templates: [] },
+	});
+	await pickFromModal(h.targetFile);
+	await pending;
+
+	assert.deepEqual(h.calls.processFrontMatter, [h.sourceFile.path]);
+	assert.match(h.getTaskContent(), /- \[ \] 选中 文本/);
+	assert.ok(
+		noticeInstances.some((notice) =>
+			notice.message.includes(h.targetFile.basename),
+		),
+	);
+});
+
+test('选区入口：unbound → 使用条目模板时先绑定再写模板结果', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({ binding: 'unbound', files });
+	files.push(h.targetFile);
+
+	const pending = runInsertEntryTemplateFromLinkedSelection({
+		app: h.app,
+		sourceFile: h.sourceFile,
+		selection: '选中内容',
+		tasksRootPath: h.tasksRootPath,
+		entryTemplateConfig: {
+			enabled: true,
+			templates: [
+				{
+					id: 't1',
+					name: '单变量',
+					content: '- [ ] 处理 {{topic:默认}}',
+					projects: [],
+				},
+			],
+		},
+	});
+	await pickFromModal(h.targetFile);
+	await pending;
+
+	assert.deepEqual(h.calls.processFrontMatter, [h.sourceFile.path]);
+	assert.match(h.getTaskContent(), /- \[ \] 处理 选中内容/);
+});
+
+test('选区入口：unbound 取消 → 源笔记与任务文件零写入', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({ binding: 'unbound', files });
+	files.push(h.targetFile);
+
+	const pending = runCreateTaskFromLinkedSelection({
+		app: h.app,
+		sourceFile: h.sourceFile,
+		selection: '选中内容',
+		tasksRootPath: h.tasksRootPath,
+		entryTemplateConfig: { enabled: false, templates: [] },
+	});
+	await pickFromModal(null);
+	await pending;
+
+	assert.equal(h.calls.processFrontMatter.length, 0);
+	assert.equal(h.calls.vaultProcess.length, 0);
+	assert.equal(noticeInstances.length, 0);
+});
+
+test('选区入口：unbound 且无可用任务文件 → 提示且零写入', async () => {
+	resetObservers();
+	const h = makeHarness({ binding: 'unbound', files: [] });
+	await runCreateTaskFromLinkedSelection({
+		app: h.app,
+		sourceFile: h.sourceFile,
+		selection: '选中内容',
+		tasksRootPath: h.tasksRootPath,
+		entryTemplateConfig: { enabled: false, templates: [] },
+	});
+	assert.equal(fuzzyInstances.length, 0);
+	assert.equal(h.calls.processFrontMatter.length, 0);
+	assert.equal(h.calls.vaultProcess.length, 0);
+	assert.ok(
+		noticeInstances.some((notice) =>
+			/No task file|没有可绑定的任务文件/.test(notice.message),
+		),
+	);
+});
+
+test('编辑器右键选区项：点击走 executeLinkedTaskCommand 全链路并派发动作占位符', async () => {
+	resetObservers();
+	const events = [];
+	const h = makeHarness({
+		lines: ['## 标题', '', '段落'],
+		cursorLine: 0,
+		commands: {
+			commands: { 'cmd.a': { id: 'cmd.a' } },
+			executeCommandById(commandId) {
+				events.push(`exec:${commandId}`);
+				return true;
+			},
+		},
+	});
+	h.editor.getSelection = () => '  选中   内容  ';
+
+	const menu = new Menu();
+	const pending = [];
+	appendLinkedTaskEditorMenuItems(menu, {
+		app: h.app,
+		file: h.sourceFile,
+		editor: h.editor,
+		tasksRootPath: h.tasksRootPath,
+		handlers: {
+			onRunSelection: (commandId, selection) => {
+				pending.push(
+					executeLinkedTaskCommand(
+						commandId,
+						makeContext(h, {
+							selection,
+							entryTemplateConfig: {
+								enabled: true,
+								templates: [
+									{
+										id: 't-action',
+										name: '动作',
+										content:
+											'- [ ] {{topic}}\n{{command:cmd.a}}',
+										projects: [],
+									},
+								],
+							},
+						}),
+					),
+				);
+			},
+			onRunNoteLink: () => {
+				throw new Error('有选区时不应走标题 / 区块分支');
+			},
+		},
+	});
+	assert.equal(menu.items.length, 2);
+	menu.items[1].click();
+	await Promise.all(pending);
+	await new Promise((resolve) => setTimeout(resolve, 20));
+
+	assert.deepEqual(events, ['exec:cmd.a']);
+	assert.match(h.getTaskContent(), /- \[ \] 选中 内容/);
 });

@@ -222,6 +222,8 @@ The plugin currently exposes these commands:
 - **Use entry template from heading link in linked task file**
 - **Create task from block link in linked task file**
 - **Use entry template from block link in linked task file**
+- **Create task from selection in linked task file**
+- **Use entry template from selection in linked task file**
 
 The convert-to-subtask command:
 
@@ -250,6 +252,16 @@ Place the cursor on a heading line or inside a block of a non-task note and run 
 - If the note has several headings with the same name, a confirmation dialog asks to add a block ID to the current heading (reusing one already present) and use a block link instead; canceling changes nothing
 - If the note is not bound yet, the task file picker opens and binds the note in one step before continuing; canceling the picker, having no task file, or an invalid binding changes nothing (an invalid binding shows a re-bind notice)
 - These commands work only in editable Markdown views (source mode and live preview) and are hidden in reading mode or read-only views; on mobile they are available from the command palette only
+
+### Selection commands
+
+Select text in a non-task note and run **Create task from selection in linked task file** or **Use entry template from selection in linked task file**; the same actions are also available from the tab icon menu. On desktop, the editor right-click menu shows **Create task from selection** / **Use entry template from selection** whenever there is a non-empty selection in an editable Markdown view.
+
+- Multi-line selections fold into a single line (line breaks become spaces, whitespace is collapsed, edges are trimmed) before writing
+- `Create task ...` writes the selected text as the task line body; `Use entry template ...` passes it as the input text to the entry template (one prompt variable is filled automatically, multiple prompt variables open the variable dialog without prefilling, zero candidates shows a notice)
+- The editor right-click menu gives priority to the selection: with a non-empty selection only the two selection items appear; with no selection (or a whitespace-only selection) the heading / block link items appear as before
+- If the note is not bound yet, the task file picker opens and binds the note in one step before continuing; canceling the picker, having no task file, or an invalid binding changes nothing (an invalid binding shows a re-bind notice)
+- These commands work only in editable Markdown views (source mode and live preview) and are hidden in reading mode or read-only views; on mobile the editor right-click menu is not available, use the command palette instead
 
 ## Settings Reference
 

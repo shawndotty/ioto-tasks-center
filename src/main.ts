@@ -90,12 +90,12 @@ import {
 	type LinkedTaskCommandId,
 } from './tasks-center/linked-task-actions';
 import {
-	appendNoteLinkMenuItems,
 	executeNoteLinkCommand,
 	resolveCursorNoteLinkKind,
 	type NoteLinkCommandContext,
 	type NoteLinkCommandId,
 } from './tasks-center/note-link-actions';
+import { appendLinkedTaskEditorMenuItems } from './tasks-center/editor-context-menu';
 import {
 	LinkedTaskIconManager,
 	registerLinkedTaskIcon,
@@ -1276,35 +1276,41 @@ export default class IOTOTasksCenter extends Plugin {
 		});
 		linkedTaskIconManager.registerEvents(this);
 		this.linkedTaskIconManager = linkedTaskIconManager;
-		// 编辑器右键菜单：按光标所在标题行 / Block 追加标题链接或区块链接两项
+		// 编辑器右键菜单：有非空选区时追加选区两项（[[Plan-20261218-104521]]），
+		// 无选区时按光标所在标题行 / Block 追加标题链接或区块链接两项
 		// （[[Plan-20261218-102324]] §4.4）；移动端仅提供命令面板入口。
 		this.registerEvent(
 			this.app.workspace.on('editor-menu', (menu, editor, view) => {
 				const file = view.file;
-				if (
-					!canBindLinkedTaskFile(file, this.settings.tasksRootPath)
-				) {
+				if (!file) {
 					return;
 				}
-				const kind = resolveCursorNoteLinkKind(
-					this.app,
+				appendLinkedTaskEditorMenuItems(menu, {
+					app: this.app,
 					file,
 					editor,
-				);
-				if (kind === null) {
-					return;
-				}
-				appendNoteLinkMenuItems(menu, {
-					kind,
-					onRun: (commandId) => {
-						this.runNoteLinkCommand(commandId, {
-							app: this.app,
-							sourceFile: file,
-							editor,
-							tasksRootPath: this.settings.tasksRootPath,
-							entryTemplateConfig:
-								this.settings.entryTemplateConfig,
-						});
+					tasksRootPath: this.settings.tasksRootPath,
+					handlers: {
+						onRunSelection: (commandId, selection) => {
+							this.runLinkedTaskCommand(commandId, {
+								app: this.app,
+								sourceFile: file,
+								selection,
+								tasksRootPath: this.settings.tasksRootPath,
+								entryTemplateConfig:
+									this.settings.entryTemplateConfig,
+							});
+						},
+						onRunNoteLink: (commandId) => {
+							this.runNoteLinkCommand(commandId, {
+								app: this.app,
+								sourceFile: file,
+								editor,
+								tasksRootPath: this.settings.tasksRootPath,
+								entryTemplateConfig:
+									this.settings.entryTemplateConfig,
+							});
+						},
 					},
 				});
 			}),
