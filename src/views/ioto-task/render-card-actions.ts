@@ -77,7 +77,7 @@ function renderCardActionButtons(
 
 	if (editing.insertProjectNote) {
 		createCardActionButton(containerEl, {
-			icon: 'graph-hub',
+			icon: 'git-fork',
 			label: t('view.iotoTaskView.cardActions.insertProjectNote'),
 			action: 'insert-project-note',
 			onClick: () => editing.insertProjectNote?.(line),
