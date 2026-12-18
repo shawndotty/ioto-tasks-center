@@ -9347,3 +9347,18 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 .view-action.ioto-linked-task-indicator.is-hidden {
 	display: none;
 }
+
+/* 绑定任务选择器：当前打开的任务项与徽标 */
+.ioto-task-picker__item--open {
+	font-weight: 600;
+}
+.ioto-task-picker__badge {
+	margin-inline-start: 8px;
+	padding: 0 6px;
+	border: 1px solid var(--interactive-accent);
+	border-radius: var(--radius-s);
+	background-color: var(--background-secondary-alt);
+	color: var(--text-accent);
+	font-size: var(--font-ui-smaller);
+	white-space: nowrap;
+}

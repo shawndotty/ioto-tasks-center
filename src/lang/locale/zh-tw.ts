@@ -888,7 +888,9 @@ const zhTW = {
 	'modal.linkedTaskOverwrite.desc':
 		'此筆記目前綁定到 {0}，確定改為 {1} 嗎？',
 	'modal.linkedTaskPicker.placeholder': '選擇要綁定的任務檔案',
+	'modal.linkedTaskPicker.currentOpenBadge': '目前開啟',
 	'notice.linkedTask.bound': '已綁定到任務檔案：{0}',
+	'notice.linkedTask.autoBound': '已自動綁定到目前開啟的任務視圖：{0}',
 	'notice.linkedTask.alreadyBound': '目前綁定到該任務檔案：{0}',
 	'notice.linkedTask.unbound': '已解除任務綁定',
 	'notice.linkedTask.invalidBinding':

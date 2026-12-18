@@ -7,7 +7,13 @@
  *   失效绑定视为未绑定、不自动清属性。
  */
 
-import { MarkdownView, Notice, TFile, type App } from 'obsidian';
+import {
+	MarkdownView,
+	Notice,
+	TFile,
+	type App,
+	type Workspace,
+} from 'obsidian';
 
 import { t } from '../lang/helpter';
 import { ConfirmModal } from '../ui/confirmModal';
@@ -23,6 +29,10 @@ import {
 	normalizeLinkedTaskSelection,
 	parseLinkedTaskPropertyValue,
 } from './linked-task';
+import {
+	collectOpenTaskViewFiles,
+	orderTaskCandidates,
+} from './open-task-views';
 import {
 	collectLinkedEntryTemplates,
 	resolveLinkedTemplateValues,
@@ -58,6 +68,18 @@ export interface LinkedTaskCommandContext {
 	selection: string;
 	tasksRootPath: string;
 	entryTemplateConfig: EntryTemplateConfig;
+	extraWorkspaces?: readonly Workspace[];
+}
+
+export interface LinkedTargetResolution {
+	file: TFile;
+	/** 自动绑定尚未落盘时的提交回调；已绑定 / 手动选择为 null。 */
+	commitBind: (() => Promise<void>) | null;
+}
+
+export interface LinkedTextWriteOptions {
+	/** 真正写任务前执行（用于延迟提交自动绑定）。 */
+	beforeWrite?: () => Promise<void>;
 }
 
 /** 当前文件能否作为「非任务笔记」绑定源：md 且不在任务根下。 */
@@ -167,12 +189,17 @@ export function canUnbindLinkedTask(
 }
 
 /** 打开任务文件选择器，返回选中的任务文件（取消返回 null）。 */
-export function pickTaskFile(app: App, files: readonly TFile[]): Promise<TFile | null> {
+export function pickTaskFile(
+	app: App,
+	files: readonly TFile[],
+	options?: { openPaths?: ReadonlySet<string> },
+): Promise<TFile | null> {
 	return new Promise((resolve) => {
 		let picked: TFile | null = null;
 		const modal = new TaskPickerModal(app, {
 			files,
 			placeholder: t('modal.linkedTaskPicker.placeholder'),
+			openPaths: options?.openPaths,
 			onChoose: (file) => {
 				picked = file;
 			},
@@ -191,6 +218,7 @@ export async function runBindLinkedTaskCommand(
 	app: App,
 	sourceFile: TFile,
 	tasksRootPath: string,
+	options?: { extraWorkspaces?: readonly Workspace[] },
 ): Promise<void> {
 	const candidates = app.vault
 		.getMarkdownFiles()
@@ -200,7 +228,25 @@ export async function runBindLinkedTaskCommand(
 		return;
 	}
 
-	const picked = await pickTaskFile(app, candidates);
+	const openFiles = collectOpenTaskViewFiles(app, {
+		tasksRootPath,
+		sourcePath: sourceFile.path,
+		extraWorkspaces: options?.extraWorkspaces,
+	});
+	const openPaths = new Set(openFiles.map((file) => file.path));
+	const ordered =
+		openFiles.length > 0
+			? orderTaskCandidates(
+					candidates,
+					openFiles.map((file) => file.path),
+				)
+			: candidates;
+
+	const picked = await pickTaskFile(
+		app,
+		ordered,
+		openPaths.size > 0 ? { openPaths } : undefined,
+	);
 	if (!picked) {
 		return;
 	}
@@ -315,12 +361,14 @@ export async function runCreateTaskFromLinkedText(
 	app: App,
 	targetFile: TFile,
 	text: string,
+	options?: LinkedTextWriteOptions,
 ): Promise<void> {
 	const input = text.trim();
 	if (input.length === 0) {
 		return;
 	}
 
+	await options?.beforeWrite?.();
 	const newLines = [buildTopLevelTaskLine('- ', input)];
 	const plan = await insertTaskLinesIntoFile(app, targetFile, newLines);
 	notifyPrimaryMissing(plan);
@@ -336,6 +384,7 @@ export async function runInsertEntryTemplateFromLinkedText(
 	targetFile: TFile,
 	text: string,
 	entryTemplateConfig: EntryTemplateConfig,
+	options?: LinkedTextWriteOptions,
 ): Promise<void> {
 	const input = text.trim();
 	if (input.length === 0) {
@@ -416,6 +465,7 @@ export async function runInsertEntryTemplateFromLinkedText(
 		return;
 	}
 
+	await options?.beforeWrite?.();
 	const plan = await insertTaskLinesIntoFile(app, targetFile, built.lines);
 	notifyPrimaryMissing(plan);
 	new Notice(t('notice.linkedTask.entryCreated', [targetFile.basename]));
@@ -429,23 +479,46 @@ export async function runInsertEntryTemplateFromLinkedText(
 }
 
 /**
- * 解析并必要时建立绑定，返回目标任务文件。
+ * 解析并必要时建立绑定，返回目标任务文件与延迟提交回调。
  * - 失效绑定：提示重新绑定，返回 null；
- * - 未绑定：弹任务文件选择器，选中后一步绑定并直接返回该文件；
+ * - 未绑定 + 恰好 1 个打开的任务视图：自动绑定，commitBind 延后到真正写任务前提交；
+ * - 未绑定 + ≥2 个打开的任务视图：选择器置顶并标记打开项，选中后立即绑定；
+ * - 未绑定 + 0 个打开视图：与现状一致，弹完整选择器；
  * - 取消 / 无候选：返回 null，零改动。
  */
 export async function ensureLinkedTargetFile(
 	app: App,
 	sourceFile: TFile,
 	tasksRootPath: string,
-): Promise<TFile | null> {
+	options?: { extraWorkspaces?: readonly Workspace[] },
+): Promise<LinkedTargetResolution | null> {
 	const resolved = resolveLinkedTask(app, sourceFile, tasksRootPath);
 	if (resolved.status === 'ok') {
-		return resolved.file;
+		return { file: resolved.file, commitBind: null };
 	}
 	if (resolved.status === 'invalid') {
 		new Notice(t('notice.linkedTask.invalidBinding'));
 		return null;
+	}
+
+	const openFiles = collectOpenTaskViewFiles(app, {
+		tasksRootPath,
+		sourcePath: sourceFile.path,
+		extraWorkspaces: options?.extraWorkspaces,
+	});
+	if (openFiles.length === 1) {
+		const target = openFiles[0];
+		if (target) {
+			return {
+				file: target,
+				commitBind: async () => {
+					await bindSourceNoteToTask(app, sourceFile, target);
+					new Notice(
+						t('notice.linkedTask.autoBound', [target.basename]),
+					);
+				},
+			};
+		}
 	}
 
 	const candidates = app.vault
@@ -455,13 +528,24 @@ export async function ensureLinkedTargetFile(
 		new Notice(t('notice.linkedTask.noTaskFile'));
 		return null;
 	}
-	const picked = await pickTaskFile(app, candidates);
+
+	let picked: TFile | null;
+	if (openFiles.length >= 2) {
+		const openPaths = new Set(openFiles.map((file) => file.path));
+		const ordered = orderTaskCandidates(
+			candidates,
+			openFiles.map((file) => file.path),
+		);
+		picked = await pickTaskFile(app, ordered, { openPaths });
+	} else {
+		picked = await pickTaskFile(app, candidates);
+	}
 	if (!picked) {
 		return null;
 	}
 	await bindSourceNoteToTask(app, sourceFile, picked);
 	new Notice(t('notice.linkedTask.bound', [picked.basename]));
-	return picked;
+	return { file: picked, commitBind: null };
 }
 
 /** R3：基于选区在绑定任务文件中创建顶层任务。 */
@@ -474,16 +558,22 @@ export async function runCreateTaskFromLinkedSelection(
 		return;
 	}
 
-	const targetFile = await ensureLinkedTargetFile(
+	const resolution = await ensureLinkedTargetFile(
 		app,
 		sourceFile,
 		tasksRootPath,
+		{ extraWorkspaces: options.extraWorkspaces },
 	);
-	if (targetFile === null) {
+	if (resolution === null) {
 		return;
 	}
 
-	await runCreateTaskFromLinkedText(app, targetFile, normalized);
+	await runCreateTaskFromLinkedText(
+		app,
+		resolution.file,
+		normalized,
+		resolution.commitBind ? { beforeWrite: resolution.commitBind } : undefined,
+	);
 }
 
 /** R4：基于选区在绑定任务文件中用条目模板创建任务条目。 */
@@ -496,20 +586,22 @@ export async function runInsertEntryTemplateFromLinkedSelection(
 		return;
 	}
 
-	const targetFile = await ensureLinkedTargetFile(
+	const resolution = await ensureLinkedTargetFile(
 		app,
 		sourceFile,
 		tasksRootPath,
+		{ extraWorkspaces: options.extraWorkspaces },
 	);
-	if (targetFile === null) {
+	if (resolution === null) {
 		return;
 	}
 
 	await runInsertEntryTemplateFromLinkedText(
 		app,
-		targetFile,
+		resolution.file,
 		normalized,
 		entryTemplateConfig,
+		resolution.commitBind ? { beforeWrite: resolution.commitBind } : undefined,
 	);
 }
 
@@ -524,6 +616,7 @@ export async function executeLinkedTaskCommand(
 				context.app,
 				context.sourceFile,
 				context.tasksRootPath,
+				{ extraWorkspaces: context.extraWorkspaces },
 			);
 			return;
 		case 'itc-unbind-linked-task':

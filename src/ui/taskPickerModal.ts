@@ -8,7 +8,9 @@
  */
 
 import { FuzzySuggestModal } from 'obsidian';
-import type { App, TFile } from 'obsidian';
+import type { App, FuzzyMatch, TFile } from 'obsidian';
+
+import { t } from '../lang/helpter';
 
 export interface TaskPickerModalOptions {
 	/** 已过滤好的候选（按 vault 顺序，不做二次排序，与 moveTaskFileModal 一致）。 */
@@ -17,18 +19,22 @@ export interface TaskPickerModalOptions {
 	onChoose: (file: TFile) => void;
 	/** 关窗时机（含选中路径）：把焦点还回触发按钮。 */
 	onClosed?: () => void;
+	/** 当前打开的任务文件路径：命中项加徽标与高亮类名。 */
+	openPaths?: ReadonlySet<string>;
 }
 
 export class TaskPickerModal extends FuzzySuggestModal<TFile> {
 	private readonly files: readonly TFile[];
 	private readonly onChoose: (file: TFile) => void;
 	private readonly onClosed: (() => void) | undefined;
+	private readonly openPaths: ReadonlySet<string> | undefined;
 
 	constructor(app: App, options: TaskPickerModalOptions) {
 		super(app);
 		this.files = options.files;
 		this.onChoose = options.onChoose;
 		this.onClosed = options.onClosed;
+		this.openPaths = options.openPaths;
 		this.setPlaceholder(options.placeholder);
 	}
 
@@ -38,6 +44,18 @@ export class TaskPickerModal extends FuzzySuggestModal<TFile> {
 
 	getItemText(file: TFile): string {
 		return file.path;
+	}
+
+	renderSuggestion(item: FuzzyMatch<TFile>, el: HTMLElement): void {
+		super.renderSuggestion(item, el);
+		if (!this.openPaths?.has(item.item.path)) {
+			return;
+		}
+		el.addClass('ioto-task-picker__item--open');
+		el.createSpan({
+			cls: 'ioto-task-picker__badge',
+			text: t('modal.linkedTaskPicker.currentOpenBadge'),
+		});
 	}
 
 	onChooseItem(file: TFile): void {

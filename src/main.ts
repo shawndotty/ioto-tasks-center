@@ -219,6 +219,8 @@ export default class IOTOTasksCenter extends Plugin {
 	private unloaded = false;
 	/** 非任务笔记 ↔ 任务文件绑定：标签页标题区图标管理器（[[Plan-20261217-213823]] §4.5）。 */
 	private linkedTaskIconManager: LinkedTaskIconManager | null = null;
+	/** 非任务笔记 ↔ 任务文件绑定：popout 等主工作区之外的工作区集合。 */
+	private readonly popoutWorkspaces = new Set<Workspace>();
 	/** 解析缓存持久化接线（[[Plan-20261127-142715]] §P0-1-3）。 */
 	private taskFileCacheShardPath: string | null = null;
 	private taskFileCacheFlushTimer: number | null = null;
@@ -1258,6 +1260,7 @@ export default class IOTOTasksCenter extends Plugin {
 		this.registerTaskNoteMenuEvent();
 		// 非任务笔记 ↔ 任务文件绑定：自定义图标 + 标签页标题区图标管理器（[[Plan-20261217-213823]] §4.5）。
 		registerLinkedTaskIcon();
+		this.registerPopoutWorkspaceEvents();
 		const linkedTaskIconManager = new LinkedTaskIconManager({
 			app: this.app,
 			getTasksRootPath: () => this.settings.tasksRootPath,
@@ -2014,13 +2017,39 @@ export default class IOTOTasksCenter extends Plugin {
 		return separatorIndex > 0 ? rest.slice(0, separatorIndex) : null;
 	}
 
+	private registerPopoutWorkspaceEvents(): void {
+		this.registerEvent(
+			this.app.workspace.on('window-open', (win) => {
+				const workspace = (
+					win as WorkspaceWindow & { workspace?: Workspace }
+				).workspace;
+				if (workspace) {
+					this.popoutWorkspaces.add(workspace);
+				}
+			}),
+		);
+		this.registerEvent(
+			this.app.workspace.on('window-close', (win) => {
+				const workspace = (
+					win as WorkspaceWindow & { workspace?: Workspace }
+				).workspace;
+				if (workspace) {
+					this.popoutWorkspaces.delete(workspace);
+				}
+			}),
+		);
+	}
+
 	// 让用户在文件列表右键、标签页右键、笔记标题栏 ⋯ 菜单以及内部链接右键中，
 	// 直接给任务笔记设置核心任务与优先级，无需回到任务中心。
 	private runLinkedTaskCommand(
 		commandId: LinkedTaskCommandId,
 		context: LinkedTaskCommandContext,
 	): void {
-		void executeLinkedTaskCommand(commandId, context)
+		void executeLinkedTaskCommand(commandId, {
+			...context,
+			extraWorkspaces: [...this.popoutWorkspaces],
+		})
 			.catch((error: unknown) => {
 				const message =
 					error instanceof Error ? error.message : String(error);
@@ -2035,7 +2064,10 @@ export default class IOTOTasksCenter extends Plugin {
 		commandId: NoteLinkCommandId,
 		context: NoteLinkCommandContext,
 	): void {
-		void executeNoteLinkCommand(commandId, context)
+		void executeNoteLinkCommand(commandId, {
+			...context,
+			extraWorkspaces: [...this.popoutWorkspaces],
+		})
 			.catch((error: unknown) => {
 				const message =
 					error instanceof Error ? error.message : String(error);

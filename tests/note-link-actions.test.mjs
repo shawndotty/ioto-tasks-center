@@ -33,11 +33,13 @@ const {
 const noticeInstances = (globalThis.__iotoNoticeInstances ??= []);
 const fuzzyInstances = (globalThis.__iotoFuzzyPickerInstances ??= []);
 const buttonInstances = (globalThis.__iotoButtonInstances ??= []);
+const modalInstances = (globalThis.__iotoModalInstances ??= []);
 
 function resetObservers() {
 	noticeInstances.length = 0;
 	fuzzyInstances.length = 0;
 	buttonInstances.length = 0;
+	modalInstances.length = 0;
 }
 
 function pos(line, endLine = line) {
@@ -113,6 +115,8 @@ function makeHarness(options = {}) {
 		processFrontMatter: [],
 		vaultProcess: [],
 		vaultRead: [],
+		frontmatterWrites: [],
+		events: [],
 	};
 	const cache = options.cache ?? {};
 	const frontmatterLinks =
@@ -155,9 +159,11 @@ function makeHarness(options = {}) {
 					before,
 					after,
 				});
+				calls.events.push('write');
 				return after;
 			},
-			getAbstractFileByPath: () => null,
+			getAbstractFileByPath: (path) =>
+				files.find((file) => file.path === path) ?? null,
 			cachedRead: async () => '',
 		},
 		metadataCache: {
@@ -175,9 +181,21 @@ function makeHarness(options = {}) {
 				calls.processFrontMatter.push(file.path);
 				const frontmatter = {};
 				fn(frontmatter);
+				calls.frontmatterWrites.push({
+					path: file.path,
+					frontmatter: { ...frontmatter },
+				});
+				calls.events.push('bind');
 			},
 		},
-		workspace: { iterateAllLeaves() {} },
+		workspace: {
+			activeLeaf: options.activeLeaf ?? null,
+			iterateAllLeaves: (callback) => {
+				for (const leaf of options.openLeaves ?? []) {
+					callback(leaf);
+				}
+			},
+		},
 		commands: options.commands ?? {
 			commands: {},
 			executeCommandById: () => true,
@@ -1337,4 +1355,517 @@ test('编辑器右键选区项：点击走 executeLinkedTaskCommand 全链路并
 
 	assert.deepEqual(events, ['exec:cmd.a']);
 	assert.match(h.getTaskContent(), /- \[ \] 选中 内容/);
+});
+
+// ---- 绑定任务流程优化（[[Plan-20261218-112024]]）----
+
+const TARGET_PATH = '3-任务/项目A/任务-甲.md';
+const SOURCE_PATH = '1-输入/源笔记.md';
+
+function openTaskLeaf(path, parent) {
+	return {
+		parent,
+		view: {
+			getViewType: () => 'IOTOTask',
+			file: { path },
+		},
+		getViewState: () => ({
+			type: 'IOTOTask',
+			state: { file: path },
+		}),
+	};
+}
+
+function openMarkdownLeaf(path, parent) {
+	return {
+		parent,
+		view: {
+			getViewType: () => 'markdown',
+			file: { path },
+		},
+		getViewState: () => ({ type: 'markdown', state: { file: path } }),
+	};
+}
+
+function fakeElement() {
+	return {
+		classes: [],
+		children: [],
+		addClass(cls) {
+			this.classes.push(cls);
+		},
+		createSpan(options) {
+			this.children.push({ cls: options?.cls, text: options?.text });
+			return this;
+		},
+	};
+}
+
+function firstNoticeIndex(pattern) {
+	return noticeInstances.findIndex((notice) =>
+		pattern.test(notice.message),
+	);
+}
+
+test('自动绑定：选区恰好 1 个打开任务视图 → 不弹选择器、绑定并写入任务', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({
+		binding: 'unbound',
+		files,
+		openLeaves: [openTaskLeaf(TARGET_PATH)],
+	});
+	files.push(h.targetFile);
+
+	await runCreateTaskFromLinkedSelection({
+		app: h.app,
+		sourceFile: h.sourceFile,
+		selection: '  选中   文本  ',
+		tasksRootPath: h.tasksRootPath,
+		entryTemplateConfig: { enabled: false, templates: [] },
+	});
+
+	assert.equal(fuzzyInstances.length, 0);
+	assert.deepEqual(h.calls.processFrontMatter, [h.sourceFile.path]);
+	assert.equal(
+		h.calls.frontmatterWrites[0].frontmatter['ioto-linked-task'],
+		'[[任务-甲]]',
+	);
+	assert.match(h.getTaskContent(), /- \[ \] 选中 文本/);
+	const autoIndex = firstNoticeIndex(/Auto-bound|自动绑定/);
+	const createdIndex = firstNoticeIndex(/Created task|中创建任务/);
+	assert.ok(autoIndex >= 0, '应出现自动绑定 Notice');
+	assert.ok(
+		noticeInstances[autoIndex].message.includes(h.targetFile.basename),
+	);
+	assert.ok(createdIndex > autoIndex, '自动绑定 Notice 应先于创建任务 Notice');
+});
+
+test('自动绑定：标题链接路径恰好 1 个打开任务视图 → 不弹选择器并写入链接任务', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({
+		lines: ['## 标题'],
+		cursorLine: 0,
+		cache: {
+			headings: [heading('标题', 0)],
+			sections: [section('heading', 0)],
+			blocks: {},
+		},
+		binding: 'unbound',
+		files,
+		openLeaves: [openTaskLeaf(TARGET_PATH)],
+	});
+	files.push(h.targetFile);
+
+	await executeNoteLinkCommand(
+		'itc-create-task-from-heading-link',
+		makeContext(h),
+	);
+
+	assert.equal(fuzzyInstances.length, 0);
+	assert.deepEqual(h.calls.processFrontMatter, [h.sourceFile.path]);
+	assert.match(h.getTaskContent(), /- \[ \] \[\[源笔记#标题\]\]/);
+	assert.ok(firstNoticeIndex(/Auto-bound|自动绑定/) >= 0);
+});
+
+test('自动绑定：Block 链接 + 条目模板 → 不弹选择器，补写块 ID 并写入模板结果', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({
+		lines: ['段落'],
+		cursorLine: 0,
+		cache: {
+			sections: [section('paragraph', 0)],
+			blocks: {},
+		},
+		binding: 'unbound',
+		files,
+		openLeaves: [openTaskLeaf(TARGET_PATH)],
+	});
+	files.push(h.targetFile);
+
+	await executeNoteLinkCommand(
+		'itc-insert-entry-template-from-block-link',
+		makeContext(h, {
+			entryTemplateConfig: {
+				enabled: true,
+				templates: [
+					{
+						id: 't1',
+						name: '单变量',
+						content: '- [ ] 处理 {{topic:默认}}',
+						projects: [],
+					},
+				],
+			},
+		}),
+	);
+
+	assert.equal(fuzzyInstances.length, 0);
+	assert.equal(h.calls.processFrontMatter.length, 1);
+	assert.equal(h.editor.state.replaceCalls.length, 1);
+	assert.match(h.getTaskContent(), /- \[ \] 处理 \[\[源笔记#\^/);
+	assert.ok(firstNoticeIndex(/Auto-bound|自动绑定/) >= 0);
+});
+
+test('自动绑定：同一任务文件在多个叶打开去重为 1 个 → 仍自动绑定', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({
+		binding: 'unbound',
+		files,
+		openLeaves: [
+			openTaskLeaf(TARGET_PATH, {}),
+			openTaskLeaf(TARGET_PATH, {}),
+		],
+	});
+	files.push(h.targetFile);
+
+	await runCreateTaskFromLinkedSelection({
+		app: h.app,
+		sourceFile: h.sourceFile,
+		selection: '内容',
+		tasksRootPath: h.tasksRootPath,
+		entryTemplateConfig: { enabled: false, templates: [] },
+	});
+
+	assert.equal(fuzzyInstances.length, 0);
+	assert.deepEqual(h.calls.processFrontMatter, [h.sourceFile.path]);
+	assert.match(h.getTaskContent(), /- \[ \] 内容/);
+});
+
+test('多视图：≥2 个打开任务视图 → 选择器置顶打开项并带徽标，取消零写入', async () => {
+	resetObservers();
+	const sameGroup = {};
+	const otherGroup = {};
+	const otherFile = new TFile('3-任务/项目A/任务-乙.md');
+	const thirdFile = new TFile('3-任务/项目B/任务-丙.md');
+	const files = [];
+	const h = makeHarness({
+		binding: 'unbound',
+		files,
+		activeLeaf: openMarkdownLeaf(SOURCE_PATH, sameGroup),
+		openLeaves: [
+			openTaskLeaf(TARGET_PATH, sameGroup),
+			openTaskLeaf(otherFile.path, otherGroup),
+		],
+	});
+	files.push(h.targetFile, otherFile, thirdFile);
+
+	const pending = runCreateTaskFromLinkedSelection({
+		app: h.app,
+		sourceFile: h.sourceFile,
+		selection: '内容',
+		tasksRootPath: h.tasksRootPath,
+		entryTemplateConfig: { enabled: false, templates: [] },
+	});
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	const modal = fuzzyInstances[fuzzyInstances.length - 1];
+	assert.ok(modal, '应已打开任务文件选择器');
+	assert.deepEqual(
+		modal.getItems().map((file) => file.path),
+		[TARGET_PATH, otherFile.path, thirdFile.path],
+	);
+
+	const openEl = fakeElement();
+	modal.renderSuggestion({ item: h.targetFile }, openEl);
+	assert.deepEqual(openEl.classes, ['ioto-task-picker__item--open']);
+	assert.equal(openEl.children[0]?.cls, 'ioto-task-picker__badge');
+
+	const closedEl = fakeElement();
+	modal.renderSuggestion({ item: thirdFile }, closedEl);
+	assert.deepEqual(closedEl.classes, []);
+	assert.equal(closedEl.children.length, 0);
+
+	modal.close();
+	await pending;
+	assert.equal(h.calls.processFrontMatter.length, 0);
+	assert.equal(h.calls.vaultProcess.length, 0);
+});
+
+test('失效绑定：即使只打开一个任务视图 → 不自动绑定、不弹选择器、提示重新绑定', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({
+		binding: 'invalid',
+		files,
+		openLeaves: [openTaskLeaf(TARGET_PATH)],
+	});
+	files.push(h.targetFile);
+
+	await runCreateTaskFromLinkedSelection({
+		app: h.app,
+		sourceFile: h.sourceFile,
+		selection: '内容',
+		tasksRootPath: h.tasksRootPath,
+		entryTemplateConfig: { enabled: false, templates: [] },
+	});
+
+	assert.equal(fuzzyInstances.length, 0);
+	assert.equal(h.calls.processFrontMatter.length, 0);
+	assert.equal(h.calls.vaultProcess.length, 0);
+	assert.ok(firstNoticeIndex(/unavailable|不可用/) >= 0);
+});
+
+test('显式绑定：只打开 1 个任务视图仍弹选择器并标记，选中后才绑定', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({
+		binding: 'unbound',
+		files,
+		openLeaves: [openTaskLeaf(TARGET_PATH)],
+	});
+	files.push(h.targetFile);
+
+	const pending = executeLinkedTaskCommand(
+		'itc-bind-linked-task',
+		makeContext(h),
+	);
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	assert.equal(fuzzyInstances.length, 1);
+	assert.equal(h.calls.processFrontMatter.length, 0, '未选择前不应自动绑定');
+	const modal = fuzzyInstances[fuzzyInstances.length - 1];
+	assert.deepEqual(
+		modal.getItems().map((file) => file.path),
+		[TARGET_PATH],
+	);
+	const el = fakeElement();
+	modal.renderSuggestion({ item: h.targetFile }, el);
+	assert.deepEqual(el.classes, ['ioto-task-picker__item--open']);
+	modal.close();
+	modal.onChooseItem(h.targetFile);
+	await pending;
+
+	assert.deepEqual(h.calls.processFrontMatter, [h.sourceFile.path]);
+	assert.ok(firstNoticeIndex(/Bound to task file|已绑定到任务文件/) >= 0);
+});
+
+test('显式绑定：已绑定到同一任务 → alreadyBound 提示且不重复写盘', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({
+		binding: 'bound',
+		files,
+		openLeaves: [openTaskLeaf(TARGET_PATH)],
+	});
+	files.push(h.targetFile);
+
+	const pending = executeLinkedTaskCommand(
+		'itc-bind-linked-task',
+		makeContext(h),
+	);
+	await pickFromModal(h.targetFile);
+	await pending;
+
+	assert.equal(h.calls.processFrontMatter.length, 0);
+	assert.ok(
+		firstNoticeIndex(/Already bound|当前已绑定到该任务文件/) >= 0,
+	);
+});
+
+test('显式绑定：覆盖其他任务需二次确认，取消零写入、确认才写入绑定', async () => {
+	resetObservers();
+	const otherFile = new TFile('3-任务/项目A/任务-乙.md');
+	const files = [];
+	const h = makeHarness({ binding: 'bound', files });
+	files.push(h.targetFile, otherFile);
+
+	const cancelRun = executeLinkedTaskCommand(
+		'itc-bind-linked-task',
+		makeContext(h),
+	);
+	await pickFromModal(otherFile);
+	await answerConfirm(false);
+	await cancelRun;
+	assert.equal(h.calls.processFrontMatter.length, 0);
+
+	const confirmRun = executeLinkedTaskCommand(
+		'itc-bind-linked-task',
+		makeContext(h),
+	);
+	await pickFromModal(otherFile);
+	await answerConfirm(true);
+	await confirmRun;
+	assert.deepEqual(h.calls.processFrontMatter, [h.sourceFile.path]);
+	assert.equal(
+		h.calls.frontmatterWrites[0].frontmatter['ioto-linked-task'],
+		'[[任务-乙]]',
+	);
+});
+
+test('延迟落盘：自动绑定 + 条目模板未配置 → 零写入且无自动绑定 Notice', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({
+		binding: 'unbound',
+		files,
+		openLeaves: [openTaskLeaf(TARGET_PATH)],
+	});
+	files.push(h.targetFile);
+
+	await runInsertEntryTemplateFromLinkedSelection({
+		app: h.app,
+		sourceFile: h.sourceFile,
+		selection: '选中内容',
+		tasksRootPath: h.tasksRootPath,
+		entryTemplateConfig: { enabled: false, templates: [] },
+	});
+
+	assert.equal(h.calls.processFrontMatter.length, 0);
+	assert.equal(h.calls.vaultProcess.length, 0);
+	assert.equal(firstNoticeIndex(/Auto-bound|自动绑定/), -1);
+	assert.ok(
+		firstNoticeIndex(/disabled or not configured|未启用或未配置/) >= 0,
+	);
+});
+
+test('延迟落盘：自动绑定 + 无提示变量候选 → 零写入且无自动绑定 Notice', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({
+		binding: 'unbound',
+		files,
+		openLeaves: [openTaskLeaf(TARGET_PATH)],
+	});
+	files.push(h.targetFile);
+
+	await runInsertEntryTemplateFromLinkedSelection({
+		app: h.app,
+		sourceFile: h.sourceFile,
+		selection: '选中内容',
+		tasksRootPath: h.tasksRootPath,
+		entryTemplateConfig: {
+			enabled: true,
+			templates: [
+				{
+					id: 'no-var',
+					name: '无变量',
+					content: '- [ ] 纯任务',
+					projects: [],
+				},
+			],
+		},
+	});
+
+	assert.equal(h.calls.processFrontMatter.length, 0);
+	assert.equal(h.calls.vaultProcess.length, 0);
+	assert.equal(firstNoticeIndex(/Auto-bound|自动绑定/), -1);
+	assert.ok(firstNoticeIndex(/No entry template|没有带提示变量/) >= 0);
+});
+
+test('延迟落盘：自动绑定 + 模板选择弹窗取消 → 零写入且无自动绑定 Notice', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({
+		binding: 'unbound',
+		files,
+		openLeaves: [openTaskLeaf(TARGET_PATH)],
+	});
+	files.push(h.targetFile);
+
+	const pending = runInsertEntryTemplateFromLinkedSelection({
+		app: h.app,
+		sourceFile: h.sourceFile,
+		selection: '选中内容',
+		tasksRootPath: h.tasksRootPath,
+		entryTemplateConfig: {
+			enabled: true,
+			templates: [
+				{
+					id: 't1',
+					name: '模板甲',
+					content: '- [ ] {{topic}}',
+					projects: [],
+				},
+				{
+					id: 't2',
+					name: '模板乙',
+					content: '- [ ] {{topic2}}',
+					projects: [],
+				},
+			],
+		},
+	});
+	await new Promise((resolve) => setTimeout(resolve, 0));
+	const modal = modalInstances[modalInstances.length - 1];
+	assert.ok(modal, '应已打开模板选择弹窗');
+	modal.close();
+	await pending;
+
+	assert.equal(h.calls.processFrontMatter.length, 0);
+	assert.equal(h.calls.vaultProcess.length, 0);
+	assert.equal(firstNoticeIndex(/Auto-bound|自动绑定/), -1);
+});
+
+test('延迟落盘：自动绑定 + 变量弹窗取消 → 零写入且无自动绑定 Notice', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({
+		binding: 'unbound',
+		files,
+		openLeaves: [openTaskLeaf(TARGET_PATH)],
+	});
+	files.push(h.targetFile);
+
+	const pending = runInsertEntryTemplateFromLinkedSelection({
+		app: h.app,
+		sourceFile: h.sourceFile,
+		selection: '选中内容',
+		tasksRootPath: h.tasksRootPath,
+		entryTemplateConfig: {
+			enabled: true,
+			templates: [
+				{
+					id: 't2',
+					name: '双变量',
+					content: '- [ ] {{a}} / {{b}}',
+					projects: [],
+				},
+			],
+		},
+	});
+	await answerConfirm(false);
+	await pending;
+
+	assert.equal(h.calls.processFrontMatter.length, 0);
+	assert.equal(h.calls.vaultProcess.length, 0);
+	assert.equal(firstNoticeIndex(/Auto-bound|自动绑定/), -1);
+});
+
+test('延迟落盘：自动绑定 + 条目模板成功 → 先提交绑定再写任务', async () => {
+	resetObservers();
+	const files = [];
+	const h = makeHarness({
+		binding: 'unbound',
+		files,
+		openLeaves: [openTaskLeaf(TARGET_PATH)],
+	});
+	files.push(h.targetFile);
+
+	await runInsertEntryTemplateFromLinkedSelection({
+		app: h.app,
+		sourceFile: h.sourceFile,
+		selection: '选中内容',
+		tasksRootPath: h.tasksRootPath,
+		entryTemplateConfig: {
+			enabled: true,
+			templates: [
+				{
+					id: 't1',
+					name: '单变量',
+					content: '- [ ] 处理 {{topic:默认}}',
+					projects: [],
+				},
+			],
+		},
+	});
+
+	assert.deepEqual(h.calls.events, ['bind', 'write']);
+	assert.deepEqual(h.calls.processFrontMatter, [h.sourceFile.path]);
+	assert.match(h.getTaskContent(), /- \[ \] 处理 选中内容/);
+	const autoIndex = firstNoticeIndex(/Auto-bound|自动绑定/);
+	const entryIndex = firstNoticeIndex(/Created task entry|中创建任务条目/);
+	assert.ok(autoIndex >= 0);
+	assert.ok(entryIndex > autoIndex);
 });

@@ -250,7 +250,10 @@ Place the cursor on a heading line or inside a block of a non-task note and run 
 - `Create task ...` writes the link itself as the task line body; `Use entry template ...` passes the link string as the input text to the entry template (one prompt variable is filled automatically, multiple prompt variables open the variable dialog without prefilling, zero candidates shows a notice)
 - When the target block has no block ID, one is appended to the block end (` ^id`, or `\n\n^id` for blockquotes, code blocks, tables, comments, and footnotes) with a single editor change that can be undone with `Cmd/Ctrl+Z`; existing block IDs in the buffer or metadata cache are reused without modifying the note
 - If the note has several headings with the same name, a confirmation dialog asks to add a block ID to the current heading (reusing one already present) and use a block link instead; canceling changes nothing
-- If the note is not bound yet, the task file picker opens and binds the note in one step before continuing; canceling the picker, having no task file, or an invalid binding changes nothing (an invalid binding shows a re-bind notice)
+- If the note is not bound yet: when exactly one task view (`IOTOTask`) is open, the note is bound to that task automatically and a notice names the target file, without opening the picker; when several task views are open (or none), the task file picker opens. Open task files are listed first and marked **Currently open**; typing a search query reverts to fuzzy relevance order while keeping the badge
+- The same task file open in several tabs counts as one target; an explicit **Bind to task file** / **Change linked task** always opens the picker and never auto-binds
+- Canceling, having no task file, or an invalid binding changes nothing (an invalid binding shows a re-bind notice); auto-bound frontmatter is only written after template validation, selection and variable collection succeed
+- Tasks previewed in the tasks center / priority matrix and task notes opened in a Markdown view do not count as open task views
 - These commands work only in editable Markdown views (source mode and live preview) and are hidden in reading mode or read-only views; on mobile they are available from the command palette only
 
 ### Selection commands
@@ -260,7 +263,10 @@ Select text in a non-task note and run **Create task from selection in linked ta
 - Multi-line selections fold into a single line (line breaks become spaces, whitespace is collapsed, edges are trimmed) before writing
 - `Create task ...` writes the selected text as the task line body; `Use entry template ...` passes it as the input text to the entry template (one prompt variable is filled automatically, multiple prompt variables open the variable dialog without prefilling, zero candidates shows a notice)
 - The editor right-click menu gives priority to the selection: with a non-empty selection only the two selection items appear; with no selection (or a whitespace-only selection) the heading / block link items appear as before
-- If the note is not bound yet, the task file picker opens and binds the note in one step before continuing; canceling the picker, having no task file, or an invalid binding changes nothing (an invalid binding shows a re-bind notice)
+- If the note is not bound yet: when exactly one task view (`IOTOTask`) is open, the note is bound to that task automatically and a notice names the target file, without opening the picker; when several task views are open (or none), the task file picker opens. Open task files are listed first and marked **Currently open**; typing a search query reverts to fuzzy relevance order while keeping the badge
+- The same task file open in several tabs counts as one target; an explicit **Bind to task file** / **Change linked task** always opens the picker and never auto-binds
+- Canceling, having no task file, or an invalid binding changes nothing (an invalid binding shows a re-bind notice); auto-bound frontmatter is only written after template validation, selection and variable collection succeed
+- Tasks previewed in the tasks center / priority matrix and task notes opened in a Markdown view do not count as open task views
 - These commands work only in editable Markdown views (source mode and live preview) and are hidden in reading mode or read-only views; on mobile the editor right-click menu is not available, use the command palette instead
 
 ## Settings Reference

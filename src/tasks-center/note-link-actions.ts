@@ -14,6 +14,7 @@ import {
 	type Editor,
 	type Menu,
 	type TFile,
+	type Workspace,
 } from 'obsidian';
 
 import { t } from '../lang/helpter';
@@ -49,6 +50,7 @@ export interface NoteLinkCommandContext {
 	editor: Editor;
 	tasksRootPath: string;
 	entryTemplateConfig: EntryTemplateConfig;
+	extraWorkspaces?: readonly Workspace[];
 }
 
 export interface HeadingCursorTarget {
@@ -525,14 +527,16 @@ export async function runNoteLinkAction(
 		return;
 	}
 
-	const targetFile = await ensureLinkedTargetFile(
+	const resolution = await ensureLinkedTargetFile(
 		app,
 		sourceFile,
 		tasksRootPath,
+		{ extraWorkspaces: context.extraWorkspaces },
 	);
-	if (targetFile === null) {
+	if (resolution === null) {
 		return;
 	}
+	const targetFile = resolution.file;
 
 	const linktext = app.metadataCache.fileToLinktext(
 		sourceFile,
@@ -565,14 +569,23 @@ export async function runNoteLinkAction(
 		link = buildHeadingWikilink(linktext, target.heading);
 	}
 
+	const writeOptions = resolution.commitBind
+		? { beforeWrite: resolution.commitBind }
+		: undefined;
 	if (output === 'create-task') {
-		await runCreateTaskFromLinkedText(app, targetFile, link);
+		await runCreateTaskFromLinkedText(
+			app,
+			targetFile,
+			link,
+			writeOptions,
+		);
 	} else {
 		await runInsertEntryTemplateFromLinkedText(
 			app,
 			targetFile,
 			link,
 			entryTemplateConfig,
+			writeOptions,
 		);
 	}
 }

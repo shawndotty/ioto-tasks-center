@@ -972,7 +972,9 @@ const en = {
 	'modal.linkedTaskOverwrite.desc':
 		'This note is currently bound to {0}. Replace it with {1}?',
 	'modal.linkedTaskPicker.placeholder': 'Select a task file to bind',
+	'modal.linkedTaskPicker.currentOpenBadge': 'Currently open',
 	'notice.linkedTask.bound': 'Bound to task file: {0}',
+	'notice.linkedTask.autoBound': 'Auto-bound to the open task view: {0}',
 	'notice.linkedTask.alreadyBound': 'Already bound to this task file: {0}',
 	'notice.linkedTask.unbound': 'Unbound linked task',
 	'notice.linkedTask.invalidBinding':

@@ -887,7 +887,9 @@ const zhCN = {
 	'modal.linkedTaskOverwrite.desc':
 		'此笔记当前绑定到 {0}，确定改为 {1} 吗？',
 	'modal.linkedTaskPicker.placeholder': '选择要绑定的任务文件',
+	'modal.linkedTaskPicker.currentOpenBadge': '当前打开',
 	'notice.linkedTask.bound': '已绑定到任务文件：{0}',
+	'notice.linkedTask.autoBound': '已自动绑定到当前打开的任务视图：{0}',
 	'notice.linkedTask.alreadyBound': '当前已绑定到该任务文件：{0}',
 	'notice.linkedTask.unbound': '已解除任务绑定',
 	'notice.linkedTask.invalidBinding':

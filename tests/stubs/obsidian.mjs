@@ -164,7 +164,11 @@ class FakeElement {
 	createSpan() {
 		return new FakeElement();
 	}
+	addEventListener() {}
 }
+
+// 记录每个 Modal 实例，供「取消弹窗」路径的测试取到本次打开的模态。
+const modalInstances = (globalThis.__iotoModalInstances ??= []);
 
 export class Modal {
 	constructor(app) {
@@ -172,6 +176,7 @@ export class Modal {
 		this.contentEl = new FakeElement();
 		this.titleEl = new FakeElement();
 		this.modalEl = new FakeElement();
+		modalInstances.push(this);
 	}
 	open() {
 		this.isOpen = true;
@@ -268,6 +273,7 @@ export class FuzzySuggestModal extends SuggestModal {
 		fuzzyPickerInstances.push(this);
 	}
 	setPlaceholder() {}
+	renderSuggestion() {}
 }
 export class PluginSettingTab {
 	constructor(app, plugin) {
