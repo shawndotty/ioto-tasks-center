@@ -25,7 +25,8 @@ import { renderControlBadges } from './render-control-badges';
  * 容器不存在时按卡片结构新建，保证编辑器存活、正文不丢、滚动位置不动。
  *
  * 左右分栏见 [[Plan-20261005-111411]] §三 步骤 2：`options.editing` 上是否挂
- * `insertOutgoingLink` / `editItemControls` 决定左栏按钮是否出现（缺省=隐藏）。
+ * `insertOutgoingLink` / `insertProjectNote` / `editItemControls` 决定左栏按钮是否
+ * 出现（缺省=隐藏）。
  */
 export function renderCardActions(
 	cardEl: HTMLElement,
@@ -52,8 +53,9 @@ export function renderCardActions(
 }
 
 /**
- * 渲染左栏图标按钮：出链、条目控制、放大（顺序固定，[[Plan-20261005-111411]] Q6），
- * 末尾追加删除（放大右侧，[[Plan-20261009-072524]] §三 步骤 1）。
+ * 渲染左栏图标按钮：出链 → 项目笔记 → 条目控制 → 润色 → 放大 → 删除
+ * （顺序固定，[[Plan-20261005-111411]] Q6；项目笔记紧邻出链右侧，
+ * [[Plan-20261218-194002]] 步骤 4）。
  * 只在编辑控制器提供了对应回调时才渲染——即 `supportsInlineEdit()` 为真且
  * 目标命令已注册（Q5：只读 / ioto-settings 未启用时隐藏按钮）。
  */
@@ -70,6 +72,15 @@ function renderCardActionButtons(
 			action: 'insert-outgoing-link',
 			// 闭包内 `?.` 兜底：方法存在性在渲染时已判定，此处只为满足窄化
 			onClick: () => editing.insertOutgoingLink?.(line),
+		});
+	}
+
+	if (editing.insertProjectNote) {
+		createCardActionButton(containerEl, {
+			icon: 'graph-hub',
+			label: t('view.iotoTaskView.cardActions.insertProjectNote'),
+			action: 'insert-project-note',
+			onClick: () => editing.insertProjectNote?.(line),
 		});
 	}
 

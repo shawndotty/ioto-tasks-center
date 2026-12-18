@@ -24,6 +24,7 @@ import { attachNoteContextMenu } from './task-view-note-context-menu';
 import {
 	EDIT_ITEM_CONTROLS_COMMAND_ID,
 	INSERT_OUTGOING_LINK_COMMAND_ID,
+	INSERT_PROJECT_NOTE_COMMAND_ID,
 } from './task-view-constants';
 import { queryCard } from './task-view-helpers';
 import { resolvePolishCapability } from './task-polish-capability';
@@ -363,7 +364,7 @@ export async function reloadFromVault(view: TaskViewHost): Promise<void> {
 
 /**
  * 卡片动作区编辑控制器（渲染层通过回调调用）。读实时 `view.xxx` 值；
- * 两个 ioto-settings 命令按钮仅在「支持内联编辑」+「命令已注册」时注入。
+ * 各 ioto-settings 命令按钮仅在「支持内联编辑」+「该命令已注册」时独立注入。
  */
 export function buildEditingController(view: TaskViewHost): TaskNoteEditing {
 	// 箭头函数读实时值，供下面的 getter 转发（不写 `const self = this`）
@@ -379,6 +380,7 @@ export function buildEditingController(view: TaskViewHost): TaskNoteEditing {
 	// 缺省即渲染层隐藏按钮（Q5：只读 / ioto-settings 未启用 → 隐藏）。
 	const inlineEdit = view.supportsInlineEdit();
 	const canInsertLink = view.canDispatch(INSERT_OUTGOING_LINK_COMMAND_ID);
+	const canInsertProjectNote = view.canDispatch(INSERT_PROJECT_NOTE_COMMAND_ID);
 	const canEditControls = view.canDispatch(EDIT_ITEM_CONTROLS_COMMAND_ID);
 	// 润色走跨插件委托（ioto-settings 的 API 通道）：探测一次，能力缺失即隐藏按钮。
 	const polishCapability = resolvePolishCapability(view.app);
@@ -460,6 +462,15 @@ export function buildEditingController(view: TaskViewHost): TaskNoteEditing {
 			? {
 					insertOutgoingLink: () =>
 						view.dispatchCommand(INSERT_OUTGOING_LINK_COMMAND_ID),
+				}
+			: {}),
+		// 与出链同构：派发前不 commitEdit（命令读 activeEditor?.editor 与 getActiveFile()，
+		// 需内联编辑态存活；按钮已由 embedded-editor 捕获阶段保焦）。
+		// 各按钮独立按自身命令 canDispatch 判定：旧版 ioto-settings 缺该命令时按钮隐藏。
+		...(inlineEdit && canInsertProjectNote
+			? {
+					insertProjectNote: () =>
+						view.dispatchCommand(INSERT_PROJECT_NOTE_COMMAND_ID),
 				}
 			: {}),
 		...(inlineEdit && canEditControls

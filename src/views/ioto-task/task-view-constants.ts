@@ -32,14 +32,19 @@ export const RUN_TASK_COMMAND_ID = 'ioto-settings:ioto-run-task';
 export const INSERT_OUTGOING_LINK_COMMAND_ID =
 	'ioto-settings:ioto-insert-outgoing-link';
 
+/** 卡片动作区「插入项目笔记」按钮派发的命令 ID（[[Plan-20261218-194002]] 步骤 1）。 */
+export const INSERT_PROJECT_NOTE_COMMAND_ID =
+	'ioto-settings:ioto-insert-project-note';
+
 /** 卡片动作区「编辑条目控制」按钮派发的命令 ID（同上）。 */
 export const EDIT_ITEM_CONTROLS_COMMAND_ID = 'ioto-settings:ioto-edit-item-controls';
 
 /**
  * 命令就绪补偿轮询间隔（[[Research-20261008-122828]] 方案 A）。
  *
- * ioto-settings 在 `onload` 后固定延迟 1s 才注册上述两条命令；视图若落在这 1s
- * 窗口内渲染，前两个动作按钮会因命令缺位而不被创建，且此后不重绘就一直残缺。
+ * ioto-settings 在 `onload` 后固定延迟 1s 才注册上述基础卡片动作命令
+ * （插入出链 / 编辑条目控制）；视图若落在这 1s 窗口内渲染，前两个动作按钮会因
+ * 命令缺位而不被创建，且此后不重绘就一直残缺。
  */
 export const COMMAND_READINESS_POLL_MS = 120;
 

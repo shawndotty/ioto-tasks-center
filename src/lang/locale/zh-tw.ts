@@ -1081,6 +1081,7 @@ const zhTW = {
 	'view.iotoTaskView.badge.pinHint':
 		'「顯示最近任務」下始終保留，不佔最近 N 條配額',
 	'view.iotoTaskView.cardActions.insertOutgoingLink': '插入出鏈',
+	'view.iotoTaskView.cardActions.insertProjectNote': '插入專案筆記',
 	'view.iotoTaskView.cardActions.editItemControls': '編輯條目控制',
 	'view.iotoTaskView.cardActions.zoomIn': '放大',
 	'view.iotoTaskView.cardActions.zoomOut': '退出放大',

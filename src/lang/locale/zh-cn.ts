@@ -1080,6 +1080,7 @@ const zhCN = {
 	'view.iotoTaskView.badge.pinHint':
 		'「显示最近任务」下始终保留，不占最近 N 条配额',
 	'view.iotoTaskView.cardActions.insertOutgoingLink': '插入出链',
+	'view.iotoTaskView.cardActions.insertProjectNote': '插入项目笔记',
 	'view.iotoTaskView.cardActions.editItemControls': '编辑条目控制',
 	'view.iotoTaskView.cardActions.zoomIn': '放大',
 	'view.iotoTaskView.cardActions.zoomOut': '退出放大',

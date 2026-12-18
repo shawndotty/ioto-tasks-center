@@ -29,6 +29,18 @@ export const ITEM_CONTROL_PANEL_SELECTOR = '.ioto-item-control-modal .modal';
  */
 export const TASK_OUTLINK_POPOVER_SELECTOR = '.ioto-outgoing-link-modal';
 
+/**
+ * 「插入项目笔记」候选建议器根节点：ioto-settings 的 `modalClass` 常量
+ * （`.ioto-project-note-modal`）→ 该选择器即弹窗本体（[[Plan-20261218-194002]] 步骤 3）。
+ */
+export const TASK_PROJECT_NOTE_POPOVER_SELECTOR = '.ioto-project-note-modal';
+
+/**
+ * 缺 `Project` 时先出现的项目名输入弹窗（标准居中 Modal）：
+ * 仅作两段式阶段信号，**不锚定**（保持核心居中样式）。
+ */
+export const TASK_PROJECT_NOTE_INPUT_SELECTOR = '.ioto-input-modal';
+
 /** 条目控制面板比视口还高时挂上的内部滚动类（规则见 styles.css）。 */
 const ITEM_CONTROL_SCROLL_CLASS = 'ioto-item-control-modal--fit-scroll';
 
@@ -179,6 +191,45 @@ export function fitAnchoredPopup(o: AnchoredPopupOptions): boolean {
 const MOUNT_WAIT_LIMIT_MS = 3000;
 
 /**
+ * 两段式弹窗里「项目名输入弹窗关闭 → 候选弹窗挂载」的宽限期：
+ * 覆盖 `await processFrontMatter` 异步写回后的挂载间隙；期内无候选弹窗即判取消分支。
+ */
+const PROJECT_INPUT_CLOSE_GRACE_MS = 3000;
+
+/** 「插入项目笔记」两段式过程的观察阶段（纯判据，见 `resolveProjectNoteAnchorStage`）。 */
+export type ProjectNoteAnchorStage =
+	| 'anchor' // 候选弹窗已出现 → 锚定并清理
+	| 'wait' // 继续观察
+	| 'cleanup'; // 取消 / 超时 → 断开观察者
+
+/**
+ * 纯阶段判据：由当前 DOM 与计时状态决定「插入项目笔记」的弹窗观察走向。
+ *
+ * - 候选弹窗出现 → `anchor`（无论是否经过输入弹窗）；
+ * - 输入弹窗存在 → `wait`（用户输入期间不设上限）；
+ * - 输入弹窗关闭后：宽限期内 `wait`（覆盖 `processFrontMatter` 写回间隙），过期 `cleanup`（取消分支）；
+ * - 从未见过输入弹窗：初始等待超时 `cleanup`（命令提前 return / 仅 Notice），未过期 `wait`。
+ */
+export function resolveProjectNoteAnchorStage(input: {
+	hasProjectModal: boolean;
+	hasInputModal: boolean;
+	seenInputModal: boolean;
+	initialExpired: boolean;
+	postInputExpired: boolean;
+}): ProjectNoteAnchorStage {
+	if (input.hasProjectModal) {
+		return 'anchor';
+	}
+	if (input.hasInputModal) {
+		return 'wait';
+	}
+	if (input.seenInputModal) {
+		return input.postInputExpired ? 'cleanup' : 'wait';
+	}
+	return input.initialExpired ? 'cleanup' : 'wait';
+}
+
+/**
  * 弹窗不一定在命令同步段内创建：条目控制 `openForActiveLine()` 会先 `await buildContext()`
  * （内部 `await vault.read` + 解析），之后才 `new Modal(...).open()`。
  * 因此 `setTimeout(0)` / 单次 rAF 都会早于弹窗建 DOM（[[Research-20261003-171720]] §二）。
@@ -263,6 +314,31 @@ export function fitItemControlPanelWhenMounted(
 }
 
 /**
+ * 卡片动作区弹窗的共用锚定辅助：环境判定 → 手机端跳过（S4）→ 等挂载后再定位。
+ * 出链与项目笔记的候选建议器共用同一套「同源几何」（下方优先 / 翻上方 / 夹取）。
+ */
+function fitTaskPopoverWhenMounted(
+	host: ItemControlBridgeHost,
+	selector: string,
+	doc: Document | null,
+	win: Window | null,
+): boolean {
+	const env = resolveDocWin(doc, win);
+	if (!env) {
+		return false; // node --test 无 DOM 环境
+	}
+	if (env.doc.body?.classList.contains('is-phone')) {
+		return false; // S4：手机端保留核心顶栏
+	}
+	return fitAnchoredPopupWhenMounted({
+		doc: env.doc,
+		win: env.win,
+		selector,
+		getAnchor: () => host.getLineCoords(host.line),
+	});
+}
+
+/**
  * 「插入出链」建议器：与条目控制**同源几何**（下方优先 / 翻上方 / 夹取）。
  *
  * 出链命令 callback 体内无 `await`，`new OutgoingLinkSuggestModal(...).open()` 在
@@ -278,17 +354,119 @@ export function fitTaskOutlinkPopoverWhenMounted(
 	doc: Document | null = null,
 	win: Window | null = null,
 ): boolean {
+	return fitTaskPopoverWhenMounted(
+		host,
+		TASK_OUTLINK_POPOVER_SELECTOR,
+		doc,
+		win,
+	);
+}
+
+/**
+ * 「插入项目笔记」候选建议器：与出链**同构几何**，但多一段「缺 `Project` 时的两段式弹窗」。
+ *
+ * - 有 `Project`：候选弹窗在命令同步段挂载 ⇒ 快路径直接定位（与出链一致）。
+ * - 缺 `Project`：先弹居中的 `.ioto-input-modal`（不锚定，保持核心居中样式），
+ *   `await` 用户输入并写回 frontmatter 后才弹 `.ioto-project-note-modal` ⇒ 现有 3s
+ *   单窗口会过期，故用 `MutationObserver` + `resolveProjectNoteAnchorStage` 做
+ *   「生命周期驱动」等待：输入弹窗存在期间不计时，关闭后给宽限等待候选弹窗挂载。
+ * - 任何路径都幂等清理：断开观察者 + 清两个计时器；永不把输入弹窗当建议器定位。
+ */
+export function fitTaskProjectNotePopoverWhenMounted(
+	host: ItemControlBridgeHost,
+	doc: Document | null = null,
+	win: Window | null = null,
+): boolean {
 	const env = resolveDocWin(doc, win);
 	if (!env) {
 		return false; // node --test 无 DOM 环境
 	}
-	if (env.doc.body?.classList.contains('is-phone')) {
+	const { doc: d, win: w } = env;
+	if (d.body?.classList.contains('is-phone')) {
 		return false; // S4：手机端保留核心顶栏
 	}
-	return fitAnchoredPopupWhenMounted({
-		doc: env.doc,
-		win: env.win,
-		selector: TASK_OUTLINK_POPOVER_SELECTOR,
+	const options: AnchoredPopupOptions = {
+		doc: d,
+		win: w,
+		selector: TASK_PROJECT_NOTE_POPOVER_SELECTOR,
 		getAnchor: () => host.getLineCoords(host.line),
-	});
+	};
+	// 快路径：有 Project 时候选弹窗同步挂载，直接定位返回。
+	if (fitAnchoredPopup(options)) {
+		return true;
+	}
+	if (!d.body) {
+		return false;
+	}
+
+	let seenInputModal = false;
+	let initialExpired = false;
+	let postInputExpired = false;
+	let initialTimer: number | null = null;
+	let postInputTimer: number | null = null;
+
+	const clearTimer = (timer: number | null): null => {
+		if (timer !== null) {
+			w.clearTimeout(timer);
+		}
+		return null;
+	};
+	const cleanup = (): void => {
+		observer.disconnect();
+		initialTimer = clearTimer(initialTimer);
+		postInputTimer = clearTimer(postInputTimer);
+	};
+
+	const observer = new MutationObserver(() => evaluate());
+
+	function evaluate(): void {
+		const hasProjectModal =
+			d.querySelector(TASK_PROJECT_NOTE_POPOVER_SELECTOR) !== null;
+		const hasInputModal =
+			d.querySelector(TASK_PROJECT_NOTE_INPUT_SELECTOR) !== null;
+
+		if (hasInputModal) {
+			// 进入输入阶段：初始等待作废；输入弹窗存在期间不设上限。
+			seenInputModal = true;
+			initialTimer = clearTimer(initialTimer);
+			postInputTimer = clearTimer(postInputTimer);
+		} else if (
+			seenInputModal &&
+			!hasProjectModal &&
+			postInputTimer === null &&
+			!postInputExpired
+		) {
+			// 输入弹窗刚关闭：给宽限期等候选弹窗挂载（覆盖 processFrontMatter 写回间隙）。
+			postInputTimer = w.setTimeout(() => {
+				postInputTimer = null;
+				postInputExpired = true;
+				evaluate();
+			}, PROJECT_INPUT_CLOSE_GRACE_MS);
+		}
+
+		const stage = resolveProjectNoteAnchorStage({
+			hasProjectModal,
+			hasInputModal,
+			seenInputModal,
+			initialExpired,
+			postInputExpired,
+		});
+		if (stage === 'anchor') {
+			fitAnchoredPopup(options);
+			cleanup();
+			return;
+		}
+		if (stage === 'cleanup') {
+			cleanup();
+		}
+	}
+
+	observer.observe(d.body, { childList: true, subtree: true });
+	initialTimer = w.setTimeout(() => {
+		initialTimer = null;
+		initialExpired = true;
+		evaluate();
+	}, MOUNT_WAIT_LIMIT_MS);
+	evaluate(); // 观察者挂上前的竞态窗口兜底
+	return true; // 已安排「挂载后定位」
 }

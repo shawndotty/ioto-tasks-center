@@ -16,6 +16,7 @@ const { MarkdownView } = await jiti.import('./stubs/obsidian.mjs');
 const {
 	ITEM_CONTROL_COMMAND_ID,
 	TASK_OUTLINK_COMMAND_ID,
+	TASK_PROJECT_NOTE_COMMAND_ID,
 	RUN_TASK_COMMAND_ID,
 	RUN_TASK_DRY_RUN_COMMAND_ID,
 	RUN_TASK_CHECKLIST_COMMAND_ID,
@@ -60,9 +61,13 @@ function makeHost(overrides = {}) {
  * resolveBridgedCommand（命令族判据）
  * ------------------------------------------------------------------ */
 
-test('resolveBridgedCommand：两条桥接命令各归一类', () => {
+test('resolveBridgedCommand：三条弹窗桥接命令各归一类', () => {
 	assert.equal(resolveBridgedCommand(ITEM_CONTROL_COMMAND_ID), 'item-control');
 	assert.equal(resolveBridgedCommand(TASK_OUTLINK_COMMAND_ID), 'task-outlink');
+	assert.equal(
+		resolveBridgedCommand(TASK_PROJECT_NOTE_COMMAND_ID),
+		'task-project-note',
+	);
 });
 
 test('resolveBridgedCommand：执行任务三命令同归 run-task 族', () => {
@@ -115,6 +120,10 @@ test('命令 id / 视图类型标识与 ioto-settings 及本插件口径一致',
 	assert.equal(
 		TASK_OUTLINK_COMMAND_ID,
 		'ioto-settings:ioto-insert-outgoing-link',
+	);
+	assert.equal(
+		TASK_PROJECT_NOTE_COMMAND_ID,
+		'ioto-settings:ioto-insert-project-note',
 	);
 	assert.equal(RUN_TASK_COMMAND_ID, 'ioto-settings:ioto-run-task');
 	assert.equal(
@@ -289,6 +298,19 @@ test('installItemControlBridge：命中出链命令 → original 只调用一次
 	assert.equal(calls.original, 1);
 	// 出链读 getActiveFile() + activeEditor?.editor（编辑态已登记）→ 无需假视图，
 	// seen[0] 仍是真实实现（未被 shim 替换）。
+	assert.deepEqual(calls.seen[0], { real: MarkdownView });
+
+	uninstall();
+});
+
+test('installItemControlBridge：命中项目笔记命令 → original 只调用一次，且不安装 shim', () => {
+	const { app, commands, calls } = makeBridgeApp();
+	const uninstall = installItemControlBridge(app);
+
+	commands.executeCommand({ id: TASK_PROJECT_NOTE_COMMAND_ID });
+
+	assert.equal(calls.original, 1);
+	// 项目笔记与出链同构：读 getActiveFile() + activeEditor?.editor → 无需假视图。
 	assert.deepEqual(calls.seen[0], { real: MarkdownView });
 
 	uninstall();

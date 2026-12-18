@@ -6324,6 +6324,17 @@ body:not(.is-phone) .ioto-outgoing-link-modal {
 	margin: 0;
 }
 
+/* 「插入项目笔记」候选建议器与出链建议器同源（ioto-settings 在 FuzzySuggestModal 的
+   .prompt 上显式加 .ioto-project-note-modal）：核心 .prompt 默认 absolute / top:80px
+   居中，改为 fixed 后由行内 top/left 定位（桥接层写，同 computePopupPlacement）。
+   手机端保持核心全宽顶栏（S4），故排除 .is-phone。见 [[Plan-20261218-194002]] 步骤 3。
+   注：缺 Project 时先弹的 .ioto-input-modal 不在此列——它保持核心居中，不被锚定。 */
+body:not(.is-phone) .ioto-project-note-modal {
+	position: fixed;
+	right: auto;
+	margin: 0;
+}
+
 /* ============================================================
    IOTOTask 视图 · 移动端布局修复（[[Research-20261007-105032]] / [[Plan-20261007-111215]]）
    - 问题二（键盘）：核心把 .view-content 的 padding-bottom 撑成键盘高度 → 内容盒被压成 0。

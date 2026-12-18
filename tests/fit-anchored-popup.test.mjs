@@ -18,6 +18,9 @@ const {
 	computePopupPlacement,
 	ITEM_CONTROL_PANEL_SELECTOR,
 	TASK_OUTLINK_POPOVER_SELECTOR,
+	TASK_PROJECT_NOTE_POPOVER_SELECTOR,
+	TASK_PROJECT_NOTE_INPUT_SELECTOR,
+	resolveProjectNoteAnchorStage,
 } = await jiti.import('../src/views/ioto-task/fit-anchored-popup.ts');
 
 /* ------------------------------------------------------------------ *
@@ -30,6 +33,75 @@ test('选择器常量与 ioto-settings 实际类名一致', () => {
 		'.ioto-item-control-modal .modal',
 	);
 	assert.equal(TASK_OUTLINK_POPOVER_SELECTOR, '.ioto-outgoing-link-modal');
+	assert.equal(
+		TASK_PROJECT_NOTE_POPOVER_SELECTOR,
+		'.ioto-project-note-modal',
+	);
+	assert.equal(TASK_PROJECT_NOTE_INPUT_SELECTOR, '.ioto-input-modal');
+});
+
+/* ------------------------------------------------------------------ *
+ * 项目笔记两段式弹窗阶段判据（[[Plan-20261218-194002]] 步骤 3/7）
+ * ------------------------------------------------------------------ */
+
+function stage(overrides = {}) {
+	return resolveProjectNoteAnchorStage({
+		hasProjectModal: false,
+		hasInputModal: false,
+		seenInputModal: false,
+		initialExpired: false,
+		postInputExpired: false,
+		...overrides,
+	});
+}
+
+test('resolveProjectNoteAnchorStage：候选弹窗出现 → anchor（无论是否经过输入弹窗）', () => {
+	assert.equal(stage({ hasProjectModal: true }), 'anchor');
+	assert.equal(
+		stage({
+			hasProjectModal: true,
+			hasInputModal: true,
+			seenInputModal: true,
+		}),
+		'anchor',
+	);
+	// 候选弹窗优先于过期标记（宽限到期瞬间候选已挂载也仍应锚定）
+	assert.equal(
+		stage({
+			hasProjectModal: true,
+			seenInputModal: true,
+			postInputExpired: true,
+		}),
+		'anchor',
+	);
+});
+
+test('resolveProjectNoteAnchorStage：输入弹窗存在期间 → wait（不计时、不锚定）', () => {
+	assert.equal(
+		stage({
+			hasInputModal: true,
+			seenInputModal: true,
+			initialExpired: true,
+		}),
+		'wait',
+	);
+	assert.equal(stage({ hasInputModal: true }), 'wait');
+});
+
+test('resolveProjectNoteAnchorStage：输入弹窗关闭后宽限期内 wait、过期 cleanup', () => {
+	assert.equal(
+		stage({ seenInputModal: true, postInputExpired: false }),
+		'wait',
+	);
+	assert.equal(
+		stage({ seenInputModal: true, postInputExpired: true }),
+		'cleanup',
+	);
+});
+
+test('resolveProjectNoteAnchorStage：从未见输入弹窗时，初始超时 cleanup、未过期 wait', () => {
+	assert.equal(stage({}), 'wait');
+	assert.equal(stage({ initialExpired: true }), 'cleanup');
 });
 
 /** 所有必填项都给默认值，用例只覆盖关心的那几项。 */

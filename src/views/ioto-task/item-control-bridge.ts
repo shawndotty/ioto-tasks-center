@@ -6,7 +6,10 @@
  * 命令可用，并复用其原生弹窗，不改动 `ioto-settings`：
  *   - 「条目控制」（`ioto-settings:ioto-edit-item-controls`）：需要假视图 + 桥接编辑器；
  *   - 「插入出链」（`ioto-settings:ioto-insert-outgoing-link`）：命令本身就能跑通，
- *     桥接只负责**派发后的弹窗锚定**（与条目控制同源几何，见 `fit-anchored-popup.ts`）。
+ *     桥接只负责**派发后的弹窗锚定**（与条目控制同源几何，见 `fit-anchored-popup.ts`）；
+ *   - 「插入项目笔记」（`ioto-settings:ioto-insert-project-note`）：与出链完全同构
+ *     （同样读 `getActiveFile()` + `activeEditor?.editor`），只需弹窗锚定；差异仅在
+ *     缺 `Project` 时的两段式弹窗（见 `fitTaskProjectNotePopoverWhenMounted`）。
  *
  * 另有一类「同族命令」不弹窗，只需**派发前落盘**：
  *   - 「执行任务」命令族（`ioto-run-task` / `-dry-run` / `-checklist`）：其对端
@@ -47,6 +50,7 @@ import type { ItemControlBridgeHost } from '../iotoTaskView';
 import {
 	fitItemControlPanelWhenMounted,
 	fitTaskOutlinkPopoverWhenMounted,
+	fitTaskProjectNotePopoverWhenMounted,
 } from './fit-anchored-popup';
 import {
 	isCardEditing,
@@ -64,6 +68,10 @@ export const ITEM_CONTROL_COMMAND_ID = 'ioto-settings:ioto-edit-item-controls';
 
 /** 卡片动作区「插入出链」命令 id（与 `iotoTaskView.ts:131` 同值）。 */
 export const TASK_OUTLINK_COMMAND_ID = 'ioto-settings:ioto-insert-outgoing-link';
+
+/** 卡片动作区「插入项目笔记」命令 id（[[Plan-20261218-194002]] 步骤 2；ioto-settings v2.9.3 已含）。 */
+export const TASK_PROJECT_NOTE_COMMAND_ID =
+	'ioto-settings:ioto-insert-project-note';
 
 /**
  * 「执行任务」命令族（`ioto-settings: commands-service.ts:180/187/194`）。
@@ -83,12 +91,13 @@ export const RUN_TASK_CHECKLIST_COMMAND_ID =
 export const TEMPLATER_COMMAND_PREFIX = 'templater-obsidian:';
 
 /**
- * 桥接命令族：两个弹窗共用「派发后锚定」，执行任务族共用「派发前落盘」，
+ * 桥接命令族：三个弹窗共用「派发后锚定」，执行任务族共用「派发前落盘」，
  * external-writeback 族（Templater 模板命令）共用「命令运行期挂起 blur 销毁」。
  */
 export type BridgedCommandKind =
 	| 'item-control'
 	| 'task-outlink'
+	| 'task-project-note'
 	| 'run-task'
 	| 'external-writeback';
 
@@ -99,6 +108,9 @@ export function resolveBridgedCommand(id: unknown): BridgedCommandKind | null {
 	}
 	if (id === TASK_OUTLINK_COMMAND_ID) {
 		return 'task-outlink';
+	}
+	if (id === TASK_PROJECT_NOTE_COMMAND_ID) {
+		return 'task-project-note';
 	}
 	if (
 		id === RUN_TASK_COMMAND_ID ||
@@ -425,13 +437,19 @@ export function installItemControlBridge(app: App): () => void {
 			}
 		}
 
-		// kind === 'task-outlink'：命令读 `getActiveFile()`（TextFileView 满足）与
-		// `activeEditor?.editor`（内联编辑态已由 embedded-editor 登记）→ 今天就能跑通，
-		// **无需 shim**；只需在弹窗同步建 DOM 后做与条目控制同源的锚定。
+		// kind === 'task-outlink' | 'task-project-note'：两条命令都读 `getActiveFile()`
+		// （TextFileView 满足）与 `activeEditor?.editor`（内联编辑态已由 embedded-editor
+		// 登记）→ 今天就能跑通，**无需 shim**；只需在弹窗挂载后做与条目控制同源的锚定。
+		// 项目笔记唯一差异：缺 `Project` 时先弹居中输入弹窗、再弹候选建议器 → 由
+		// `fitTaskProjectNotePopoverWhenMounted` 做生命周期驱动的等待（永不锚定输入弹窗）。
 		try {
 			return original(command, evt);
 		} finally {
-			fitTaskOutlinkPopoverWhenMounted(host);
+			if (kind === 'task-outlink') {
+				fitTaskOutlinkPopoverWhenMounted(host);
+			} else {
+				fitTaskProjectNotePopoverWhenMounted(host);
+			}
 		}
 	};
 

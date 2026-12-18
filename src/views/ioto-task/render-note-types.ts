@@ -72,6 +72,12 @@ export interface TaskNoteEditing {
 	 */
 	insertOutgoingLink?(line: number): void;
 	/**
+	 * 派发「插入项目笔记」命令（`ioto-settings:ioto-insert-project-note`）。
+	 * **缺省 = 按钮不渲染**（命令未注册 / 只读态天然隐藏）
+	 * （[[Plan-20261218-194002]] 步骤 4）。
+	 */
+	insertProjectNote?(line: number): void;
+	/**
 	 * 派发「编辑条目控制」命令（`ioto-settings:ioto-edit-item-controls`）。
 	 * **缺省 = 按钮不渲染**（同上）。
 	 */

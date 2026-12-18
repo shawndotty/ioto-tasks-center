@@ -1182,6 +1182,7 @@ const en = {
 	'view.iotoTaskView.badge.pinHint':
 		'Stays visible under "Recent tasks"; does not use up the N quota',
 	'view.iotoTaskView.cardActions.insertOutgoingLink': 'Insert outgoing link',
+	'view.iotoTaskView.cardActions.insertProjectNote': 'Insert project note',
 	'view.iotoTaskView.cardActions.editItemControls': 'Edit item controls',
 	'view.iotoTaskView.cardActions.zoomIn': 'Zoom in',
 	'view.iotoTaskView.cardActions.zoomOut': 'Exit zoom',
