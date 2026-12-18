@@ -881,6 +881,10 @@ const en = {
 		'Enter values for the variables in this template.',
 	'notice.entryTemplate.notConfigured':
 		'Entry templates are disabled or not configured. Configure them in settings first.',
+	'notice.taskViewClipboard.empty': 'No usable text in the clipboard.',
+	'notice.taskViewClipboard.unavailable': 'Could not read the clipboard.',
+	'notice.taskViewClipboard.noEntryTemplate':
+		'No entry template is available for the current project (templates need at least one prompt variable).',
 	'notice.entryTemplate.noTemplateForProject':
 		'No entry template is available for the current project.',
 	'notice.entryTemplate.noDeliverable':
@@ -908,6 +912,10 @@ const en = {
 	'notice.entryTemplate.actionBudgetExceeded':
 		'Action placeholder {1} in entry template "{0}" exceeds the total wait budget of the action chain; remaining actions were stopped.',
 	'command.insertEntryTemplate': 'Insert entry template in task view',
+	'command.createTaskFromClipboard':
+		'Create task from clipboard in task view',
+	'command.insertEntryTemplateFromClipboard':
+		'Use entry template from clipboard in task view',
 	'command.markAllTasksDone': 'Mark all tasks in current file as done',
 	'notice.markAllTasksDone.done': 'Marked {0} task(s) as done.',
 	'notice.markAllTasksDone.none':

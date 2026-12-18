@@ -804,6 +804,10 @@ const zhTW = {
 	'modal.entryTemplateVars.desc': '為該範本中的變數填寫取值。',
 	'notice.entryTemplate.notConfigured':
 		'條目範本未啟用或未設定，請先在設定中設定。',
+	'notice.taskViewClipboard.empty': '剪貼簿中沒有可用文字。',
+	'notice.taskViewClipboard.unavailable': '無法讀取剪貼簿內容。',
+	'notice.taskViewClipboard.noEntryTemplate':
+		'目前專案沒有可用的條目範本（範本至少需要 1 個提示變數）。',
 	'notice.entryTemplate.noTemplateForProject':
 		'目前專案沒有可用的條目範本。',
 	'notice.entryTemplate.noDeliverable':
@@ -831,6 +835,9 @@ const zhTW = {
 	'notice.entryTemplate.actionBudgetExceeded':
 		'套用條目範本「{0}」後，動作佔位符 {1} 超出動作鏈總等待時長上限，已停止後續動作。',
 	'command.insertEntryTemplate': '在任務檢視中插入條目範本',
+	'command.createTaskFromClipboard': '基於剪貼簿內容建立任務',
+	'command.insertEntryTemplateFromClipboard':
+		'基於剪貼簿內容使用條目範本',
 	'command.markAllTasksDone': '把當前檔案中的所有任務都標記為完成',
 	'notice.markAllTasksDone.done': '已將 {0} 個任務標記為完成。',
 	'notice.markAllTasksDone.none': '當前檔案沒有需要標記的任務。',

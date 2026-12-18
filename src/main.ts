@@ -531,6 +531,25 @@ export default class IOTOTasksCenter extends Plugin {
 				return true;
 			},
 		});
+		this.addCommand({
+			id: 'itc-create-task-from-clipboard',
+			name: t('command.createTaskFromClipboard'),
+			checkCallback: (checking) => {
+				const view = this.app.workspace.getActiveViewOfType(
+					IOTOTaskView,
+				);
+				// 与 itc-add-task 同口径门控；checking 阶段不读剪贴板
+				if (!view || !view.canAddTask()) {
+					return false;
+				}
+
+				if (!checking) {
+					void view.createTaskFromClipboard();
+				}
+
+				return true;
+			},
+		});
 		// 同级任务互换（[[Plan-20261014-194115]] §4.6）：低频操作走命令面板，不加视图内键位
 		// （用户可在「设置 → 快捷键」自绑）。门控与 canAddTask 同口径，另加「有同级目标」。
 		this.addCommand({
@@ -660,6 +679,25 @@ export default class IOTOTasksCenter extends Plugin {
 
 				if (!checking) {
 					void view.insertEntryTemplate();
+				}
+
+				return true;
+			},
+		});
+		this.addCommand({
+			id: 'itc-insert-entry-template-from-clipboard',
+			name: t('command.insertEntryTemplateFromClipboard'),
+			checkCallback: (checking) => {
+				const view = this.app.workspace.getActiveViewOfType(
+					IOTOTaskView,
+				);
+				// 与 itc-insert-entry-template 同口径门控；checking 阶段不读剪贴板
+				if (!view || !view.canInsertEntryTemplate()) {
+					return false;
+				}
+
+				if (!checking) {
+					void view.insertEntryTemplateFromClipboard();
 				}
 
 				return true;

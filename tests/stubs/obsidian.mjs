@@ -171,6 +171,7 @@ export class Modal {
 		this.app = app;
 		this.contentEl = new FakeElement();
 		this.titleEl = new FakeElement();
+		this.modalEl = new FakeElement();
 	}
 	open() {
 		this.isOpen = true;

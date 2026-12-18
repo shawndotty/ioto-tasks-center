@@ -216,6 +216,8 @@ The plugin currently exposes these commands:
 - **Open tasks center view**
 - **Open project center view**
 - **Convert selected text to subtask**
+- **Create task from clipboard in task view**
+- **Use entry template from clipboard in task view**
 
 The convert-to-subtask command:
 
@@ -224,6 +226,15 @@ The convert-to-subtask command:
 - inherits the current task's `Project`
 - writes `UpTask` pointing to the current task
 - replaces the selected text with a wikilink to the new subtask
+
+The two clipboard commands:
+
+- work only when the active leaf is an IOTO task view that can be edited inline (the same condition as **Add task in IOTO task view** / **Insert entry template in task view**), so they are hidden in reading mode or read-only views; bind hotkeys under **Settings → Hotkeys**
+- read the system clipboard only when the command runs (desktop tries the Electron clipboard first and falls back to `navigator.clipboard.readText()`, covering mobile and popout windows); merely checking the command list reads nothing
+- fold multi-line clipboard text into a single line (line breaks become spaces, whitespace is collapsed, edges are trimmed) and insert one top-level task; list prefixes and Markdown structure are kept as plain text, and `[[wikilinks]]` / `@[[deliverables]]` are injected as-is
+- show a notice and leave the note unchanged when the clipboard is empty, contains no text (for example an image), or cannot be read
+- for entry templates, offer only templates available for the current project with at least one prompt variable (templates without prompt variables are not candidates); a single prompt variable is filled automatically with the clipboard text (overriding any default), multiple prompt variables open the variable dialog without prefill
+- insert at the same position as **Add task** / **Insert entry template** without using the selected or editing card as an anchor, keep the `{{cursor}}` / `%%Cursor%%` caret offset, enter inline editing, and dispatch `{{command}}` / `{{hotkey}}` / action placeholders the same way as **Insert entry template in task view** (cancel in any dialog changes nothing)
 
 ## Settings Reference
 

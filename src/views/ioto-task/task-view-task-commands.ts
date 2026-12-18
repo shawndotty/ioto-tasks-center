@@ -213,7 +213,7 @@ export async function insertEntryTemplate(view: TaskViewHost): Promise<void> {
  * 插到源卡片（含续行）之后同级；无锚点 → 追加到末条任务之后。
  * `insertEntryTemplate` 与 `createTaskFromDeliverable` 共用。
  */
-async function insertRenderedEntryTemplate(
+export async function insertRenderedEntryTemplate(
 	view: TaskViewHost,
 	anchorLine: number | null,
 	rawLine: string,

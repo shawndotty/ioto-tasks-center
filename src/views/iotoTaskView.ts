@@ -278,6 +278,10 @@ import {
 } from './ioto-task/task-view-task-commands';
 import { addSection } from './ioto-task/task-view-add-section';
 import {
+	createTaskFromClipboard,
+	insertEntryTemplateFromClipboard,
+} from './ioto-task/task-view-clipboard';
+import {
 	canMoveSelectedTaskToFile,
 	promptMoveSelectedTaskToFile,
 	promptMoveTaskToFile,
@@ -1036,6 +1040,8 @@ export class IOTOTaskView extends TextFileView {
 	canAddTask(): boolean { return canAddTask(this); }
 	canInsertEntryTemplate(): boolean { return canInsertEntryTemplate(this); }
 	async insertEntryTemplate(): Promise<void> { await insertEntryTemplate(this); }
+	async createTaskFromClipboard(): Promise<void> { await createTaskFromClipboard(this); }
+	async insertEntryTemplateFromClipboard(): Promise<void> { await insertEntryTemplateFromClipboard(this); }
 	async createEntryTemplateFromEntry(lines: readonly number[]): Promise<void> { await createEntryTemplateFromEntry(this, lines); }
 	async createTaskFromDeliverable(lines: readonly number[]): Promise<void> { await createTaskFromDeliverable(this, lines); }
 	canCreateTaskFromDeliverable(): boolean { return canCreateTaskFromDeliverable(this); }

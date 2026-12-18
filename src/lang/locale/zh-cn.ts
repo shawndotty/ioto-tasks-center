@@ -803,6 +803,10 @@ const zhCN = {
 	'modal.entryTemplateVars.desc': '为该模板中的变量填写取值。',
 	'notice.entryTemplate.notConfigured':
 		'条目模板未启用或未配置，请先在设置中配置。',
+	'notice.taskViewClipboard.empty': '剪贴板中没有可用文本。',
+	'notice.taskViewClipboard.unavailable': '无法读取剪贴板内容。',
+	'notice.taskViewClipboard.noEntryTemplate':
+		'没有适用于当前项目的可用条目模板（模板至少需要 1 个提示变量）。',
 	'notice.entryTemplate.noTemplateForProject':
 		'当前项目没有可用的条目模板。',
 	'notice.entryTemplate.noDeliverable':
@@ -830,6 +834,9 @@ const zhCN = {
 	'notice.entryTemplate.actionBudgetExceeded':
 		'应用条目模板「{0}」后，动作占位符 {1} 超出动作链总等待时长上限，已停止后续动作。',
 	'command.insertEntryTemplate': '在任务视图中插入条目模板',
+	'command.createTaskFromClipboard': '基于剪贴板内容创建任务',
+	'command.insertEntryTemplateFromClipboard':
+		'基于剪贴板内容使用条目模板',
 	'command.markAllTasksDone': '把当前文件中的所有任务都标记为完成',
 	'notice.markAllTasksDone.done': '已将 {0} 个任务标记为完成。',
 	'notice.markAllTasksDone.none': '当前文件没有需要标记的任务。',

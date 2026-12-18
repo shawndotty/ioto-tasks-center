@@ -457,6 +457,10 @@ export interface TaskViewHost extends Component {
 	/** 文末新增同级 Section（默认标题）并进入该节标题编辑态。 */
 	addSection(): Promise<void>;
 	insertEntryTemplate(): Promise<void>;
+	/** 基于剪贴板文本在当前任务视图创建任务（[[Plan-20261218-092854]]）。 */
+	createTaskFromClipboard(): Promise<void>;
+	/** 基于剪贴板文本在当前任务视图应用条目模板（[[Plan-20261218-092854]]）。 */
+	insertEntryTemplateFromClipboard(): Promise<void>;
 	/** 卡片右键「基于此条目创建条目模板」（[[Plan-20261204-063321]] §2.5）。 */
 	createEntryTemplateFromEntry(lines: readonly number[]): Promise<void>;
 	/** 卡片右键「基于交付物使用条目模板」（[[Plan-20261215-055616]]）。 */
