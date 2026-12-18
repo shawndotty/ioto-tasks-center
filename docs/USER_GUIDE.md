@@ -218,6 +218,10 @@ The plugin currently exposes these commands:
 - **Convert selected text to subtask**
 - **Create task from clipboard in task view**
 - **Use entry template from clipboard in task view**
+- **Create task from heading link in linked task file**
+- **Use entry template from heading link in linked task file**
+- **Create task from block link in linked task file**
+- **Use entry template from block link in linked task file**
 
 The convert-to-subtask command:
 
@@ -235,6 +239,17 @@ The two clipboard commands:
 - show a notice and leave the note unchanged when the clipboard is empty, contains no text (for example an image), or cannot be read
 - for entry templates, offer only templates available for the current project with at least one prompt variable (templates without prompt variables are not candidates); a single prompt variable is filled automatically with the clipboard text (overriding any default), multiple prompt variables open the variable dialog without prefill
 - insert at the same position as **Add task** / **Insert entry template** without using the selected or editing card as an anchor, keep the `{{cursor}}` / `%%Cursor%%` caret offset, enter inline editing, and dispatch `{{command}}` / `{{hotkey}}` / action placeholders the same way as **Insert entry template in task view** (cancel in any dialog changes nothing)
+
+### Heading and block link commands
+
+Place the cursor on a heading line or inside a block of a non-task note and run one of the four heading/block link commands; on desktop the same items are available from the editor right-click menu. When the cursor is on a heading line, the block link commands behave like the heading link commands.
+
+- Heading links are written as `[[Note#Heading]]` (characters that break heading links are sanitized the Obsidian way); block links are written as `[[Note#^block-id]]`
+- `Create task ...` writes the link itself as the task line body; `Use entry template ...` passes the link string as the input text to the entry template (one prompt variable is filled automatically, multiple prompt variables open the variable dialog without prefilling, zero candidates shows a notice)
+- When the target block has no block ID, one is appended to the block end (` ^id`, or `\n\n^id` for blockquotes, code blocks, tables, comments, and footnotes) with a single editor change that can be undone with `Cmd/Ctrl+Z`; existing block IDs in the buffer or metadata cache are reused without modifying the note
+- If the note has several headings with the same name, a confirmation dialog asks to add a block ID to the current heading (reusing one already present) and use a block link instead; canceling changes nothing
+- If the note is not bound yet, the task file picker opens and binds the note in one step before continuing; canceling the picker, having no task file, or an invalid binding changes nothing (an invalid binding shows a re-bind notice)
+- These commands work only in editable Markdown views (source mode and live preview) and are hidden in reading mode or read-only views; on mobile they are available from the command palette only
 
 ## Settings Reference
 

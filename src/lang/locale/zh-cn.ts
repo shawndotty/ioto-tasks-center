@@ -897,6 +897,23 @@ const zhCN = {
 	'notice.linkedTask.noEntryTemplate':
 		'该项目没有带提示变量的条目模板。请先给模板添加变量，或改用「创建任务」。',
 	'notice.linkedTask.noTaskFile': '没有可绑定的任务文件。',
+	'command.createTaskFromHeadingLink':
+		'基于标题链接在绑定任务中创建任务',
+	'command.insertEntryTemplateFromHeadingLink':
+		'基于标题链接在绑定任务中使用条目模板',
+	'command.createTaskFromBlockLink': '基于区块链接在绑定任务中创建任务',
+	'command.insertEntryTemplateFromBlockLink':
+		'基于区块链接在绑定任务中使用条目模板',
+	'noteLink.menu.createTaskFromHeading': '基于标题链接创建任务',
+	'noteLink.menu.useEntryTemplateFromHeading': '基于标题链接使用条目模板',
+	'noteLink.menu.createTaskFromBlock': '基于区块链接创建任务',
+	'noteLink.menu.useEntryTemplateFromBlock': '基于区块链接使用条目模板',
+	'notice.noteLink.blockIdAdded': '已为当前 Block 自动添加 ID：^{0}',
+	'notice.noteLink.emptyHeading': '该标题清洗后无法生成有效链接',
+	'modal.noteLinkDuplicateHeading.title': '标题重复，无法用标题链接唯一定位',
+	'modal.noteLinkDuplicateHeading.desc':
+		'笔记中存在多个同名标题「{0}」。是否为当前标题自动添加 Block ID 并改用 Block 链接？',
+	'modal.noteLinkDuplicateHeading.confirm': '添加 Block ID 并使用 Block 链接',
 	'command.batchSelectAll': '全选可见任务',
 	'command.batchDeleteTasks': '批量删除选中任务',
 	'command.batchSetPriority': '批量设置任务优先级',

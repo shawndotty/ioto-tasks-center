@@ -90,6 +90,13 @@ import {
 	type LinkedTaskCommandId,
 } from './tasks-center/linked-task-actions';
 import {
+	appendNoteLinkMenuItems,
+	executeNoteLinkCommand,
+	resolveCursorNoteLinkKind,
+	type NoteLinkCommandContext,
+	type NoteLinkCommandId,
+} from './tasks-center/note-link-actions';
+import {
 	LinkedTaskIconManager,
 	registerLinkedTaskIcon,
 } from './ui/linked-task-icon';
@@ -1110,6 +1117,128 @@ export default class IOTOTasksCenter extends Plugin {
 			},
 		});
 
+		// 标题链接 / Block 链接创建任务与条目模板（[[Plan-20261218-102324]] §4.4）：
+		// 4 条命令与编辑器右键菜单共用 `executeNoteLinkCommand` 同一实现。
+		this.addCommand({
+			id: 'itc-create-task-from-heading-link',
+			name: t('command.createTaskFromHeadingLink'),
+			editorCheckCallback: (checking, editor, ctx) => {
+				const file = ctx.file;
+				if (
+					!canBindLinkedTaskFile(
+						file,
+						this.settings.tasksRootPath,
+					) ||
+					resolveCursorNoteLinkKind(this.app, file, editor) !==
+						'heading'
+				) {
+					return false;
+				}
+				if (!checking) {
+					this.runNoteLinkCommand('itc-create-task-from-heading-link', {
+						app: this.app,
+						sourceFile: file,
+						editor,
+						tasksRootPath: this.settings.tasksRootPath,
+						entryTemplateConfig: this.settings.entryTemplateConfig,
+					});
+				}
+				return true;
+			},
+		});
+
+		this.addCommand({
+			id: 'itc-insert-entry-template-from-heading-link',
+			name: t('command.insertEntryTemplateFromHeadingLink'),
+			editorCheckCallback: (checking, editor, ctx) => {
+				const file = ctx.file;
+				if (
+					!canBindLinkedTaskFile(
+						file,
+						this.settings.tasksRootPath,
+					) ||
+					resolveCursorNoteLinkKind(this.app, file, editor) !==
+						'heading'
+				) {
+					return false;
+				}
+				if (!checking) {
+					this.runNoteLinkCommand(
+						'itc-insert-entry-template-from-heading-link',
+						{
+							app: this.app,
+							sourceFile: file,
+							editor,
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						},
+					);
+				}
+				return true;
+			},
+		});
+
+		this.addCommand({
+			id: 'itc-create-task-from-block-link',
+			name: t('command.createTaskFromBlockLink'),
+			editorCheckCallback: (checking, editor, ctx) => {
+				const file = ctx.file;
+				if (
+					!canBindLinkedTaskFile(
+						file,
+						this.settings.tasksRootPath,
+					) ||
+					resolveCursorNoteLinkKind(this.app, file, editor) ===
+						null
+				) {
+					return false;
+				}
+				if (!checking) {
+					this.runNoteLinkCommand('itc-create-task-from-block-link', {
+						app: this.app,
+						sourceFile: file,
+						editor,
+						tasksRootPath: this.settings.tasksRootPath,
+						entryTemplateConfig: this.settings.entryTemplateConfig,
+					});
+				}
+				return true;
+			},
+		});
+
+		this.addCommand({
+			id: 'itc-insert-entry-template-from-block-link',
+			name: t('command.insertEntryTemplateFromBlockLink'),
+			editorCheckCallback: (checking, editor, ctx) => {
+				const file = ctx.file;
+				if (
+					!canBindLinkedTaskFile(
+						file,
+						this.settings.tasksRootPath,
+					) ||
+					resolveCursorNoteLinkKind(this.app, file, editor) ===
+						null
+				) {
+					return false;
+				}
+				if (!checking) {
+					this.runNoteLinkCommand(
+						'itc-insert-entry-template-from-block-link',
+						{
+							app: this.app,
+							sourceFile: file,
+							editor,
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						},
+					);
+				}
+				return true;
+			},
+		});
+
 		this.addSettingTab(new IOTOTasksCenterSettingTab(this.app, this));
 		// vault 刷新事件与悬浮按钮首扫延后到布局就绪：启动期任务文件的
 		// create/modify 事件风暴不再进入 queueVaultRefresh，去抖全量刷新不再
@@ -1147,6 +1276,39 @@ export default class IOTOTasksCenter extends Plugin {
 		});
 		linkedTaskIconManager.registerEvents(this);
 		this.linkedTaskIconManager = linkedTaskIconManager;
+		// 编辑器右键菜单：按光标所在标题行 / Block 追加标题链接或区块链接两项
+		// （[[Plan-20261218-102324]] §4.4）；移动端仅提供命令面板入口。
+		this.registerEvent(
+			this.app.workspace.on('editor-menu', (menu, editor, view) => {
+				const file = view.file;
+				if (
+					!canBindLinkedTaskFile(file, this.settings.tasksRootPath)
+				) {
+					return;
+				}
+				const kind = resolveCursorNoteLinkKind(
+					this.app,
+					file,
+					editor,
+				);
+				if (kind === null) {
+					return;
+				}
+				appendNoteLinkMenuItems(menu, {
+					kind,
+					onRun: (commandId) => {
+						this.runNoteLinkCommand(commandId, {
+							app: this.app,
+							sourceFile: file,
+							editor,
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						});
+					},
+				});
+			}),
+		);
 		// 「条目控制」桥接：让 IOTOTask 卡片内联编辑态下的 Option+I 可用
 		// （[[Plan-20261003-105625]]）；`register` 会在 onunload 时还原原方法。
 		this.register(installItemControlBridge(this.app));
@@ -1853,6 +2015,21 @@ export default class IOTOTasksCenter extends Plugin {
 		context: LinkedTaskCommandContext,
 	): void {
 		void executeLinkedTaskCommand(commandId, context)
+			.catch((error: unknown) => {
+				const message =
+					error instanceof Error ? error.message : String(error);
+				new Notice(message);
+			})
+			.finally(() => {
+				this.linkedTaskIconManager?.syncAll();
+			});
+	}
+
+	private runNoteLinkCommand(
+		commandId: NoteLinkCommandId,
+		context: NoteLinkCommandContext,
+	): void {
+		void executeNoteLinkCommand(commandId, context)
 			.catch((error: unknown) => {
 				const message =
 					error instanceof Error ? error.message : String(error);

@@ -898,6 +898,23 @@ const zhTW = {
 	'notice.linkedTask.noEntryTemplate':
 		'該專案沒有帶提示變數的條目模板。請先給模板新增變數，或改用「建立任務」。',
 	'notice.linkedTask.noTaskFile': '沒有可綁定的任務檔案。',
+	'command.createTaskFromHeadingLink':
+		'基於標題連結在綁定任務中建立任務',
+	'command.insertEntryTemplateFromHeadingLink':
+		'基於標題連結在綁定任務中使用條目模板',
+	'command.createTaskFromBlockLink': '基於區塊連結在綁定任務中建立任務',
+	'command.insertEntryTemplateFromBlockLink':
+		'基於區塊連結在綁定任務中使用條目模板',
+	'noteLink.menu.createTaskFromHeading': '基於標題連結建立任務',
+	'noteLink.menu.useEntryTemplateFromHeading': '基於標題連結使用條目模板',
+	'noteLink.menu.createTaskFromBlock': '基於區塊連結建立任務',
+	'noteLink.menu.useEntryTemplateFromBlock': '基於區塊連結使用條目模板',
+	'notice.noteLink.blockIdAdded': '已為目前區塊自動新增 ID：^{0}',
+	'notice.noteLink.emptyHeading': '該標題清洗後無法產生有效連結',
+	'modal.noteLinkDuplicateHeading.title': '標題重複，無法用標題連結唯一定位',
+	'modal.noteLinkDuplicateHeading.desc':
+		'筆記中存在多個同名標題「{0}」。是否為目前標題自動新增 Block ID 並改用區塊連結？',
+	'modal.noteLinkDuplicateHeading.confirm': '新增 Block ID 並使用區塊連結',
 	'command.batchSelectAll': '全選可見任務',
 	'command.batchDeleteTasks': '批次刪除選取任務',
 	'command.batchSetPriority': '批次設定任務優先級',

@@ -307,48 +307,40 @@ function notifyPrimaryMissing(plan: TaskInsertionPlan): void {
 	}
 }
 
-/** R3：基于选区在绑定任务文件中创建顶层任务。 */
-export async function runCreateTaskFromLinkedSelection(
-	options: LinkedTaskCommandContext,
+/**
+ * 共享文本内核：把已规范化文本作为顶层任务写入目标任务文件。
+ * 选区 / 标题链接 / Block 链接三个来源共用同一落盘与 Notice 口径。
+ */
+export async function runCreateTaskFromLinkedText(
+	app: App,
+	targetFile: TFile,
+	text: string,
 ): Promise<void> {
-	const { app, sourceFile, tasksRootPath } = options;
-	const normalized = normalizeLinkedTaskSelection(options.selection);
-	if (normalized.length === 0) {
+	const input = text.trim();
+	if (input.length === 0) {
 		return;
 	}
 
-	const resolved = resolveLinkedTask(app, sourceFile, tasksRootPath);
-	if (resolved.status !== 'ok') {
-		new Notice(t('notice.linkedTask.invalidBinding'));
-		return;
-	}
-
-	const newLines = [buildTopLevelTaskLine('- ', normalized)];
-	const plan = await insertTaskLinesIntoFile(
-		app,
-		resolved.file,
-		newLines,
-	);
+	const newLines = [buildTopLevelTaskLine('- ', input)];
+	const plan = await insertTaskLinesIntoFile(app, targetFile, newLines);
 	notifyPrimaryMissing(plan);
-	new Notice(t('notice.linkedTask.taskCreated', [resolved.file.basename]));
+	new Notice(t('notice.linkedTask.taskCreated', [targetFile.basename]));
 }
 
-/** R4：基于选区在绑定任务文件中用条目模板创建任务条目。 */
-export async function runInsertEntryTemplateFromLinkedSelection(
-	options: LinkedTaskCommandContext,
+/**
+ * 共享文本内核：把已规范化文本作为条目模板变量注入并写入目标任务文件。
+ * 选区 / 标题链接 / Block 链接三个来源共用同一模板筛选与动作派发口径。
+ */
+export async function runInsertEntryTemplateFromLinkedText(
+	app: App,
+	targetFile: TFile,
+	text: string,
+	entryTemplateConfig: EntryTemplateConfig,
 ): Promise<void> {
-	const { app, sourceFile, tasksRootPath, entryTemplateConfig } = options;
-	const normalized = normalizeLinkedTaskSelection(options.selection);
-	if (normalized.length === 0) {
+	const input = text.trim();
+	if (input.length === 0) {
 		return;
 	}
-
-	const resolved = resolveLinkedTask(app, sourceFile, tasksRootPath);
-	if (resolved.status !== 'ok') {
-		new Notice(t('notice.linkedTask.invalidBinding'));
-		return;
-	}
-	const targetFile = resolved.file;
 
 	if (
 		!entryTemplateConfig.enabled ||
@@ -395,7 +387,7 @@ export async function runInsertEntryTemplateFromLinkedSelection(
 		candidate = matched;
 	}
 
-	const resolution = resolveLinkedTemplateValues(candidate, normalized);
+	const resolution = resolveLinkedTemplateValues(candidate, input);
 	let values: Record<string, string>;
 	if (resolution.mode === 'auto') {
 		values = resolution.values;
@@ -434,6 +426,49 @@ export async function runInsertEntryTemplateFromLinkedSelection(
 			candidate.commands,
 		);
 	}
+}
+
+/** R3：基于选区在绑定任务文件中创建顶层任务。 */
+export async function runCreateTaskFromLinkedSelection(
+	options: LinkedTaskCommandContext,
+): Promise<void> {
+	const { app, sourceFile, tasksRootPath } = options;
+	const normalized = normalizeLinkedTaskSelection(options.selection);
+	if (normalized.length === 0) {
+		return;
+	}
+
+	const resolved = resolveLinkedTask(app, sourceFile, tasksRootPath);
+	if (resolved.status !== 'ok') {
+		new Notice(t('notice.linkedTask.invalidBinding'));
+		return;
+	}
+
+	await runCreateTaskFromLinkedText(app, resolved.file, normalized);
+}
+
+/** R4：基于选区在绑定任务文件中用条目模板创建任务条目。 */
+export async function runInsertEntryTemplateFromLinkedSelection(
+	options: LinkedTaskCommandContext,
+): Promise<void> {
+	const { app, sourceFile, tasksRootPath, entryTemplateConfig } = options;
+	const normalized = normalizeLinkedTaskSelection(options.selection);
+	if (normalized.length === 0) {
+		return;
+	}
+
+	const resolved = resolveLinkedTask(app, sourceFile, tasksRootPath);
+	if (resolved.status !== 'ok') {
+		new Notice(t('notice.linkedTask.invalidBinding'));
+		return;
+	}
+
+	await runInsertEntryTemplateFromLinkedText(
+		app,
+		resolved.file,
+		normalized,
+		entryTemplateConfig,
+	);
 }
 
 /** 命令 / 菜单统一入口：按命令 ID 分发到同一实现。 */

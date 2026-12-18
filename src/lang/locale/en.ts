@@ -982,6 +982,28 @@ const en = {
 	'notice.linkedTask.noEntryTemplate':
 		'No entry template with prompt variables is available for this project. Add a variable to a template or use "Create task" instead.',
 	'notice.linkedTask.noTaskFile': 'No task file is available to bind.',
+	'command.createTaskFromHeadingLink':
+		'Create task from heading link in linked task file',
+	'command.insertEntryTemplateFromHeadingLink':
+		'Use entry template from heading link in linked task file',
+	'command.createTaskFromBlockLink':
+		'Create task from block link in linked task file',
+	'command.insertEntryTemplateFromBlockLink':
+		'Use entry template from block link in linked task file',
+	'noteLink.menu.createTaskFromHeading': 'Create task from heading link',
+	'noteLink.menu.useEntryTemplateFromHeading':
+		'Use entry template from heading link',
+	'noteLink.menu.createTaskFromBlock': 'Create task from block link',
+	'noteLink.menu.useEntryTemplateFromBlock':
+		'Use entry template from block link',
+	'notice.noteLink.blockIdAdded': 'Added block ID: ^{0}',
+	'notice.noteLink.emptyHeading':
+		'This heading cannot be turned into a valid link.',
+	'modal.noteLinkDuplicateHeading.title': 'Duplicate heading',
+	'modal.noteLinkDuplicateHeading.desc':
+		'This note has multiple headings named "{0}". Add a block ID to this heading and use a block link instead?',
+	'modal.noteLinkDuplicateHeading.confirm':
+		'Add block ID and use block link',
 	'command.batchSelectAll': 'Select all visible tasks',
 	'command.batchDeleteTasks': 'Batch delete selected tasks',
 	'command.batchSetPriority': 'Batch set task priority',
