@@ -66,6 +66,7 @@ import {
 	TaskLinksFilterPopover,
 	type TaskLinksFilterState,
 } from './task-links-filter-popover';
+import { computeListScrollTop } from './task-links-list-nav';
 
 /** 唯一判据：能当正文渲染的只有 Markdown。非 md 一律走嵌入分支。 */
 function isMarkdownPath(app: App, path: string): boolean {
@@ -236,10 +237,8 @@ export class TaskLinksModal extends Modal {
 	private previewStack: PreviewFrame[] = [];
 	/** 分类 → 最近一次预览的 path；只用于列表高亮，关窗即弃。 */
 	private readonly selectedByCategory = new Map<TaskLinkCategory, string>();
-	/** 本次重绘后的条目节点：回焦 + 罗文 tabindex 都按 path 查这里。 */
+	/** 列表条目节点：选中态同步、回焦与罗文 tabindex 都按 path 查这里。 */
 	private readonly itemEls = new Map<string, HTMLButtonElement>();
-	/** 「下一次 renderList 收尾时把焦点落到这个 path」；一次消费即清空。 */
-	private listFocusRequest: string | null = null;
 	private previewComponent: Component | null = null;
 	/** 网页帧的 guest 句柄：元素离开 DOM 即销毁，所以只留一个「收尸」入口。 */
 	private webPreview: WebPreviewHandle | null = null;
@@ -1019,9 +1018,9 @@ export class TaskLinksModal extends Modal {
 		}
 
 		listEl.empty();
-		// 回焦请求一次消费：早退分支（根目录缺失 / 空态）自然丢弃，不会留到下一次重绘。
-		const focusPath = this.listFocusRequest;
-		this.listFocusRequest = null;
+		// 整表重建只发生在切 Tab / 搜词 / 首次渲染 / 切换任务，显式归零，
+		// 不依赖清空后的隐式夹回；根目录缺失 / 空态早退分支也一并归零。
+		listEl.scrollTop = 0;
 		this.itemEls.clear();
 		const category = this.activeCategory;
 		// 根目录不存在优先于另外两种空态：否则用户看到的是「暂无关联」，
@@ -1060,7 +1059,7 @@ export class TaskLinksModal extends Modal {
 			return;
 		}
 
-		// 整表重建：高亮只在重建时按记忆决定，不存在节点复用 → 不会有残留。
+		// 整表重建由 applyItemSelectionState 写初始选中态；后续选中变化走 syncActiveItems() 就地同步。
 		// 第二行显隐按**未过滤**的分类集判定（[[Plan-20261029-095917]] §一 不变量 2）：
 		// 用 filterResult 会让用户一打字路径行就出现/消失。
 		// 外部条目的第二行是「它在哪」的身份标识，不参与「整类只有一种取值就隐藏」的
@@ -1070,23 +1069,15 @@ export class TaskLinksModal extends Modal {
 			category === 'external'
 				? null
 				: buildTaskLinkFolderView(snapshot.sections[category] ?? []);
-		const selectedPath = this.selectedByCategory.get(category);
+		const selectedPath = this.selectedByCategory.get(category) ?? null;
 		// 罗文 tabindex 的锚点：有选中 = 选中条，无选中 = 第一条（列表仍可被 Tab 到达）。
 		const rovingPath = selectedPath ?? entries[0]?.path ?? null;
 		for (const entry of entries) {
 			const itemEl = listEl.createEl('button', {
 				cls: 'ioto-tasks-center__task-links-item',
-				attr: {
-					type: 'button',
-					title: entry.subPath,
-					tabindex: entry.path === rovingPath ? '0' : '-1',
-				},
+				attr: { type: 'button', title: entry.subPath },
 			});
-			if (entry.path === selectedPath) {
-				itemEl.addClass('is-active');
-				// 选中 ≠ 焦点：给屏幕阅读器补一声「当前项」。
-				itemEl.setAttribute('aria-current', 'true');
-			}
+			this.applyItemSelectionState(itemEl, entry.path, selectedPath, rovingPath);
 			itemEl.createSpan({
 				cls: 'ioto-tasks-center__task-links-item-title',
 				text: entry.title,
@@ -1148,10 +1139,37 @@ export class TaskLinksModal extends Modal {
 			});
 			this.itemEls.set(entry.path, itemEl);
 		}
+	}
 
-		if (focusPath) {
-			this.applyPendingFocus(focusPath);
+	/**
+	 * 选中态 / 罗文 tabindex 就地同步（对齐 ioto-dashboard `ChartBucketModal.syncActiveRows`）：
+	 * 只改现有条目节点的类与属性，不重建 DOM → 列表 scrollTop 与按钮焦点原位保留。
+	 */
+	private syncActiveItems(): void {
+		const selectedPath = this.selectedByCategory.get(this.activeCategory) ?? null;
+		const firstPath = this.itemEls.keys().next().value ?? null;
+		const rovingPath = selectedPath ?? firstPath;
+		for (const [path, itemEl] of this.itemEls) {
+			this.applyItemSelectionState(itemEl, path, selectedPath, rovingPath);
 		}
+	}
+
+	/** 单条目的选中态 / 罗文 tabindex 写入：建表与就地同步共用同一判据，避免两套规则漂移。 */
+	private applyItemSelectionState(
+		itemEl: HTMLButtonElement,
+		path: string,
+		selectedPath: string | null,
+		rovingPath: string | null,
+	): void {
+		const active = path === selectedPath;
+		itemEl.toggleClass('is-active', active);
+		if (active) {
+			// 选中 ≠ 焦点：给屏幕阅读器补一声「当前项」。
+			itemEl.setAttribute('aria-current', 'true');
+		} else {
+			itemEl.removeAttribute('aria-current');
+		}
+		itemEl.setAttribute('tabindex', path === rovingPath ? '0' : '-1');
 	}
 
 	/**
@@ -1193,8 +1211,8 @@ export class TaskLinksModal extends Modal {
 			return; // 边界：已在首/尾
 		}
 		// 网页帧开着时先收起（§1.1 D5）：方向键永远只做「浏览列表」、不发起任何请求；
-		// 收掉才能保证「高亮的那条 == 正在看的那条」。`collapsePreview()` 内部已
-		// `renderList()`，这里的 `selectExternalEntry` 会再重绘一次把焦点补上。
+		// 收掉才能保证「高亮的那条 == 正在看的那条」。`collapsePreview()` 就地清除高亮；
+		// 随后选中分支同步新选中项并回焦 / 滚动。
 		if (this.previewIsWeb) {
 			this.collapsePreview();
 		}
@@ -1203,10 +1221,10 @@ export class TaskLinksModal extends Modal {
 			this.selectExternalEntry(next);
 			return;
 		}
-		this.previewFromList(next, next.kind); // remember 默认 true → 重绘 + 回焦
+		this.previewFromList(next, next.kind, { ensureVisible: true });
 	}
 
-	private applyPendingFocus(path: string): void {
+	private focusAndRevealItem(path: string): void {
 		const itemEl = this.itemEls.get(path);
 		if (!itemEl) {
 			return; // 被过滤 / 切 Tab 挡住：焦点交还给浏览器，不猜
@@ -1227,13 +1245,13 @@ export class TaskLinksModal extends Modal {
 		}
 		const listRect = listEl.getBoundingClientRect();
 		const itemRect = itemEl.getBoundingClientRect();
-		if (itemRect.top >= listRect.top && itemRect.bottom <= listRect.bottom) {
-			return;
-		}
-		listEl.scrollTop +=
-			itemRect.top < listRect.top
-				? itemRect.top - listRect.top
-				: itemRect.bottom - listRect.bottom;
+		listEl.scrollTop = computeListScrollTop(
+			listRect.top,
+			listRect.bottom,
+			listEl.scrollTop,
+			itemRect.top,
+			itemRect.bottom,
+		);
 	}
 
 	/** 搜索框 `↓` 落进列表：只移焦点，不改选中、不开预览。 */
@@ -1299,7 +1317,7 @@ export class TaskLinksModal extends Modal {
 	private previewFromList(
 		entry: TaskLinkEntry,
 		kind: TaskLinkEntryKind,
-		options: { remember?: boolean } = {},
+		options: { remember?: boolean; ensureVisible?: boolean } = {},
 	): void {
 		// 同一条外链再点一次不重建 guest：每次挂载都是新实例（元素离开 DOM 即销毁），
 		// 重复点会把滚动位置重置，而选中态本来就已经是对的。
@@ -1310,9 +1328,10 @@ export class TaskLinksModal extends Modal {
 
 		if (options.remember !== false) {
 			this.selectedByCategory.set(this.activeCategory, entry.path);
-			// 与 renderList 成对：重绘会销毁被点的那颗按钮，焦点只能按 path 重建后补。
-			this.listFocusRequest = entry.path;
-			this.renderList();
+			this.syncActiveItems();
+			if (options.ensureVisible) {
+				this.focusAndRevealItem(entry.path);
+			}
 		}
 
 		this.previewStack = [{ entry, kind }];
@@ -1340,8 +1359,8 @@ export class TaskLinksModal extends Modal {
 	/** 外部条目的「选中 = 高亮 + 焦点」，与 `previewFromList` 的 remember 段同构。 */
 	private selectExternalEntry(entry: TaskLinkEntry): void {
 		this.selectedByCategory.set(this.activeCategory, entry.path);
-		this.listFocusRequest = entry.path;
-		this.renderList();
+		this.syncActiveItems();
+		this.focusAndRevealItem(entry.path);
 	}
 
 	/** 预览内双链 → 压栈（深度 +1），列表高亮不变。 */
@@ -1379,8 +1398,8 @@ export class TaskLinksModal extends Modal {
 		this.setPreviewKind('none');
 		// 命中集合随正文一起作废（细条按 previewStack 为空自动隐藏）。
 		this.resetPreviewHits();
-		// 高亮随整表重建一并消失。
-		this.renderList();
+		// 就地清除高亮，列表滚动位置原位保留。
+		this.syncActiveItems();
 	}
 
 	/**
@@ -1616,7 +1635,6 @@ export class TaskLinksModal extends Modal {
 		this.previewStack = [];
 		// 清空之前先让飞行中的 paintPreviewBody 作废，否则 A 的正文会画进 B 的窗口。
 		this.previewToken += 1;
-		this.listFocusRequest = null;
 		this.previewSourcePath = '';
 		// 逻辑布尔与三类状态类一起归零（唯一写入口；此时 bodyEl 还在，摘得掉）。
 		this.setPreviewKind('none');
