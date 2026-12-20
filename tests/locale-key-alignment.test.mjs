@@ -9,7 +9,9 @@ const jiti = createJiti(import.meta.url, { moduleCache: false });
 const localeDir = fileURLToPath(new URL('../src/lang/locale/', import.meta.url));
 
 // Discover locale files automatically so newly added languages are checked
-// without editing this test. `en` acts as the canonical reference for keys.
+// without editing this test. `en` acts as the canonical reference for keys;
+// other locales pack only the translated values as an ordered string array
+// aligned with Object.keys(en).
 const localeFiles = readdirSync(localeDir).filter(
 	(file) => file.endsWith('.ts') && !file.startsWith('index'),
 );
@@ -24,7 +26,8 @@ for (const file of localeFiles) {
 	).default;
 }
 
-const referenceKeys = Object.keys(locales[REFERENCE]).sort();
+const referenceDict = locales[REFERENCE];
+const referenceKeys = Object.keys(referenceDict ?? {});
 
 test('locale directory is discovered with the reference language', () => {
 	assert.ok(
@@ -35,29 +38,37 @@ test('locale directory is discovered with the reference language', () => {
 		REFERENCE in locales,
 		`"${REFERENCE}" locale must exist and act as the key reference`,
 	);
+	assert.equal(
+		typeof referenceDict,
+		'object',
+		`"${REFERENCE}" locale must export a key -> value object`,
+	);
+	assert.ok(
+		referenceDict !== null && !Array.isArray(referenceDict),
+		`"${REFERENCE}" locale must export a plain key -> value object`,
+	);
+	assert.ok(
+		referenceKeys.length > 0,
+		`"${REFERENCE}" locale must declare at least one key`,
+	);
 });
 
-// Core invariant: every locale file must declare exactly the same set of keys
-// as the reference ("en"). Missing or extra keys break runtime fallbacks and
-// cause untranslated / duplicated strings.
+// Core invariant: every non-reference locale exports an ordered array whose
+// values align positionally with Object.keys(en). Length must match exactly;
+// keys are never repeated per locale.
 for (const name of Object.keys(locales)) {
 	if (name === REFERENCE) continue;
 
-	test(`locale "${name}" has exactly the same keys as "${REFERENCE}"`, () => {
-		const keys = Object.keys(locales[name]).sort();
-		const missing = referenceKeys.filter((key) => !keys.includes(key));
-		const extra = keys.filter((key) => !referenceKeys.includes(key));
-
-		assert.deepEqual(
-			keys,
-			referenceKeys,
-			[
-				`Key mismatch between "${name}" and "${REFERENCE}".`,
-				missing.length ? `Missing in "${name}": ${missing.join(', ')}` : null,
-				extra.length ? `Extra in "${name}": ${extra.join(', ')}` : null,
-			]
-				.filter(Boolean)
-				.join('\n'),
+	test(`locale "${name}" packs one value per "${REFERENCE}" key in key order`, () => {
+		const values = locales[name];
+		assert.ok(
+			Array.isArray(values),
+			`"${name}" locale must export an array of translated values aligned with "${REFERENCE}" keys, got ${typeof values}`,
+		);
+		assert.equal(
+			values.length,
+			referenceKeys.length,
+			`Value count mismatch between "${name}" (${values.length}) and "${REFERENCE}" (${referenceKeys.length})`,
 		);
 	});
 }
@@ -66,16 +77,33 @@ for (const name of Object.keys(locales)) {
 // the UI never renders an empty or non-string label.
 test('every translation value is a non-empty string', () => {
 	for (const [name, dict] of Object.entries(locales)) {
-		for (const [key, value] of Object.entries(dict)) {
+		if (name === REFERENCE) {
+			for (const [key, value] of Object.entries(dict)) {
+				assert.equal(
+					typeof value,
+					'string',
+					`${name}.${key} should be a string, got ${typeof value}`,
+				);
+				assert.ok(
+					value.trim().length > 0,
+					`${name}.${key} should not be empty`,
+				);
+			}
+			continue;
+		}
+
+		assert.ok(Array.isArray(dict), `"${name}" locale must export an array`);
+		dict.forEach((value, index) => {
+			const key = referenceKeys[index] ?? `#${index}`;
 			assert.equal(
 				typeof value,
 				'string',
-				`${name}.${key} should be a string, got ${typeof value}`,
+				`${name}[${index}] (${key}) should be a string, got ${typeof value}`,
 			);
 			assert.ok(
 				value.trim().length > 0,
-				`${name}.${key} should not be empty`,
+				`${name}[${index}] (${key}) should not be empty`,
 			);
-		}
+		});
 	}
 });

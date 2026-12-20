@@ -8,10 +8,32 @@ import zhTW from './locale/zh-tw';
 export type TranslationKey = keyof typeof en;
 type LocaleDictionary = Record<TranslationKey, string>;
 
+const translationKeys = Object.keys(en) as TranslationKey[];
+
+export function buildLocaleDictionary(
+	values: readonly string[],
+): Partial<LocaleDictionary> {
+	if (values.length !== translationKeys.length) {
+		console.warn(
+			`Locale value count mismatch: expected ${translationKeys.length}, got ${values.length}`,
+		);
+	}
+	const dictionary: Partial<LocaleDictionary> = {};
+	const count = Math.min(values.length, translationKeys.length);
+	for (let i = 0; i < count; i += 1) {
+		const key = translationKeys[i];
+		const value = values[i];
+		if (key !== undefined && value !== undefined) {
+			dictionary[key] = value;
+		}
+	}
+	return dictionary;
+}
+
 const localeMap: Record<string, Partial<LocaleDictionary>> = {
 	en,
-	'zh-cn': zhCN,
-	'zh-tw': zhTW,
+	'zh-cn': buildLocaleDictionary(zhCN),
+	'zh-tw': buildLocaleDictionary(zhTW),
 };
 
 // Cache for the fully resolved locale object and language string.
