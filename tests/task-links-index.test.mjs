@@ -12,9 +12,13 @@ const {
 	findRelaxHints,
 	findRelaxHintsForCategories,
 	getLeafFolderName,
+	matchesEntryWithoutBody,
 	resolveTaskParentPaths,
 	toTaskLinkEntry,
 } = await jiti.import('../src/tasks-center/task-links-index.ts');
+const { compileSearchTokens } = await jiti.import(
+	'../src/tasks-center/search-highlight.ts',
+);
 
 const ROOTS = {
 	tasksRootPath: '3-任务',
@@ -874,4 +878,69 @@ test('toTaskLinkEntry：带出任务 mtime/ctime（含 0），未提供时不写
 	const legacy = toTaskLinkEntry(minimal, false);
 	assert.equal(Object.hasOwn(legacy, 'mtime'), false);
 	assert.equal(Object.hasOwn(legacy, 'ctime'), false);
+});
+
+test('matchesEntryWithoutBody：标题 / 别名 / 外链文本满足全部词才算命中', () => {
+	const entry = {
+		path: '3-任务/P/任务.md',
+		title: '任务标题',
+		subPath: '3-任务/P/任务',
+		kind: 'task',
+		alias: '任务别名',
+	};
+	const compiled = (tokens, options = {}) => compileSearchTokens(tokens, options);
+	assert.equal(matchesEntryWithoutBody(entry, compiled(['任务'])), true);
+	assert.equal(matchesEntryWithoutBody(entry, compiled(['别名'])), true);
+	assert.equal(matchesEntryWithoutBody(entry, compiled(['标题', '别名'])), true);
+	// 任一 token 只在正文里才能命中 → 不满足（需读正文）
+	assert.equal(matchesEntryWithoutBody(entry, compiled(['标题', '正文'])), false);
+	// 空词 / 仅正文范围：元数据恒不满足
+	assert.equal(matchesEntryWithoutBody(entry, compiled([])), false);
+	assert.equal(
+		matchesEntryWithoutBody(entry, compiled(['标题'], { scope: 'body' }), {
+			scope: 'body',
+		}),
+		false,
+	);
+	// wholeWord 沿用同一判据：前缀片段不命中，独立词命中
+	const wordEntry = {
+		path: '3-任务/P/word.md',
+		title: 'foobar foo',
+		subPath: '3-任务/P/word',
+		kind: 'task',
+	};
+	assert.equal(
+		matchesEntryWithoutBody(
+			wordEntry,
+			compiled(['foo'], { wholeWord: true }),
+		),
+		true,
+	);
+	assert.equal(
+		matchesEntryWithoutBody(
+			wordEntry,
+			compiled(['foob'], { wholeWord: true }),
+		),
+		false,
+	);
+});
+
+test('matchesEntryWithoutBody：外链条目连 subtitle 与完整 URL 一起可搜', () => {
+	const external = {
+		path: 'https://example.com/docs/page',
+		title: 'Example Docs',
+		subPath: 'https://example.com/docs/page',
+		kind: 'external',
+		subtitle: 'example.com',
+	};
+	const compiled = compileSearchTokens(['example', 'page']);
+	assert.equal(matchesEntryWithoutBody(external, compiled), true);
+	assert.equal(
+		matchesEntryWithoutBody(external, compileSearchTokens(['page'])),
+		true,
+	);
+	assert.equal(
+		matchesEntryWithoutBody(external, compileSearchTokens(['missing'])),
+		false,
+	);
 });

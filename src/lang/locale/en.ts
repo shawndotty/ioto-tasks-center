@@ -1535,6 +1535,9 @@ const en = {
 	'projectNotes.state.indexingBody': 'Indexing note content…',
 	'projectNotes.switch.label': 'Switch project',
 	'projectNotes.switch.placeholder': 'Search projects',
+	'taskLinks.pager.prev': 'Previous page',
+	'taskLinks.pager.next': 'Next page',
+	'taskLinks.pager.label': 'Page {0} / {1} · {2} items',
 } as const;
 
 export default en;

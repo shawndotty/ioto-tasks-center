@@ -6927,7 +6927,10 @@ button:not(.clickable-icon).ioto-tasks-center__task-links-preview-open {
 	.ioto-tasks-center__task-links-search-row,
 .is-phone
 	.ioto-tasks-center__task-links-modal.is-split
-	.ioto-tasks-center__task-links-list {
+	.ioto-tasks-center__task-links-list,
+.is-phone
+	.ioto-tasks-center__task-links-modal.is-split
+	.ioto-tasks-center__task-links-pager {
 	display: none;
 }
 
@@ -7111,6 +7114,35 @@ button:not(.clickable-icon).ioto-tasks-center__task-links-parent-item {
 	min-height: 0;
 	overflow-y: auto;
 	padding-inline-end: 4px; /* 滚动条不压内容 */
+}
+
+/* 分页条在滚动容器之外：不随列表内容滚走，≤1 页时整块隐藏。 */
+.ioto-tasks-center__task-links-pager {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding-top: 8px;
+}
+
+.ioto-tasks-center__task-links-pager.is-hidden {
+	display: none;
+}
+
+button:not(.clickable-icon).ioto-tasks-center__task-links-pager-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 2px 6px;
+	box-shadow: none;
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-tasks-center__task-links-pager-label {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	white-space: nowrap;
 }
 
 button:not(.clickable-icon).ioto-tasks-center__task-links-item {

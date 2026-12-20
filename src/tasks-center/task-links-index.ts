@@ -16,7 +16,13 @@ import type {
 	TaskLinksRoots,
 	TaskLinksSnapshot,
 } from './types';
-import { findMatchRanges, tokenizeQuery, type MatchOptions } from './search-highlight';
+import {
+	compileSearchTokens,
+	testMatch,
+	tokenizeQuery,
+	type CompiledSearchToken,
+	type MatchOptions,
+} from './search-highlight';
 import { resolveTaskDisplayTitle } from './task-display-title';
 import { isPathInsideRoot } from './task-path';
 
@@ -306,17 +312,18 @@ export function filterLinkSections<C extends string>(
 	options: TaskLinksSearchOptions = {},
 ): LinkBrowserFilterResult<C> {
 	// 不做大小写归一：大小写交给 `findMatchRanges` 的 `i` 标志，先小写会让 index 错位。
-	// 分词也只做一次：每个分类、每个条目复用同一份词表。
+	// 分词也只做一次：每个分类、每个条目复用同一份词表与同一组已编译正则。
 	const tokens = tokenizeQuery(query);
+	const compiledTokens = compileSearchTokens(tokens, options);
 	const filteredSections = {} as Record<C, TaskLinkEntry[]>;
 	const counts = {} as Record<C, number>;
 
 	for (const category of categories) {
 		const entries = sections[category] ?? [];
 		const matched =
-			tokens.length > 0
+			compiledTokens.length > 0
 				? entries.filter((entry) =>
-						matchesTaskLink(entry, tokens, bodies, options),
+						matchesTaskLink(entry, compiledTokens, bodies, options),
 					)
 				: entries;
 		filteredSections[category] = matched;
@@ -351,35 +358,74 @@ export function filterTaskLinks(
  */
 function matchesTaskLink(
 	entry: TaskLinkEntry,
-	tokens: readonly string[],
+	compiledTokens: readonly CompiledSearchToken[],
 	bodies: ReadonlyMap<string, string>,
 	options: TaskLinksSearchOptions,
 ): boolean {
+	if (compiledTokens.length === 0) {
+		return false;
+	}
 	const scope = options.scope ?? 'both';
 	// 正文只取一次：逐词再查 Map 属于纯浪费。
 	const body = bodies.get(entry.path);
-	// 外部条目没有正文，可见文字全在 title（链接文字 / URL）与 subtitle（域名 /
-	// 文件名）上，两者都要可搜，否则「列表里看得见、搜索框搜不到」（§1.1 D6）。
-	// 完整 URL 一并并入：它在 tooltip 里看得见，粘一段 URL 来搜是自然动作。
-	const externalText =
-		entry.kind === 'external' ? `${entry.subtitle ?? ''}\n${entry.path}` : '';
-	for (const token of tokens) {
-		const inTitle =
-			scope !== 'body' &&
-			(findMatchRanges(entry.title, token, options).length > 0 ||
-				(entry.alias !== undefined &&
-					findMatchRanges(entry.alias, token, options).length > 0) ||
-				(externalText.length > 0 &&
-					findMatchRanges(externalText, token, options).length > 0));
+	for (const token of compiledTokens) {
+		const inTitle = matchesTokenInMetadata(entry, token, scope);
 		const inBody =
-			scope !== 'title' &&
-			body !== undefined &&
-			findMatchRanges(body, token, options).length > 0;
+			scope !== 'title' && body !== undefined && testMatch(body, token);
 		if (!inTitle && !inBody) {
 			return false;
 		}
 	}
-	return tokens.length > 0;
+	return true;
+}
+
+/** 元数据（标题 / 别名 / 外链可见文本）是否命中单个词；`body` 范围恒 false。 */
+function matchesTokenInMetadata(
+	entry: TaskLinkEntry,
+	token: CompiledSearchToken,
+	scope: TaskLinksSearchOptions['scope'],
+): boolean {
+	if (scope === 'body') {
+		return false;
+	}
+	if (testMatch(entry.title, token)) {
+		return true;
+	}
+	if (entry.alias !== undefined && testMatch(entry.alias, token)) {
+		return true;
+	}
+	if (entry.kind !== 'external') {
+		return false;
+	}
+	// 外部条目没有正文，可见文字全在 title（链接文字 / URL）与 subtitle（域名 /
+	// 文件名）上，两者都要可搜，否则「列表里看得见、搜索框搜不到」（§1.1 D6）。
+	// 完整 URL 一并并入：它在 tooltip 里看得见，粘一段 URL 来搜是自然动作。
+	const externalText = `${entry.subtitle ?? ''}\n${entry.path}`;
+	return testMatch(externalText, token);
+}
+
+/**
+ * 仅凭标题 / 别名 / 外链文本是否已满足全部词（不需要读正文）。
+ * 供按需正文索引跳过「标题已命中」的条目，与 `matchesTaskLink` 共用同一判据。
+ */
+export function matchesEntryWithoutBody(
+	entry: TaskLinkEntry,
+	compiledTokens: readonly CompiledSearchToken[],
+	options: TaskLinksSearchOptions = {},
+): boolean {
+	if (compiledTokens.length === 0) {
+		return false;
+	}
+	const scope = options.scope ?? 'both';
+	if (scope === 'body') {
+		return false;
+	}
+	for (const token of compiledTokens) {
+		if (!matchesTokenInMetadata(entry, token, scope)) {
+			return false;
+		}
+	}
+	return true;
 }
 
 /** 会被「放宽」的收窄维度（顺序即空态里的展示顺序）。 */

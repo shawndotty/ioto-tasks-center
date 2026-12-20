@@ -6,8 +6,15 @@ import { createJiti } from 'jiti';
 // 纯函数零 obsidian / 零 DOM，可 jiti 直接导入单测（`applySearchHighlight` 只在
 // 函数体内触碰 DOM，导入本模块不触发）。
 const jiti = createJiti(import.meta.url, { moduleCache: false });
-const { findMatchRanges, splitByQuery, stepHitIndex, tokenizeQuery } =
-	await jiti.import('../src/tasks-center/search-highlight.ts');
+const {
+	compileSearchToken,
+	compileSearchTokens,
+	findMatchRanges,
+	splitByQuery,
+	stepHitIndex,
+	testMatch,
+	tokenizeQuery,
+} = await jiti.import('../src/tasks-center/search-highlight.ts');
 
 test('findMatchRanges：大小写不敏感', () => {
 	assert.deepEqual(findMatchRanges('Fix Login Bug', 'login'), [
@@ -331,3 +338,54 @@ test('回归：字符串入参与单元素数组输出逐条相同', () => {
 	}
 });
 
+
+// 编译后谓词快路径（M3）：`testMatch` 必须与 `findMatchRanges(...).length > 0` 逐例等价。
+test('编译谓词等价性：testMatch 与 findMatchRanges 覆盖大小写 / 全词 / 元字符 / 中文', () => {
+	const texts = [
+		'Fix Login Bug',
+		'修复登录问题，请登录',
+		'abABab',
+		'aaa',
+		'xa.by',
+		'xaXby',
+		'c++ 手册',
+		'f(x)',
+		'foobar foo',
+		'中文foo中文',
+		'',
+		'任意内容',
+	];
+	const tokens = ['login', 'Login', '登录', 'aa', 'a.b', 'c++', '(x)', 'foo', 'Fix', 'zzz', ''];
+	const optionSets = [
+		{},
+		{ caseSensitive: true },
+		{ wholeWord: true },
+		{ caseSensitive: true, wholeWord: true },
+	];
+	for (const options of optionSets) {
+		for (const token of tokens) {
+			const compiled = compileSearchToken(token, options);
+			assert.equal(compiled === null, token.length === 0);
+			for (const text of texts) {
+				const expected = findMatchRanges(text, token, options).length > 0;
+				const actual = compiled ? testMatch(text, compiled) : false;
+				assert.equal(
+					actual,
+					expected,
+					`${JSON.stringify(options)} | ${token} | ${text}`,
+				);
+				// 同一编译结果可重复调用（lastIndex 被归零）
+				if (compiled) {
+					assert.equal(testMatch(text, compiled), expected);
+				}
+			}
+		}
+	}
+});
+
+test('compileSearchTokens：保持顺序并跳过空词', () => {
+	const compiled = compileSearchTokens(['foo', '', 'bar'], { wholeWord: true });
+	assert.deepEqual(compiled.map((token) => token.query), ['foo', 'bar']);
+	assert.ok(compiled.every((token) => token.wholeWord === true));
+	assert.equal(testMatch('foo', compiled[0]), true);
+});

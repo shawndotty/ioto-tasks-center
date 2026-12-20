@@ -82,7 +82,7 @@ export function openProjectNotesFromView(
 		snapshot: toLinkBrowserSnapshot(project.name),
 		categories: PROJECT_NOTE_CATEGORY_OPTIONS,
 		initialCategory: 'input',
-		bodiesMode: 'background',
+		bodiesMode: 'on-demand',
 		errorKey: 'projectNotes.state.error',
 		useNoteAliasTitle: true,
 		buildSnapshot: toLinkBrowserSnapshot,

@@ -22,23 +22,35 @@ import {
 	hideMacWindowButtons,
 	restoreMacWindowButtons,
 } from '../macos-window-buttons';
-import { mapWithConcurrency } from '../../tasks-center/async';
 import { firstAlias, resolveNoteNameLines } from '../../tasks-center/note-display-name';
 import {
 	peekNoteBody,
 	rememberNoteBody,
 } from '../../tasks-center/note-body-cache';
-import { tokenizeQuery } from '../../tasks-center/search-highlight';
+import { indexNoteBodies } from '../../tasks-center/note-body-indexer';
+import {
+	compileSearchTokens,
+	tokenizeQuery,
+} from '../../tasks-center/search-highlight';
 import {
 	TASK_LINK_CATEGORIES,
 	buildTaskLinkFolderView,
 	filterLinkSections,
 	findRelaxHintsForCategories,
+	matchesEntryWithoutBody,
 	type LinkBrowserFilterResult,
+	type TaskLinkFolderView,
 	type TaskLinkRelaxation,
 	type TaskLinksSearchOptions,
 	type TaskLinksSearchScope,
 } from '../../tasks-center/task-links-index';
+import {
+	LINK_BROWSER_PAGE_SIZE,
+	clampPage,
+	nextPageForStep,
+	pageOfIndex,
+	pageSlice,
+} from '../../tasks-center/link-browser-pager';
 import type {
 	ProjectNoteCategory,
 	TaskLinkCategory,
@@ -64,6 +76,10 @@ import { NotePreviewPane, isMarkdownPath } from './note-browser-preview';
 
 /** 正文预读并发：列表通常只有个位数到几十条，8 足够且不打满磁盘。 */
 const BODY_READ_CONCURRENCY = 8;
+/** 搜索框输入防抖：150ms（IME 组字期间不触发整表重绘）。 */
+const SEARCH_INPUT_DEBOUNCE_MS = 150;
+/** 窗口内正文 Map 的总字符上限（约 8MB），防止大批量索引撑爆内存。 */
+const MAX_BROWSER_BODY_CHARS = 8_000_000;
 
 const TAB_LABEL_KEYS: Record<TaskLinkCategory, TranslationKey> = {
 	subtask: 'taskLinks.tabs.subtask',
@@ -177,10 +193,10 @@ export interface TaskLinksModalOptions {
 	/** 初始激活分类；缺省 `'subtask'`。 */
 	initialCategory?: LinkBrowserCategory;
 	/**
-	 * 正文预读时机；缺省 `'eager'`（渲染前读完，任务链接旧行为）。
-	 * `'background'` = 先渲染壳与计数，正文后台索引完成后自动刷新搜索。
+	 * 正文读取时机；缺省 `'eager'`（渲染前读完，任务链接旧行为）。
+	 * `'on-demand'` = 开窗不预读；用户发起含正文的搜索时才分批索引（项目笔记模式）。
 	 */
-	bodiesMode?: 'eager' | 'background';
+	bodiesMode?: 'eager' | 'on-demand';
 	/** 快照加载失败文案 key；缺省 `'taskLinks.state.error'`。 */
 	errorKey?: TranslationKey;
 }
@@ -193,11 +209,43 @@ export class NoteBrowserModal extends Modal {
 	private readonly initialCategory: LinkBrowserCategory;
 	private isActive = false;
 	private snapshot: LinkBrowserSnapshot | null = null;
+	/** 快照条目索引：预览内双链解析由线性扫描改 O(1)。 */
+	private snapshotEntryByPath = new Map<string, TaskLinkEntry>();
 	private bodies = new Map<string, string>();
-	/** 后台正文索引是否仍在进行（仅 `bodiesMode: 'background'` 时可能为 true）。 */
+	private bodiesChars = 0;
+	/** 窗口内正文 Map 的版本号：写入 / 清空时递增，供过滤结果缓存判脏。 */
+	private bodiesVersion = 0;
+	/** 按需正文索引是否仍在进行（仅 `bodiesMode: 'on-demand'` 时可能为 true）。 */
 	private bodyIndexing = false;
-	/** 后台索引的竞态令牌：关窗 / 拆壳时递增，飞行结果随之作废。 */
+	/** 正文索引的竞态令牌：关窗 / 拆壳 / 查询变化时递增，飞行结果随之作废。 */
 	private bodyIndexToken = 0;
+	/** 列表分页：当前页码（1 基）；切分类 / 查询 / 排序 / 切换对象时归 1。 */
+	private currentPage = 1;
+	private pagerEl: HTMLElement | null = null;
+	/** 当前分类过滤 + 排序后的完整条目（跨页键盘导航的全局索引）。 */
+	private activeEntries: TaskLinkEntry[] = [];
+	/** 当前页条目：列表事件委托按 data-path 查条目。 */
+	private readonly pageEntryByPath = new Map<string, TaskLinkEntry>();
+	private readonly folderViewCache = new WeakMap<
+		readonly TaskLinkEntry[],
+		TaskLinkFolderView
+	>();
+	private readonly sortedCache = new Map<
+		LinkBrowserCategory,
+		{
+			source: readonly TaskLinkEntry[];
+			mode: LinkBrowserSortMode;
+			entries: TaskLinkEntry[];
+		}
+	>();
+	private lastFilterSignature: {
+		tokensKey: string;
+		optionsKey: string;
+		snapshot: LinkBrowserSnapshot;
+		bodiesVersion: number;
+	} | null = null;
+	private queryDebounceTimer: number | null = null;
+	private searchComposing = false;
 	private query = '';
 	/** 搜索范围 / 大小写 / 全词：三项默认值 = 今天的语义，开窗即回默认。 */
 	private searchScope: TaskLinksSearchScope = 'both';
@@ -291,16 +339,22 @@ export class NoteBrowserModal extends Modal {
 		// 必须先归零：`isAlive()` 是 `isActive && modalEl.isConnected`，飞行中的
 		// `switchToTask` 靠它在 `await` 之后立刻收手，不会继续拆已销毁的 DOM。
 		this.isActive = false;
-		// 后台正文索引在关窗后到达的结果直接作废，不回写已销毁的窗口。
+		// 正文索引在关窗后到达的结果直接作废，不回写已销毁的窗口。
 		this.bodyIndexToken += 1;
 		this.bodyIndexing = false;
 		this.resetShell();
 		this.contentEl.empty();
 		this.snapshot = null;
+		this.snapshotEntryByPath.clear();
 		this.filterResult = null;
 		this.bodies.clear();
+		this.bodiesChars = 0;
+		this.bodiesVersion += 1;
+		this.lastFilterSignature = null;
 		this.switching = false;
 		this.query = '';
+		this.currentPage = 1;
+		this.searchComposing = false;
 		// 每次开窗回默认（不做跨窗口记忆：要记就得进 settings，会把「重置」语义
 		// 污染成「改全局配置」，[[Plan-20261029-083909]] §六）。
 		this.searchScope = 'both';
@@ -376,16 +430,17 @@ export class NoteBrowserModal extends Modal {
 		}
 
 		this.snapshot = snapshot;
-		if (this.options.bodiesMode === 'background') {
-			// 首屏只依赖元数据：先渲染壳与计数，正文后台索引完成后自动刷新。
-			this.bodyIndexing = true;
+		this.snapshotEntryByPath = buildSnapshotEntryMap(snapshot, this.categories);
+		this.lastFilterSignature = null;
+		if (this.options.bodiesMode === 'on-demand') {
+			// 开窗不预读正文：空闲零读盘，用户发起含正文的搜索时再分批索引。
+			this.bodyIndexing = false;
 			this.renderShell();
-			this.startBackgroundBodyIndex(snapshot);
 			return;
 		}
 
-		this.bodies = await this.readBodies(
-			collectEntryPaths(snapshot, this.categories),
+		this.replaceBodies(
+			await this.readBodies(collectEntryPaths(snapshot, this.categories)),
 		);
 		if (!this.isAlive()) {
 			return;
@@ -394,68 +449,71 @@ export class NoteBrowserModal extends Modal {
 		this.renderShell();
 	}
 
-	/** 后台正文索引（项目模式）：完成后合并正文，当前有查询则重跑一次刷新列表。 */
-	private startBackgroundBodyIndex(snapshot: LinkBrowserSnapshot): void {
-		const token = (this.bodyIndexToken += 1);
-		void this.readBodies(
-			collectEntryPaths(snapshot, this.categories),
-		).then((bodies) => {
-			if (token !== this.bodyIndexToken || !this.isAlive()) {
-				return;
-			}
-			for (const [path, content] of bodies) {
-				// 保留期间预览懒读进来的正文，再做合并。
-				if (!this.bodies.has(path)) {
-					this.bodies.set(path, content);
-				}
-			}
-			this.bodyIndexing = false;
-			if (this.query) {
-				this.applyQuery(this.query);
-			} else {
-				this.renderList();
-			}
-		});
-	}
-
 	/** 关闭后到达的结果直接丢弃（`isActive` + `isConnected` 双判）。 */
 	private isAlive(): boolean {
 		return this.isActive && Boolean(this.modalEl.isConnected);
 	}
 
+	/** 可读正文文件：存在且为 Markdown（二进制绝不进 `bodies`）。 */
+	private resolveReadableFile(path: string): TFile | null {
+		const file = this.app.vault.getAbstractFileByPath(path);
+		if (!(file instanceof TFile)) {
+			return null;
+		}
+		return file.extension.toLowerCase() === 'md' ? file : null;
+	}
+
+	/**
+	 * 批量读取正文（eager 模式）：可取消、分块让出主线程，不写全局正文缓存。
+	 * 取消令牌 = 当前 `bodyIndexToken`（关窗 / 拆壳时递增）。
+	 */
 	private async readBodies(
 		paths: readonly string[],
 	): Promise<Map<string, string>> {
+		const token = this.bodyIndexToken;
 		const bodies = new Map<string, string>();
-		await mapWithConcurrency(
-			[...new Set(paths)],
-			BODY_READ_CONCURRENCY,
-			async (path) => {
-				const file = this.app.vault.getAbstractFileByPath(path);
-				if (!(file instanceof TFile)) {
-					return;
-				}
-
-				if (!isMarkdownPath(this.app, path)) {
-					return; // 🔴 二进制不预读：cachedRead 对 pdf 会返回 6.9MB 乱码且不报错
-				}
-
-				const cached = peekNoteBody(file);
-				if (cached !== null) {
-					bodies.set(path, cached);
-					return;
-				}
-
-				try {
-					const raw = await this.app.vault.cachedRead(file);
-					rememberNoteBody(file, raw);
-					bodies.set(path, raw);
-				} catch {
-					// 读失败按「没有正文」处理：只影响搜索命中，不该让面板空掉。
-				}
+		await indexNoteBodies<TFile>({
+			paths,
+			concurrency: BODY_READ_CONCURRENCY,
+			resolveFile: (path) => this.resolveReadableFile(path),
+			peekBody: (file) => peekNoteBody(file),
+			readBody: (file) => this.app.vault.cachedRead(file),
+			isCancelled: () =>
+				token !== this.bodyIndexToken || !this.isAlive(),
+			onBody: (path, body) => {
+				bodies.set(path, body);
 			},
-		);
+		});
 		return bodies;
+	}
+
+	/** 替换窗口内正文 Map 并同步字符计数与版本号。 */
+	private replaceBodies(bodies: Map<string, string>): void {
+		let chars = 0;
+		for (const body of bodies.values()) {
+			chars += body.length;
+		}
+		this.bodies = bodies;
+		this.bodiesChars = chars;
+		this.bodiesVersion += 1;
+	}
+
+	/** 写入单篇正文并守住总字符上限；已有同内容时不重复计数。 */
+	private putBody(path: string, body: string): void {
+		const existing = this.bodies.get(path);
+		if (existing === body) {
+			return;
+		}
+		const nextChars = this.bodiesChars - (existing?.length ?? 0) + body.length;
+		if (nextChars > MAX_BROWSER_BODY_CHARS) {
+			return;
+		}
+		if (existing !== undefined) {
+			this.bodies.delete(path);
+		}
+		this.bodies.set(path, body);
+		this.bodiesChars = nextChars;
+		this.bodiesVersion += 1;
 	}
 
 	/** 预览正文：先查预读缓存，未命中才懒读（顺着双链走到的笔记不在 `bodies` 里）。 */
@@ -478,14 +536,15 @@ export class NoteBrowserModal extends Modal {
 
 		const shared = peekNoteBody(file);
 		if (shared !== null) {
-			this.bodies.set(path, shared);
+			this.putBody(path, shared);
 			return shared;
 		}
 
 		try {
 			const raw = await this.app.vault.cachedRead(file);
+			// 懒读单篇保留全局正文缓存；批量索引不写（M2）。
 			rememberNoteBody(file, raw);
-			this.bodies.set(path, raw);
+			this.putBody(path, raw);
 			return raw;
 		} catch {
 			return null;
@@ -693,6 +752,7 @@ export class NoteBrowserModal extends Modal {
 			});
 			tabEl.addEventListener('click', () => {
 				this.activeCategory = option.key;
+				this.currentPage = 1;
 				// 外链现在能进右栏预览，原先「切到 external 先 collapsePreview」的特例
 				// 已经失去理由：切换分类与其它 tab 完全一致（预览留在右栏，
 				// 与「输入 → 输出」切 tab 时预览不消失的既有语义同源）。
@@ -718,6 +778,17 @@ export class NoteBrowserModal extends Modal {
 		});
 		this.searchInputEl = searchEl;
 		searchEl.addEventListener('input', () => {
+			if (this.searchComposing) {
+				return; // IME 组字中的 interim 值不触发过滤
+			}
+			this.scheduleQuery(searchEl.value);
+		});
+		searchEl.addEventListener('compositionstart', () => {
+			this.searchComposing = true;
+			this.clearQueryDebounce();
+		});
+		searchEl.addEventListener('compositionend', () => {
+			this.searchComposing = false;
 			this.applyQuery(searchEl.value);
 		});
 		// Enter / Shift+Enter 走「下一个 / 上一个匹配」：与列表条目的 Enter（打开）
@@ -736,6 +807,7 @@ export class NoteBrowserModal extends Modal {
 			if (event.key !== 'Enter') {
 				return;
 			}
+			this.flushPendingQuery();
 			if (!this.previewPane.hasPreview()) {
 				return; // 列表态不替用户选第一条
 			}
@@ -789,6 +861,17 @@ export class NoteBrowserModal extends Modal {
 
 		this.listEl = this.listColEl.createDiv({
 			cls: 'ioto-tasks-center__task-links-list',
+		});
+		// 列表项事件委托到容器（M5）：条目按钮只带 `data-path`，不再逐条挂监听。
+		this.listEl.addEventListener('click', (event) => {
+			this.handleListClick(event);
+		});
+		this.listEl.addEventListener('keydown', (event) => {
+			this.handleListKeydown(event);
+		});
+		// 分页条在滚动容器之外（列表常驻固定高度，页码不随内容滚动）。
+		this.pagerEl = this.listColEl.createDiv({
+			cls: 'ioto-tasks-center__task-links-pager is-hidden',
 		});
 
 		this.renderPreviewPane();
@@ -950,6 +1033,7 @@ export class NoteBrowserModal extends Modal {
 			return;
 		}
 		this.sortMode = mode;
+		this.currentPage = 1;
 		this.syncSortIndicators();
 		this.renderList();
 	}
@@ -1016,14 +1100,134 @@ export class NoteBrowserModal extends Modal {
 		);
 	}
 
+	private clearQueryDebounce(): void {
+		if (this.queryDebounceTimer !== null) {
+			window.clearTimeout(this.queryDebounceTimer);
+			this.queryDebounceTimer = null;
+		}
+	}
+
+	private scheduleQuery(value: string): void {
+		this.clearQueryDebounce();
+		this.queryDebounceTimer = window.setTimeout(() => {
+			this.queryDebounceTimer = null;
+			if (!this.isAlive()) {
+				return;
+			}
+			if (this.searchInputEl && this.searchInputEl.value !== value) {
+				return; // 输入框已变化：由更新的那次触发接管
+			}
+			this.applyQuery(value);
+		}, SEARCH_INPUT_DEBOUNCE_MS);
+	}
+
+	private flushPendingQuery(): void {
+		if (this.queryDebounceTimer === null) {
+			return;
+		}
+		this.clearQueryDebounce();
+		const value = this.searchInputEl?.value;
+		if (value !== undefined && value !== this.query) {
+			this.applyQuery(value);
+		}
+	}
+
 	private applyQuery(value: string): void {
+		this.clearQueryDebounce();
 		this.query = value;
 		if (this.searchInputEl && this.searchInputEl.value !== value) {
 			this.searchInputEl.value = value;
 		}
+		this.currentPage = 1;
+		this.prepareBodyIndexForQuery();
 		this.updateTabs();
 		this.renderList();
 		// 预览已开时查询变化 = 就地重扫正文，并跳到新查询的第一处命中。
+		this.previewPane.refreshHits({ resetIndex: true, locate: true });
+	}
+
+	/**
+	 * 按需正文索引（M2）：仅项目窗 + 查询需要正文时触发。
+	 *
+	 * 每次查询变化先作废上一轮（令牌递增）；只索引「正文未缓存」且「标题/别名
+	 * 不能单独满足全部词」的 Markdown 条目（`matchesEntryWithoutBody`）。
+	 */
+	private prepareBodyIndexForQuery(): void {
+		if (this.options.bodiesMode !== 'on-demand' || !this.snapshot) {
+			return;
+		}
+		// 查询/选项变化即取消上一轮，避免旧查询的读取结果污染新查询。
+		this.bodyIndexToken += 1;
+		this.bodyIndexing = false;
+
+		const tokens = this.searchTokens();
+		const options = this.searchOptions();
+		const scope = options.scope ?? 'both';
+		if (tokens.length === 0 || scope === 'title') {
+			return;
+		}
+
+		const compiled = compileSearchTokens(tokens, options);
+		const paths: string[] = [];
+		const seen = new Set<string>();
+		for (const option of this.categories) {
+			for (const entry of this.snapshot.sections[option.key] ?? []) {
+				if (
+					entry.kind === 'external' ||
+					seen.has(entry.path) ||
+					this.bodies.has(entry.path)
+				) {
+					continue;
+				}
+				if (matchesEntryWithoutBody(entry, compiled, options)) {
+					continue; // 标题/别名已满足全部词，无需读正文
+				}
+				const file = this.resolveReadableFile(entry.path);
+				if (!file) {
+					continue;
+				}
+				seen.add(entry.path);
+				paths.push(entry.path);
+			}
+		}
+		if (paths.length === 0) {
+			return;
+		}
+
+		const token = this.bodyIndexToken;
+		this.bodyIndexing = true;
+		void this.runOnDemandBodyIndex(paths, token);
+	}
+
+	private async runOnDemandBodyIndex(
+		paths: readonly string[],
+		token: number,
+	): Promise<void> {
+		await indexNoteBodies<TFile>({
+			paths,
+			concurrency: BODY_READ_CONCURRENCY,
+			resolveFile: (path) => this.resolveReadableFile(path),
+			peekBody: (file) => peekNoteBody(file),
+			readBody: (file) => this.app.vault.cachedRead(file),
+			isCancelled: () =>
+				token !== this.bodyIndexToken || !this.isAlive(),
+			onBody: (path, body) => {
+				if (token !== this.bodyIndexToken || !this.isAlive()) {
+					return;
+				}
+				this.putBody(path, body);
+			},
+		});
+		if (token !== this.bodyIndexToken || !this.isAlive()) {
+			return;
+		}
+		this.bodyIndexing = false;
+		// 完成后仅当仍有查询时刷新一次（无查询不重建 DOM）。
+		if (this.searchTokens().length === 0) {
+			return;
+		}
+		this.updateTabs();
+		this.renderList();
 		this.previewPane.refreshHits({ resetIndex: true, locate: true });
 	}
 
@@ -1033,20 +1237,41 @@ export class NoteBrowserModal extends Modal {
 			return;
 		}
 
-		this.filterResult = filterLinkSections(
-			snapshot.sections,
-			this.categories.map((option) => option.key),
-			this.query,
-			this.bodies,
-			this.searchOptions(),
-		);
+		const tokensKey = JSON.stringify(tokenizeQuery(this.query));
+		const options = this.searchOptions();
+		const optionsKey = `${options.scope ?? 'both'}|${
+			options.caseSensitive ? 1 : 0
+		}|${options.wholeWord ? 1 : 0}`;
+		const last = this.lastFilterSignature;
+		if (
+			!last ||
+			last.tokensKey !== tokensKey ||
+			last.optionsKey !== optionsKey ||
+			last.snapshot !== snapshot ||
+			last.bodiesVersion !== this.bodiesVersion
+		) {
+			this.filterResult = filterLinkSections(
+				snapshot.sections,
+				this.categories.map((option) => option.key),
+				this.query,
+				this.bodies,
+				options,
+			);
+			this.lastFilterSignature = {
+				tokensKey,
+				optionsKey,
+				snapshot,
+				bodiesVersion: this.bodiesVersion,
+			};
+			this.sortedCache.clear();
+		}
 		for (const option of this.categories) {
 			const tabEl = this.tabButtons.get(option.key);
 			if (!tabEl) {
 				continue;
 			}
 
-			const count = this.filterResult.counts[option.key] ?? 0;
+			const count = this.filterResult?.counts[option.key] ?? 0;
 			const countEl = tabEl.querySelector(
 				'.ioto-tasks-center__tab-count',
 			);
@@ -1066,10 +1291,13 @@ export class NoteBrowserModal extends Modal {
 		}
 
 		listEl.empty();
-		// 整表重建只发生在切 Tab / 搜词 / 首次渲染 / 切换任务，显式归零，
+		// 整表重建只发生在切 Tab / 翻页 / 搜词 / 首次渲染 / 切换任务，显式归零，
 		// 不依赖清空后的隐式夹回；根目录缺失 / 空态早退分支也一并归零。
 		listEl.scrollTop = 0;
 		this.itemEls.clear();
+		this.pageEntryByPath.clear();
+		this.activeEntries = [];
+		this.hidePager();
 		const category = this.activeCategory;
 		const categoryOption = this.categories.find(
 			(option) => option.key === category,
@@ -1088,7 +1316,7 @@ export class NoteBrowserModal extends Modal {
 			return;
 		}
 
-		// 后台正文索引尚未完成且用户已在搜索：先给标题命中结果，并提示正文仍在索引。
+		// 按需正文索引尚未完成且用户已在搜索：先给标题命中结果，并提示正文仍在索引。
 		if (this.bodyIndexing && this.searchTokens().length > 0) {
 			listEl.createDiv({
 				cls: 'ioto-tasks-center__task-links-empty ioto-tasks-center__task-links-indexing',
@@ -1130,17 +1358,28 @@ export class NoteBrowserModal extends Modal {
 		const folderView =
 			category === 'external'
 				? null
-				: buildTaskLinkFolderView(snapshot.sections[category] ?? []);
+				: this.cachedFolderView(category);
 		// 排序只作用于当前过滤结果的副本：快照 / filterResult 均不被原地修改。
-		const entries = sortLinkEntries(baseEntries, this.sortMode);
+		const entries = this.sortedEntriesFor(category, baseEntries);
+		this.activeEntries = entries;
+		const slice = pageSlice(entries, this.currentPage, LINK_BROWSER_PAGE_SIZE);
+		this.currentPage = slice.page;
+
 		const selectedPath = this.selectedByCategory.get(category) ?? null;
-		// 罗文 tabindex 的锚点：有选中 = 选中条，无选中 = 第一条（列表仍可被 Tab 到达）。
-		const rovingPath = selectedPath ?? entries[0]?.path ?? null;
+		// 罗文 tabindex 的锚点：选中条在本页 = 选中条；否则本页第一条。
+		const rovingPath =
+			selectedPath && slice.items.some((entry) => entry.path === selectedPath)
+				? selectedPath
+				: (slice.items[0]?.path ?? null);
 		const useAlias = Boolean(this.options.useNoteAliasTitle);
-		for (const entry of entries) {
+		for (const entry of slice.items) {
 			const itemEl = listEl.createEl('button', {
 				cls: 'ioto-tasks-center__task-links-item',
-				attr: { type: 'button', title: entry.subPath },
+				attr: {
+					type: 'button',
+					title: entry.subPath,
+					'data-path': entry.path,
+				},
 			});
 			this.applyItemSelectionState(itemEl, entry.path, selectedPath, rovingPath);
 			const lines =
@@ -1169,50 +1408,203 @@ export class NoteBrowserModal extends Modal {
 					text: secondary,
 				});
 			}
-			itemEl.addEventListener('click', (event) => {
-				// 外链条目（§1.1 D1）：桌面端单击 = 右栏只读嵌页（不关窗）；
-				// Cmd/Ctrl+单击、库内 file://、手机端 = 老行为（关窗 + 直接打开）。
-				if (entry.kind === 'external') {
-					if (!Keymap.isModEvent(event) && this.previewPane.canPreviewExternal(entry)) {
-						this.previewFromList(entry, 'external');
-						return;
-					}
-					this.openEntry(entry, 'external');
-					return;
-				}
-				if (Keymap.isModEvent(event)) {
-					this.openEntry(entry, entry.kind);
-					return;
-				}
-				this.previewFromList(entry, entry.kind);
-			});
-			itemEl.addEventListener('keydown', (event) => {
-				if (event.isComposing) {
-					return; // 输入法组字中的方向键归 IME
-				}
-				if (event.key === 'Enter') {
-					// 挡掉按钮把 Enter 合成 click（那会走单选预览）。
-					event.preventDefault();
-					// Enter 与单击同义（§1.1 D6）：能嵌就嵌，否则照旧打开。
-					if (this.previewPane.canPreviewExternal(entry)) {
-						this.previewFromList(entry, 'external');
-						return;
-					}
-					this.openEntry(entry, entry.kind);
-					return;
-				}
-				if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
-					return;
-				}
-				if (event.shiftKey || event.altKey) {
-					return; // 组合键交还系统/核心
-				}
-				event.preventDefault();
-				event.stopPropagation();
-				this.stepEntry(entries, entry, event);
-			});
 			this.itemEls.set(entry.path, itemEl);
+			this.pageEntryByPath.set(entry.path, entry);
 		}
+		this.renderPager(slice.page, slice.totalPages, slice.total);
+	}
+
+	/** 文件夹行视图按未过滤分类数组引用缓存（`WeakMap`：快照换了自然失效）。 */
+	private cachedFolderView(
+		category: LinkBrowserCategory,
+	): TaskLinkFolderView | null {
+		const snapshot = this.snapshot;
+		if (!snapshot) {
+			return null;
+		}
+		const section = snapshot.sections[category];
+		if (!section) {
+			return buildTaskLinkFolderView([]);
+		}
+		let view = this.folderViewCache.get(section);
+		if (!view) {
+			view = buildTaskLinkFolderView(section);
+			this.folderViewCache.set(section, view);
+		}
+		return view;
+	}
+
+	/** 排序结果缓存：同一来源数组 + 同一模式不重复排序。 */
+	private sortedEntriesFor(
+		category: LinkBrowserCategory,
+		source: readonly TaskLinkEntry[],
+	): TaskLinkEntry[] {
+		const cached = this.sortedCache.get(category);
+		if (cached && cached.source === source && cached.mode === this.sortMode) {
+			return cached.entries;
+		}
+		const entries = sortLinkEntries(source, this.sortMode);
+		this.sortedCache.set(category, {
+			source,
+			mode: this.sortMode,
+			entries,
+		});
+		return entries;
+	}
+
+	private hidePager(): void {
+		const pagerEl = this.pagerEl;
+		if (!pagerEl) {
+			return;
+		}
+		pagerEl.empty();
+		pagerEl.addClass('is-hidden');
+	}
+
+	private renderPager(page: number, totalPages: number, total: number): void {
+		const pagerEl = this.pagerEl;
+		if (!pagerEl) {
+			return;
+		}
+		pagerEl.empty();
+		if (totalPages <= 1) {
+			pagerEl.addClass('is-hidden');
+			return;
+		}
+		pagerEl.removeClass('is-hidden');
+
+		const prevLabel = t('taskLinks.pager.prev');
+		const prevBtn = pagerEl.createEl('button', {
+			cls: 'ioto-tasks-center__task-links-pager-button',
+			attr: { type: 'button', 'aria-label': prevLabel, title: prevLabel },
+		});
+		setIcon(prevBtn, 'chevron-left');
+		prevBtn.disabled = page <= 1;
+		prevBtn.addEventListener('click', () => {
+			this.goToPage(
+				nextPageForStep(
+					-1,
+					this.currentPage,
+					this.activeEntries.length,
+					LINK_BROWSER_PAGE_SIZE,
+				),
+			);
+		});
+
+		pagerEl.createSpan({
+			cls: 'ioto-tasks-center__task-links-pager-label',
+			text: t('taskLinks.pager.label', [
+				String(page),
+				String(totalPages),
+				String(total),
+			]),
+		});
+
+		const nextLabel = t('taskLinks.pager.next');
+		const nextBtn = pagerEl.createEl('button', {
+			cls: 'ioto-tasks-center__task-links-pager-button',
+			attr: { type: 'button', 'aria-label': nextLabel, title: nextLabel },
+		});
+		setIcon(nextBtn, 'chevron-right');
+		nextBtn.disabled = page >= totalPages;
+		nextBtn.addEventListener('click', () => {
+			this.goToPage(
+				nextPageForStep(
+					1,
+					this.currentPage,
+					this.activeEntries.length,
+					LINK_BROWSER_PAGE_SIZE,
+				),
+			);
+		});
+	}
+
+	private goToPage(page: number): void {
+		const next = clampPage(
+			page,
+			this.activeEntries.length,
+			LINK_BROWSER_PAGE_SIZE,
+		);
+		if (next === this.currentPage) {
+			return;
+		}
+		this.currentPage = next;
+		this.renderList();
+	}
+
+	/** 事件委托：从事件目标反查当前页条目（按钮用 `data-path` 标识）。 */
+	private resolveListEntry(
+		target: EventTarget | null,
+	): TaskLinkEntry | null {
+		if (!(target instanceof Element)) {
+			return null;
+		}
+		const itemEl = target.closest<HTMLButtonElement>(
+			'button.ioto-tasks-center__task-links-item',
+		);
+		if (!itemEl) {
+			return null;
+		}
+		const path = itemEl.getAttribute('data-path');
+		if (!path) {
+			return null;
+		}
+		return this.pageEntryByPath.get(path) ?? null;
+	}
+
+	private handleListClick(event: MouseEvent): void {
+		const entry = this.resolveListEntry(event.target);
+		if (!entry) {
+			return;
+		}
+		// 外链条目（§1.1 D1）：桌面端单击 = 右栏只读嵌页（不关窗）；
+		// Cmd/Ctrl+单击、库内 file://、手机端 = 老行为（关窗 + 直接打开）。
+		if (entry.kind === 'external') {
+			if (
+				!Keymap.isModEvent(event) &&
+				this.previewPane.canPreviewExternal(entry)
+			) {
+				this.previewFromList(entry, 'external');
+				return;
+			}
+			this.openEntry(entry, 'external');
+			return;
+		}
+		if (Keymap.isModEvent(event)) {
+			this.openEntry(entry, entry.kind);
+			return;
+		}
+		this.previewFromList(entry, entry.kind);
+	}
+
+	private handleListKeydown(event: KeyboardEvent): void {
+		if (event.isComposing) {
+			return; // 输入法组字中的方向键归 IME
+		}
+		const entry = this.resolveListEntry(event.target);
+		if (!entry) {
+			return;
+		}
+		if (event.key === 'Enter') {
+			// 挡掉按钮把 Enter 合成 click（那会走单选预览）。
+			event.preventDefault();
+			// Enter 与单击同义（§1.1 D6）：能嵌就嵌，否则照旧打开。
+			if (this.previewPane.canPreviewExternal(entry)) {
+				this.previewFromList(entry, 'external');
+				return;
+			}
+			this.openEntry(entry, entry.kind);
+			return;
+		}
+		if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+			return;
+		}
+		if (event.shiftKey || event.altKey) {
+			return; // 组合键交还系统/核心
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		this.stepEntry(this.activeEntries, entry, event);
 	}
 
 	/**
@@ -1222,7 +1614,9 @@ export class NoteBrowserModal extends Modal {
 	private syncActiveItems(): void {
 		const selectedPath = this.selectedByCategory.get(this.activeCategory) ?? null;
 		const firstPath = this.itemEls.keys().next().value ?? null;
-		const rovingPath = selectedPath ?? firstPath;
+		// 选中条不在当前页（如翻页后）时，罗文锚点回退到本页第一条。
+		const rovingPath =
+			selectedPath && this.itemEls.has(selectedPath) ? selectedPath : firstPath;
 		for (const [path, itemEl] of this.itemEls) {
 			this.applyItemSelectionState(itemEl, path, selectedPath, rovingPath);
 		}
@@ -1289,6 +1683,17 @@ export class NoteBrowserModal extends Modal {
 		// 随后选中分支同步新选中项并回焦 / 滚动。
 		if (this.previewPane.isWebPreview()) {
 			this.collapsePreview();
+		}
+		// 跨页自动翻页（M1）：下一页/上一页的重建在选中与预览之前完成，
+		// 这样 `focusAndRevealItem` 能在新页的 `itemEls` 里找到目标。
+		const nextPage = pageOfIndex(
+			nextIndex,
+			entries.length,
+			LINK_BROWSER_PAGE_SIZE,
+		);
+		if (nextPage !== this.currentPage) {
+			this.currentPage = nextPage;
+			this.renderList();
 		}
 		// 外部条目只选中不加载：方向键顺手打开网页是本功能最贵的误操作。
 		if (next.kind === 'external') {
@@ -1492,7 +1897,7 @@ export class NoteBrowserModal extends Modal {
 
 		this.switching = true;
 		this.setSwitchingBusy(true);
-		const background = this.options.bodiesMode === 'background';
+		const onDemand = this.options.bodiesMode === 'on-demand';
 
 		let next: LinkBrowserSnapshot | null = null;
 		try {
@@ -1514,8 +1919,8 @@ export class NoteBrowserModal extends Modal {
 		}
 
 		// 正文预读放在拆壳之前：这段时间旧窗口仍然完全可用，且它不碰任何 shell 引用。
-		// background 模式不 eager 预读（避免切到 827 文件项目卡住），渲染后后台索引。
-		const bodies = background
+		// on-demand 模式不 eager 预读（避免切到 827 文件项目卡住）；查询需要时再按需索引。
+		const bodies = onDemand
 			? new Map<string, string>()
 			: await this.readBodies(collectEntryPaths(next, this.categories));
 		if (!this.isAlive()) {
@@ -1524,7 +1929,9 @@ export class NoteBrowserModal extends Modal {
 
 		this.resetShell();
 		this.snapshot = next;
-		this.bodies = bodies;
+		this.snapshotEntryByPath = buildSnapshotEntryMap(next, this.categories);
+		this.replaceBodies(bodies);
+		this.lastFilterSignature = null;
 		// 切换后的使用态一律回默认（= 重跑一遍开窗）：组合态最少，也避免
 		// 「新目标在当前 tab 是空的」第一印象。满幅状态由 `resetShell` 保留。
 		this.query = '';
@@ -1533,16 +1940,12 @@ export class NoteBrowserModal extends Modal {
 		this.wholeWord = false;
 		this.sortMode = DEFAULT_LINK_BROWSER_SORT_MODE;
 		this.activeCategory = this.initialCategory;
+		this.currentPage = 1;
+		this.bodyIndexing = false;
 		this.modalEl.removeClass('is-split');
 		this.switching = false;
-		if (background) {
-			this.bodyIndexing = true;
-		}
 
 		this.renderShell();
-		if (background) {
-			this.startBackgroundBodyIndex(next);
-		}
 		// 整窗 DOM 全换 → 焦点掉到 body，Tab 会从窗口顶部重来：还给搜索框。
 		this.searchInputEl?.focus();
 	}
@@ -1584,6 +1987,15 @@ export class NoteBrowserModal extends Modal {
 		// 后台正文索引随旧壳一起作废，飞行结果不再回写。
 		this.bodyIndexToken += 1;
 		this.bodyIndexing = false;
+		this.clearQueryDebounce();
+		this.searchComposing = false;
+		this.currentPage = 1;
+		this.lastFilterSignature = null;
+		this.activeEntries = [];
+		this.pageEntryByPath.clear();
+		this.sortedCache.clear();
+		this.snapshotEntryByPath.clear();
+		this.pagerEl = null;
 		// 浮层是挂在左栏里的 DOM + document 监听：不先销毁就会跟着残留。
 		this.filterPopover?.destroy();
 		this.filterPopover = null;
@@ -1697,17 +2109,10 @@ export class NoteBrowserModal extends Modal {
 			return null;
 		}
 
-		for (const parent of snapshot.parents) {
-			if (parent.path === path) {
-				return parent;
-			}
-		}
-		for (const option of this.categories) {
-			for (const entry of snapshot.sections[option.key] ?? []) {
-				if (entry.path === path) {
-					return entry;
-				}
-			}
+		// O(1) 查快照条目（含父级与各分类），避免每次预览内双链都线性扫全表（M5）。
+		const existing = this.snapshotEntryByPath.get(path);
+		if (existing) {
+			return existing;
 		}
 
 		const file = this.app.vault.getAbstractFileByPath(path);
@@ -1788,4 +2193,25 @@ function collectEntryPaths(
 		}
 	}
 	return paths;
+}
+
+/** 快照条目按 path 建索引（父级优先，同 path 首次出现为准）。 */
+function buildSnapshotEntryMap(
+	snapshot: LinkBrowserSnapshot,
+	categories: readonly LinkBrowserCategoryOption[],
+): Map<string, TaskLinkEntry> {
+	const map = new Map<string, TaskLinkEntry>();
+	for (const parent of snapshot.parents) {
+		if (!map.has(parent.path)) {
+			map.set(parent.path, parent);
+		}
+	}
+	for (const option of categories) {
+		for (const entry of snapshot.sections[option.key] ?? []) {
+			if (!map.has(entry.path)) {
+				map.set(entry.path, entry);
+			}
+		}
+	}
+	return map;
 }

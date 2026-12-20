@@ -145,17 +145,94 @@ function findSingleMatchRanges(
 	if (query.length === 0 || text.length === 0) {
 		return [];
 	}
-	const re = new RegExp(escapeRegExp(query), options.caseSensitive ? 'g' : 'gi');
+	const re = buildSearchRegex(query, options);
 	const ranges: MatchRange[] = [];
 	for (const match of text.matchAll(re)) {
 		const start = match.index ?? 0;
 		const end = start + (match[0] ?? '').length;
-		if (options.wholeWord && (isWordChar(text[start - 1]) || isWordChar(text[end]))) {
+		if (!isBoundaryMatch(text, start, end, options.wholeWord)) {
 			continue;
 		}
 		ranges.push({ start, end });
 	}
 	return ranges;
+}
+
+/** 过滤谓词用的已编译词条：同一个词在整轮过滤里只编译一次正则。 */
+export interface CompiledSearchToken {
+	readonly query: string;
+	readonly regex: RegExp;
+	readonly wholeWord: boolean;
+}
+
+function buildSearchRegex(query: string, options: MatchOptions): RegExp {
+	return new RegExp(escapeRegExp(query), options.caseSensitive ? 'g' : 'gi');
+}
+
+function isBoundaryMatch(
+	text: string,
+	start: number,
+	end: number,
+	wholeWord: boolean | undefined,
+): boolean {
+	if (!wholeWord) {
+		return true;
+	}
+	return !isWordChar(text[start - 1]) && !isWordChar(text[end]);
+}
+
+/** 编译单个词；空词返回 null（调用方跳过）。 */
+export function compileSearchToken(
+	query: string,
+	options: MatchOptions = {},
+): CompiledSearchToken | null {
+	if (query.length === 0) {
+		return null;
+	}
+	return {
+		query,
+		regex: buildSearchRegex(query, options),
+		wholeWord: Boolean(options.wholeWord),
+	};
+}
+
+/** 编译整份词表（供过滤循环按词复用，避免逐条构造正则 / 区间数组）。 */
+export function compileSearchTokens(
+	queries: readonly string[],
+	options: MatchOptions = {},
+): CompiledSearchToken[] {
+	const compiled: CompiledSearchToken[] = [];
+	for (const query of queries) {
+		const token = compileSearchToken(query, options);
+		if (token) {
+			compiled.push(token);
+		}
+	}
+	return compiled;
+}
+
+/** 布尔命中判断：与 `findMatchRanges` 共用编译与边界逻辑，等价性由单测锁定。 */
+export function testMatch(text: string, token: CompiledSearchToken): boolean {
+	if (text.length === 0) {
+		return false;
+	}
+	const regex = token.regex;
+	regex.lastIndex = 0;
+	let match: RegExpExecArray | null = regex.exec(text);
+	while (match !== null) {
+		const start = match.index;
+		const end = start + match[0].length;
+		if (isBoundaryMatch(text, start, end, token.wholeWord)) {
+			regex.lastIndex = 0;
+			return true;
+		}
+		if (match[0].length === 0) {
+			regex.lastIndex += 1;
+		}
+		match = regex.exec(text);
+	}
+	regex.lastIndex = 0;
+	return false;
 }
 
 /**

@@ -96,8 +96,12 @@ function toNoteEntry(file: ProjectNoteFileDescriptor): TaskLinkEntry {
 	};
 }
 
+/** 路径按码元顺序比较：比 `localeCompare` 轻量，跨平台结果稳定。 */
 function comparePaths(left: string, right: string): number {
-	return left.localeCompare(right);
+	if (left === right) {
+		return 0;
+	}
+	return left < right ? -1 : 1;
 }
 
 /** 输入 / 输出：根目录之下、非隐藏、`Project` 命中当前项目的条目。 */
