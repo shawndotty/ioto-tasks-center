@@ -27,6 +27,9 @@ data.json
 # Task parse cache (本地构建/解析缓存)
 task-parse-cache.json
 
+# Note body cache (本地解析缓存)
+note-body-cache.json
+
 ioto-tasks-center.zip
 
 # Exclude release tokens
