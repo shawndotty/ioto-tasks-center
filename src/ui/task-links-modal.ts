@@ -42,19 +42,19 @@ import {
 import {
 	TASK_LINK_CATEGORIES,
 	buildTaskLinkFolderView,
-	filterTaskLinks,
-	findRelaxHints,
+	filterLinkSections,
+	findRelaxHintsForCategories,
 	getLeafFolderName,
+	type LinkBrowserFilterResult,
 	type TaskLinkRelaxation,
-	type TaskLinksFilterResult,
 	type TaskLinksSearchOptions,
 	type TaskLinksSearchScope,
 } from '../tasks-center/task-links-index';
 import type {
+	ProjectNoteCategory,
 	TaskLinkCategory,
 	TaskLinkEntry,
 	TaskLinkEntryKind,
-	TaskLinksSnapshot,
 } from '../tasks-center/types';
 import {
 	canEmbedWeb,
@@ -161,6 +161,34 @@ const EMPTY_KEYS: Record<TaskLinkCategory, TranslationKey> = {
 	external: 'taskLinks.empty.external',
 };
 
+/** 弹窗可浏览的分类全集：任务链接的 6 类 + 项目笔记的 4 类。 */
+export type LinkBrowserCategory = TaskLinkCategory | ProjectNoteCategory;
+
+export interface LinkBrowserCategoryOption {
+	key: LinkBrowserCategory;
+	labelKey: TranslationKey;
+	emptyKey: TranslationKey;
+	/** 根 / 文件夹缺失态文案 key；缺省 `taskLinks.state.rootMissing`。 */
+	missingKey?: TranslationKey;
+}
+
+/** 弹窗接受的最小快照形状：`TaskLinksSnapshot` 结构上直接兼容。 */
+export interface LinkBrowserSnapshot {
+	taskPath: string;
+	taskTitle: string;
+	parents: TaskLinkEntry[];
+	sections: Partial<Record<LinkBrowserCategory, TaskLinkEntry[]>>;
+	missingRoots: Partial<Record<LinkBrowserCategory, string>>;
+}
+
+/** 缺省分类配置 = 任务链接现有的 6 类（行为与文案零变化）。 */
+const DEFAULT_LINK_BROWSER_CATEGORIES: readonly LinkBrowserCategoryOption[] =
+	TASK_LINK_CATEGORIES.map((key) => ({
+		key,
+		labelKey: TAB_LABEL_KEYS[key],
+		emptyKey: EMPTY_KEYS[key],
+	}));
+
 /** 开关变更的补丁：字段名用弹窗自己的状态名（私有字段不在 `keyof` 里，不能用 Pick）。 */
 interface SearchPatch {
 	searchScope?: TaskLinksSearchScope;
@@ -177,7 +205,7 @@ const SCOPE_LABEL_KEYS: Record<'title' | 'body', TranslationKey> = {
 export type { TaskLinkEntryKind } from '../tasks-center/types';
 
 export interface TaskLinksModalOptions {
-	snapshot: Promise<TaskLinksSnapshot>;
+	snapshot: Promise<LinkBrowserSnapshot>;
 	/** `line` = 预览当前命中所全文行号；`undefined` = 普通打开（静默降级）。 */
 	onOpenEntry: (
 		entry: TaskLinkEntry,
@@ -196,13 +224,24 @@ export interface TaskLinksModalOptions {
 	 * 只能由入口层注入：`roots` / `sortMode` / `showProjectName…` 都在那边，
 	 * 本文件按「只收快照 + 值注入句柄」的架构不 import 任何视图模块。
 	 */
-	buildSnapshot?: (taskPath: string) => Promise<TaskLinksSnapshot>;
+	buildSnapshot?: (taskPath: string) => Promise<LinkBrowserSnapshot>;
 	/**
 	 * 「切换」图标的候选来源。缺省 = 不支持主动切换（图标不出现）。
 	 * 只由入口层注入：`tasksRootPath` 在那边，ui/ 不 import 视图模块。
 	 * 用函数而不是数组：窗口可能开着很久，候选要按**点击那一刻**的库状态现取。
 	 */
 	listSwitchTargets?: () => readonly TFile[];
+	/** 分类配置；缺省 = 任务链接现有 6 类。 */
+	categories?: readonly LinkBrowserCategoryOption[];
+	/** 初始激活分类；缺省 `'subtask'`。 */
+	initialCategory?: LinkBrowserCategory;
+	/**
+	 * 正文预读时机；缺省 `'eager'`（渲染前读完，任务链接旧行为）。
+	 * `'background'` = 先渲染壳与计数，正文后台索引完成后自动刷新搜索。
+	 */
+	bodiesMode?: 'eager' | 'background';
+	/** 快照加载失败文案 key；缺省 `'taskLinks.state.error'`。 */
+	errorKey?: TranslationKey;
 }
 
 interface PreviewFrame {
@@ -212,21 +251,25 @@ interface PreviewFrame {
 
 export class TaskLinksModal extends Modal {
 	private readonly options: TaskLinksModalOptions;
+	private readonly categories: readonly LinkBrowserCategoryOption[];
+	private readonly initialCategory: LinkBrowserCategory;
 	private isActive = false;
-	private snapshot: TaskLinksSnapshot | null = null;
+	private snapshot: LinkBrowserSnapshot | null = null;
 	private bodies = new Map<string, string>();
+	/** 后台正文索引是否仍在进行（仅 `bodiesMode: 'background'` 时可能为 true）。 */
+	private bodyIndexing = false;
+	/** 后台索引的竞态令牌：关窗 / 拆壳时递增，飞行结果随之作废。 */
+	private bodyIndexToken = 0;
 	private query = '';
 	/** 搜索范围 / 大小写 / 全词：三项默认值 = 今天的语义，开窗即回默认。 */
 	private searchScope: TaskLinksSearchScope = 'both';
 	private caseSensitive = false;
 	private wholeWord = false;
-	private activeCategory: TaskLinkCategory = 'subtask';
-	private filterResult: TaskLinksFilterResult | null = null;
+	private activeCategory: LinkBrowserCategory;
+	private filterResult: LinkBrowserFilterResult<LinkBrowserCategory> | null =
+		null;
 	/** 重绘只换列表与计数，输入框节点保持复用 → 打字不会丢焦点。 */
-	private readonly tabButtons = new Map<
-		TaskLinkCategory,
-		HTMLButtonElement
-	>();
+	private readonly tabButtons = new Map<LinkBrowserCategory, HTMLButtonElement>();
 	/** 「筛选」入口与收窄圆点：开关藏进浮层后，这两个是唯一的状态出口。 */
 	private filterButtonEl: HTMLButtonElement | null = null;
 	private narrowDotEl: HTMLElement | null = null;
@@ -236,7 +279,7 @@ export class TaskLinksModal extends Modal {
 	/** 预览栈：空 = 列表态（窄），非空 = 展开态（两栏 / 手机换页）。 */
 	private previewStack: PreviewFrame[] = [];
 	/** 分类 → 最近一次预览的 path；只用于列表高亮，关窗即弃。 */
-	private readonly selectedByCategory = new Map<TaskLinkCategory, string>();
+	private readonly selectedByCategory = new Map<LinkBrowserCategory, string>();
 	/** 列表条目节点：选中态同步、回焦与罗文 tabindex 都按 path 查这里。 */
 	private readonly itemEls = new Map<string, HTMLButtonElement>();
 	private previewComponent: Component | null = null;
@@ -281,6 +324,11 @@ export class TaskLinksModal extends Modal {
 	constructor(app: App, options: TaskLinksModalOptions) {
 		super(app);
 		this.options = options;
+		this.categories = options.categories?.length
+			? [...options.categories]
+			: DEFAULT_LINK_BROWSER_CATEGORIES;
+		this.initialCategory = options.initialCategory ?? 'subtask';
+		this.activeCategory = this.initialCategory;
 	}
 
 	onOpen(): void {
@@ -301,6 +349,9 @@ export class TaskLinksModal extends Modal {
 		// 必须先归零：`isAlive()` 是 `isActive && modalEl.isConnected`，飞行中的
 		// `switchToTask` 靠它在 `await` 之后立刻收手，不会继续拆已销毁的 DOM。
 		this.isActive = false;
+		// 后台正文索引在关窗后到达的结果直接作废，不回写已销毁的窗口。
+		this.bodyIndexToken += 1;
+		this.bodyIndexing = false;
 		this.resetShell();
 		this.contentEl.empty();
 		this.snapshot = null;
@@ -361,7 +412,7 @@ export class TaskLinksModal extends Modal {
 	}
 
 	private async load(): Promise<void> {
-		let snapshot: TaskLinksSnapshot | null = null;
+		let snapshot: LinkBrowserSnapshot | null = null;
 		try {
 			snapshot = await this.options.snapshot;
 		} catch {
@@ -373,17 +424,51 @@ export class TaskLinksModal extends Modal {
 		}
 
 		if (!snapshot) {
-			this.renderStatus(t('taskLinks.state.error'));
+			this.renderStatus(t(this.options.errorKey ?? 'taskLinks.state.error'));
 			return;
 		}
 
 		this.snapshot = snapshot;
-		this.bodies = await this.readBodies(collectEntryPaths(snapshot));
+		if (this.options.bodiesMode === 'background') {
+			// 首屏只依赖元数据：先渲染壳与计数，正文后台索引完成后自动刷新。
+			this.bodyIndexing = true;
+			this.renderShell();
+			this.startBackgroundBodyIndex(snapshot);
+			return;
+		}
+
+		this.bodies = await this.readBodies(
+			collectEntryPaths(snapshot, this.categories),
+		);
 		if (!this.isAlive()) {
 			return;
 		}
 
 		this.renderShell();
+	}
+
+	/** 后台正文索引（项目模式）：完成后合并正文，当前有查询则重跑一次刷新列表。 */
+	private startBackgroundBodyIndex(snapshot: LinkBrowserSnapshot): void {
+		const token = (this.bodyIndexToken += 1);
+		void this.readBodies(
+			collectEntryPaths(snapshot, this.categories),
+		).then((bodies) => {
+			if (token !== this.bodyIndexToken || !this.isAlive()) {
+				return;
+			}
+			for (const [path, content] of bodies) {
+				// 保留期间预览懒读进来的正文，再做合并。
+				if (!this.bodies.has(path)) {
+					this.bodies.set(path, content);
+				}
+			}
+			this.bodyIndexing = false;
+			if (this.query) {
+				this.applyQuery(this.query);
+			} else {
+				this.renderList();
+			}
+		});
 	}
 
 	/** 关闭后到达的结果直接丢弃（`isActive` + `isConnected` 双判）。 */
@@ -627,28 +712,28 @@ export class TaskLinksModal extends Modal {
 		const tabsEl = this.listColEl.createDiv({
 			cls: 'ioto-tasks-center__tabs ioto-tasks-center__task-links-tabs',
 		});
-		for (const category of TASK_LINK_CATEGORIES) {
+		for (const option of this.categories) {
 			const tabEl = tabsEl.createEl('button', {
 				cls: 'ioto-tasks-center__tab ioto-tasks-center__task-links-tab',
-				attr: { type: 'button', 'data-tab-key': category },
+				attr: { type: 'button', 'data-tab-key': option.key },
 			});
 			tabEl.createSpan({
 				cls: 'ioto-tasks-center__tab-label',
-				text: t(TAB_LABEL_KEYS[category]),
+				text: t(option.labelKey),
 			});
 			tabEl.createSpan({
 				cls: 'ioto-tasks-center__tab-count',
 				text: '0',
 			});
 			tabEl.addEventListener('click', () => {
-				this.activeCategory = category;
+				this.activeCategory = option.key;
 				// 外链现在能进右栏预览，原先「切到 external 先 collapsePreview」的特例
 				// 已经失去理由：切换分类与其它 tab 完全一致（预览留在右栏，
 				// 与「输入 → 输出」切 tab 时预览不消失的既有语义同源）。
 				this.updateTabs();
 				this.renderList();
 			});
-			this.tabButtons.set(category, tabEl);
+			this.tabButtons.set(option.key, tabEl);
 		}
 
 		// 搜索行：输入框 + 4 个开关 + 重置。按钮只在这里创建一次，重绘只换列表，
@@ -986,19 +1071,20 @@ export class TaskLinksModal extends Modal {
 			return;
 		}
 
-		this.filterResult = filterTaskLinks(
-			snapshot,
+		this.filterResult = filterLinkSections(
+			snapshot.sections,
+			this.categories.map((option) => option.key),
 			this.query,
 			this.bodies,
 			this.searchOptions(),
 		);
-		for (const category of TASK_LINK_CATEGORIES) {
-			const tabEl = this.tabButtons.get(category);
+		for (const option of this.categories) {
+			const tabEl = this.tabButtons.get(option.key);
 			if (!tabEl) {
 				continue;
 			}
 
-			const count = this.filterResult.counts[category];
+			const count = this.filterResult.counts[option.key] ?? 0;
 			const countEl = tabEl.querySelector(
 				'.ioto-tasks-center__tab-count',
 			);
@@ -1006,7 +1092,7 @@ export class TaskLinksModal extends Modal {
 				countEl.textContent = String(count);
 			}
 			tabEl.toggleClass('is-empty', count === 0);
-			tabEl.toggleClass('is-active', category === this.activeCategory);
+			tabEl.toggleClass('is-active', option.key === this.activeCategory);
 		}
 	}
 
@@ -1023,15 +1109,29 @@ export class TaskLinksModal extends Modal {
 		listEl.scrollTop = 0;
 		this.itemEls.clear();
 		const category = this.activeCategory;
+		const categoryOption = this.categories.find(
+			(option) => option.key === category,
+		);
 		// 根目录不存在优先于另外两种空态：否则用户看到的是「暂无关联」，
 		// 而真实原因是路径配错了（§3.6）。
 		const missingRoot = snapshot.missingRoots[category];
 		if (missingRoot) {
 			listEl.createDiv({
 				cls: 'ioto-tasks-center__task-links-empty',
-				text: t('taskLinks.state.rootMissing', [missingRoot]),
+				text: t(
+					categoryOption?.missingKey ?? 'taskLinks.state.rootMissing',
+					[missingRoot],
+				),
 			});
 			return;
+		}
+
+		// 后台正文索引尚未完成且用户已在搜索：先给标题命中结果，并提示正文仍在索引。
+		if (this.bodyIndexing && this.searchTokens().length > 0) {
+			listEl.createDiv({
+				cls: 'ioto-tasks-center__task-links-empty ioto-tasks-center__task-links-indexing',
+				text: t('projectNotes.state.indexingBody'),
+			});
 		}
 
 		const entries = this.filterResult?.sections[category] ?? [];
@@ -1042,7 +1142,7 @@ export class TaskLinksModal extends Modal {
 				text:
 					tokens.length > 0
 						? t('taskLinks.emptySearch')
-						: t(EMPTY_KEYS[category]),
+						: t(categoryOption?.emptyKey ?? 'taskLinks.emptySearch'),
 			});
 			// 归因只在 0 条 + 有词时算（非空态一次都不算，否则每次输入多跑 3 次过滤）。
 			if (tokens.length > 0) {
@@ -1270,7 +1370,7 @@ export class TaskLinksModal extends Modal {
 	 */
 	private renderEmptyAttribution(
 		listEl: HTMLElement,
-		category: TaskLinkCategory,
+		category: LinkBrowserCategory,
 	): void {
 		const snapshot = this.snapshot;
 		if (!snapshot) {
@@ -1285,8 +1385,9 @@ export class TaskLinksModal extends Modal {
 			});
 		}
 
-		const hints = findRelaxHints(
-			snapshot,
+		const hints = findRelaxHintsForCategories(
+			snapshot.sections,
+			this.categories.map((option) => option.key),
 			this.query,
 			this.bodies,
 			this.searchOptions(),
@@ -1449,7 +1550,7 @@ export class TaskLinksModal extends Modal {
 		this.switching = true;
 		this.setSwitchingBusy(true);
 
-		let next: TaskLinksSnapshot | null = null;
+		let next: LinkBrowserSnapshot | null = null;
 		try {
 			next = await build(taskPath);
 		} catch (error) {
@@ -1469,7 +1570,9 @@ export class TaskLinksModal extends Modal {
 		}
 
 		// 正文预读放在拆壳之前：这段时间旧窗口仍然完全可用，且它不碰任何 shell 引用。
-		const bodies = await this.readBodies(collectEntryPaths(next));
+		const bodies = await this.readBodies(
+			collectEntryPaths(next, this.categories),
+		);
 		if (!this.isAlive()) {
 			return;
 		}
@@ -1483,7 +1586,7 @@ export class TaskLinksModal extends Modal {
 		this.searchScope = 'both';
 		this.caseSensitive = false;
 		this.wholeWord = false;
-		this.activeCategory = 'subtask';
+		this.activeCategory = this.initialCategory;
 		this.modalEl.removeClass('is-split');
 		this.switching = false;
 
@@ -1623,6 +1726,9 @@ export class TaskLinksModal extends Modal {
 	 * `activeCategory` / 三项收窄：切换要先把新值装上再重绘，关窗由 `onClose` 收尾。
 	 */
 	private resetShell(): void {
+		// 后台正文索引随旧壳一起作废，飞行结果不再回写。
+		this.bodyIndexToken += 1;
+		this.bodyIndexing = false;
 		// 浮层是挂在左栏里的 DOM + document 监听：不先销毁就会跟着残留。
 		this.filterPopover?.destroy();
 		this.filterPopover = null;
@@ -2172,8 +2278,8 @@ export class TaskLinksModal extends Modal {
 				return parent;
 			}
 		}
-		for (const category of TASK_LINK_CATEGORIES) {
-			for (const entry of snapshot.sections[category] ?? []) {
+		for (const option of this.categories) {
+			for (const entry of snapshot.sections[option.key] ?? []) {
 				if (entry.path === path) {
 					return entry;
 				}
@@ -2296,10 +2402,13 @@ function relaxPatchOf(relax: TaskLinkRelaxation): SearchPatch {
 	return { wholeWord: false };
 }
 
-function collectEntryPaths(snapshot: TaskLinksSnapshot): string[] {
+function collectEntryPaths(
+	snapshot: LinkBrowserSnapshot,
+	categories: readonly LinkBrowserCategoryOption[],
+): string[] {
 	const paths = snapshot.parents.map((entry) => entry.path);
-	for (const category of TASK_LINK_CATEGORIES) {
-		for (const entry of snapshot.sections[category] ?? []) {
+	for (const option of categories) {
+		for (const entry of snapshot.sections[option.key] ?? []) {
 			// 外链的 `path` 是 URL：`getAbstractFileByPath` 恒 null，读正文纯属空转。
 			if (entry.kind === 'external') {
 				continue;

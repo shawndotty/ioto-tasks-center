@@ -7,8 +7,10 @@ const {
 	buildTaskLinkFolderView,
 	buildTaskLinksIndex,
 	collectOtherOutlinkPaths,
+	filterLinkSections,
 	filterTaskLinks,
 	findRelaxHints,
+	findRelaxHintsForCategories,
 	getLeafFolderName,
 	resolveTaskParentPaths,
 	toTaskLinkEntry,
@@ -690,4 +692,97 @@ test('文件夹行：同名笔记不同目录时显示并可消歧', () => {
 	assert.equal(view.show, true);
 	assert.equal(view.labels.get('4-成果/P/Report/同名.md'), 'Report');
 	assert.equal(view.labels.get('4-成果/P/Plan/同名.md'), 'Plan');
+});
+
+// ---------------------------------------------------------------------------
+// 泛型过滤（[[Plan-20261220-074922]] §4.5）：项目笔记窗口的 4 类配置复用。
+// ---------------------------------------------------------------------------
+
+test('泛型过滤：4 类输入结果恰好 4 键且计数正确', () => {
+	const categories = ['input', 'output', 'outcome', 'task'];
+	const sections = {
+		input: [
+			{
+				path: '1-输入/a.md',
+				title: 'Alpha',
+				subPath: '1-输入/a',
+				kind: 'note',
+			},
+		],
+		output: [],
+		outcome: [],
+		task: [
+			{
+				path: '3-任务/P/t.md',
+				title: 'Beta',
+				subPath: '3-任务/P/t',
+				kind: 'task',
+			},
+		],
+	};
+	const result = filterLinkSections(sections, categories, '', new Map());
+	assert.deepEqual(Object.keys(result.sections).sort(), [...categories].sort());
+	assert.deepEqual(Object.keys(result.counts).sort(), [...categories].sort());
+	assert.equal(result.counts.input, 1);
+	assert.equal(result.counts.task, 1);
+	assert.equal(result.counts.output, 0);
+	assert.equal(result.counts.outcome, 0);
+});
+
+test('泛型过滤：空查询只按标题返回，不依赖正文', () => {
+	const categories = ['input', 'output', 'outcome', 'task'];
+	const sections = {
+		input: [
+			{
+				path: '1-输入/a.md',
+				title: 'Alpha',
+				subPath: '1-输入/a',
+				kind: 'note',
+			},
+			{
+				path: '1-输入/b.md',
+				title: 'Beta',
+				subPath: '1-输入/b',
+				kind: 'note',
+			},
+		],
+		output: [],
+		outcome: [],
+		task: [],
+	};
+	const empty = filterLinkSections(sections, categories, '', new Map());
+	assert.equal(empty.counts.input, 2);
+	const titled = filterLinkSections(sections, categories, 'alpha', new Map());
+	assert.equal(titled.counts.input, 1);
+	assert.deepEqual(
+		titled.sections.input.map((entry) => entry.path),
+		['1-输入/a.md'],
+	);
+});
+
+test('泛型归因：4 类配置下正确归因', () => {
+	const categories = ['input', 'output', 'outcome', 'task'];
+	const sections = {
+		input: [],
+		output: [],
+		outcome: [],
+		task: [
+			{
+				path: '3-任务/P/Titled.md',
+				title: 'Titled',
+				subPath: '3-任务/P/Titled',
+				kind: 'task',
+			},
+		],
+	};
+	const bodies = new Map([['3-任务/P/Titled.md', 'alpha 正文']]);
+	const hints = findRelaxHintsForCategories(
+		sections,
+		categories,
+		'alpha',
+		bodies,
+		{ scope: 'title' },
+		'task',
+	);
+	assert.deepEqual(hints, [{ relax: 'scope', count: 1 }]);
 });

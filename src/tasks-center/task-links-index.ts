@@ -268,6 +268,12 @@ export interface TaskLinksFilterResult {
 	counts: Record<TaskLinkCategory, number>;
 }
 
+/** 泛型分类过滤结果：键集合与传入的 `categories` 完全一致。 */
+export interface LinkBrowserFilterResult<C extends string> {
+	sections: Record<C, TaskLinkEntry[]>;
+	counts: Record<C, number>;
+}
+
 /** 搜索范围：标题 / 正文 / 两者（默认，= 今天的语义）。 */
 export type TaskLinksSearchScope = 'both' | 'title' | 'body';
 
@@ -284,46 +290,51 @@ export interface TaskLinksSearchOptions extends MatchOptions {
  * 多词 = **文档级 AND**（[[Plan-20261029-230738]] §一 决策 1）：空格拆词只在这一层做，
  * 每个词都要在允许范围内出现过才算命中。分词不放 `findMatchRanges` 里，Task View
  * 那条「整串字面」的语义才不会被动到。
+ *
+ * 泛型版本：分类集合由调用方注入，供项目笔记窗口的四分类复用；结果只含传入的键。
  */
-export function filterTaskLinks(
-	snapshot: Pick<TaskLinksSnapshot, 'sections'>,
+export function filterLinkSections<C extends string>(
+	sections: Partial<Record<C, TaskLinkEntry[]>>,
+	categories: readonly C[],
 	query: string,
 	bodies: ReadonlyMap<string, string>,
 	options: TaskLinksSearchOptions = {},
-): TaskLinksFilterResult {
+): LinkBrowserFilterResult<C> {
 	// 不做大小写归一：大小写交给 `findMatchRanges` 的 `i` 标志，先小写会让 index 错位。
 	// 分词也只做一次：每个分类、每个条目复用同一份词表。
 	const tokens = tokenizeQuery(query);
-	const sections = {
-		subtask: [],
-		input: [],
-		output: [],
-		outcome: [],
-		other: [],
-		external: [],
-	} as Record<TaskLinkCategory, TaskLinkEntry[]>;
-	const counts = {
-		subtask: 0,
-		input: 0,
-		output: 0,
-		outcome: 0,
-		other: 0,
-		external: 0,
-	} as Record<TaskLinkCategory, number>;
+	const filteredSections = {} as Record<C, TaskLinkEntry[]>;
+	const counts = {} as Record<C, number>;
 
-	for (const category of TASK_LINK_CATEGORIES) {
-		const entries = snapshot.sections[category] ?? [];
+	for (const category of categories) {
+		const entries = sections[category] ?? [];
 		const matched =
 			tokens.length > 0
 				? entries.filter((entry) =>
 						matchesTaskLink(entry, tokens, bodies, options),
 					)
 				: entries;
-		sections[category] = matched;
+		filteredSections[category] = matched;
 		counts[category] = matched.length;
 	}
 
-	return { sections, counts };
+	return { sections: filteredSections, counts };
+}
+
+/** 任务链接窗口的默认 6 分类过滤（行为与返回值与旧实现一致）。 */
+export function filterTaskLinks(
+	snapshot: Pick<TaskLinksSnapshot, 'sections'>,
+	query: string,
+	bodies: ReadonlyMap<string, string>,
+	options: TaskLinksSearchOptions = {},
+): TaskLinksFilterResult {
+	return filterLinkSections(
+		snapshot.sections,
+		TASK_LINK_CATEGORIES,
+		query,
+		bodies,
+		options,
+	);
 }
 
 /**
@@ -399,6 +410,25 @@ export function findRelaxHints(
 	options: TaskLinksSearchOptions,
 	category: TaskLinkCategory,
 ): TaskLinkRelaxHint[] {
+	return findRelaxHintsForCategories(
+		snapshot.sections,
+		TASK_LINK_CATEGORIES,
+		query,
+		bodies,
+		options,
+		category,
+	);
+}
+
+/** 泛型分类集合下的空态归因（项目笔记窗口复用）。 */
+export function findRelaxHintsForCategories<C extends string>(
+	sections: Partial<Record<C, TaskLinkEntry[]>>,
+	categories: readonly C[],
+	query: string,
+	bodies: ReadonlyMap<string, string>,
+	options: TaskLinksSearchOptions,
+	category: C,
+): TaskLinkRelaxHint[] {
 	const active: TaskLinkRelaxation[] = [];
 	if ((options.scope ?? 'both') !== 'both') {
 		active.push('scope');
@@ -413,9 +443,10 @@ export function findRelaxHints(
 	const hints: TaskLinkRelaxHint[] = [];
 	for (const relax of active) {
 		const relaxed = { ...options, ...relaxPatch(relax) };
-		const count = filterTaskLinks(snapshot, query, bodies, relaxed).counts[
-			category
-		];
+		const count =
+			filterLinkSections(sections, categories, query, bodies, relaxed).counts[
+				category
+			] ?? 0;
 		if (count > 0) {
 			hints.push({ relax, count });
 		}

@@ -15,6 +15,7 @@ import { TaskNameModal } from '../../ui/taskNameModal';
 import { batchAssignUpTask } from './batch-edit-operations';
 import { removeDraggedTaskParent } from './drag-controller';
 import { openTaskLinksFromView } from './task-links-entry';
+import { openProjectNotesFromView } from './project-notes-entry';
 import {
 	getProjectListGroupModeOptions,
 	getProjectListSortModeOptions,
@@ -68,6 +69,16 @@ export function showProjectContextMenu(
 	const batchConfig = view.getBatchTemplateConfig();
 	const canBatchCreate =
 		batchConfig.enabled && batchConfig.templates.length > 0;
+
+	// 只读查看入口独立成组（无图标，遵循同文件查看类菜单的既定惯例）。
+	menu.addItem((item) =>
+		item.setTitle(t('view.projectMenu.viewProjectNotes')).onClick(() => {
+			runAfterMenuCloses(menu, () => {
+				openProjectNotesFromView(view, project);
+			});
+		}),
+	);
+	menu.addSeparator();
 
 	menu.addItem((item) =>
 		item.setTitle(t('view.projectMenu.editSpec')).onClick(() => {

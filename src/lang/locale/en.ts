@@ -1511,6 +1511,20 @@ const en = {
 		'Imported {0}, skipped duplicates {1}, renamed {2}, skipped invalid {3}.',
 	'notice.templateTransfer.missingProjects':
 		'Projects not found in this vault: {0}',
+	'view.projectMenu.viewProjectNotes': 'View project notes',
+	'projectNotes.title': 'Project notes',
+	'projectNotes.tabs.input': 'Input',
+	'projectNotes.tabs.output': 'Output',
+	'projectNotes.tabs.outcome': 'Outcome',
+	'projectNotes.tabs.task': 'Tasks',
+	'projectNotes.empty.input': 'No input notes in this project',
+	'projectNotes.empty.output': 'No output notes in this project',
+	'projectNotes.empty.outcome': 'No outcome notes in this project',
+	'projectNotes.empty.task': 'No task notes in this project',
+	'projectNotes.state.error': 'Failed to load project notes.',
+	'projectNotes.state.taskFolderMissing':
+		'Project task folder "{0}" not found.',
+	'projectNotes.state.indexingBody': 'Indexing note content…',
 } as const;
 
 export default en;

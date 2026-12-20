@@ -1357,6 +1357,20 @@ const zhCN = {
 	'notice.templateTransfer.importSummary':
 		'已导入 {0} 条，跳过重复 {1} 条，重命名 {2} 条，无效跳过 {3} 条。',
 	'notice.templateTransfer.missingProjects': '当前库中不存在的项目：{0}',
+	'view.projectMenu.viewProjectNotes': '查看项目笔记',
+	'projectNotes.title': '项目笔记',
+	'projectNotes.tabs.input': '输入',
+	'projectNotes.tabs.output': '输出',
+	'projectNotes.tabs.outcome': '成果',
+	'projectNotes.tabs.task': '任务',
+	'projectNotes.empty.input': '该项目下暂无输入笔记',
+	'projectNotes.empty.output': '该项目下暂无输出笔记',
+	'projectNotes.empty.outcome': '该项目下暂无成果笔记',
+	'projectNotes.empty.task': '该项目下暂无任务笔记',
+	'projectNotes.state.error': '加载项目笔记失败。',
+	'projectNotes.state.taskFolderMissing':
+		'未在 vault 中找到项目任务文件夹“{0}”。',
+	'projectNotes.state.indexingBody': '正在索引正文…',
 } as const;
 
 export default zhCN;

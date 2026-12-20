@@ -1358,6 +1358,20 @@ const zhTW = {
 	'notice.templateTransfer.importSummary':
 		'已匯入 {0} 條，略過重複 {1} 條，重新命名 {2} 條，無效略過 {3} 條。',
 	'notice.templateTransfer.missingProjects': '目前庫中不存在的專案：{0}',
+	'view.projectMenu.viewProjectNotes': '檢視專案筆記',
+	'projectNotes.title': '專案筆記',
+	'projectNotes.tabs.input': '輸入',
+	'projectNotes.tabs.output': '輸出',
+	'projectNotes.tabs.outcome': '成果',
+	'projectNotes.tabs.task': '任務',
+	'projectNotes.empty.input': '該專案下暫無輸入筆記',
+	'projectNotes.empty.output': '該專案下暫無輸出筆記',
+	'projectNotes.empty.outcome': '該專案下暫無成果筆記',
+	'projectNotes.empty.task': '該專案下暫無任務筆記',
+	'projectNotes.state.error': '載入專案筆記失敗。',
+	'projectNotes.state.taskFolderMissing':
+		'找不到專案任務資料夾「{0}」。',
+	'projectNotes.state.indexingBody': '正在索引內文…',
 } as const;
 
 export default zhTW;

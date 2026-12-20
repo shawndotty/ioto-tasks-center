@@ -164,3 +164,12 @@ export interface TaskLinksSnapshot {
 	/** 分类 → 在 vault 中找不到的根目录路径（第三种空态判据）。 */
 	missingRoots: Partial<Record<TaskLinkCategory, string>>;
 }
+
+/** 项目笔记浏览窗口的四分类（tab 顺序见弹窗注入的 categories 配置）。 */
+export type ProjectNoteCategory = 'input' | 'output' | 'outcome' | 'task';
+
+export interface ProjectNotesSnapshot {
+	projectName: string;
+	sections: Record<ProjectNoteCategory, TaskLinkEntry[]>;
+	missingRoots: Partial<Record<ProjectNoteCategory, string>>;
+}
