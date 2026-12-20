@@ -231,3 +231,40 @@ test('任务条目转换：kind 为 task，subPath 去 .md，保持传入顺序'
 		},
 	]);
 });
+
+test('描述符别名：输入 / 输出 / 成果条目透传 alias，未提供时不写键', () => {
+	const withAlias = { path: '1-输入/2026-01-01 A.md', title: '2026-01-01 A', projectRaw: ['P'], alias: '有别名' };
+	const withoutAlias = { path: '1-输入/B.md', title: 'B', projectRaw: ['P'] };
+	const entries = collectProjectMetadataEntries([withAlias, withoutAlias], {
+		rootPath: '1-输入',
+		projectName: 'P',
+	});
+	assert.equal(entries[0].alias, '有别名');
+	assert.equal(entries[0].title, '2026-01-01 A');
+	assert.equal(Object.hasOwn(entries[1], 'alias'), false);
+
+	const outcomeEntries = collectProjectOutcomeEntries(
+		[
+			{ path: '4-成果/P/a.md', title: 'a', alias: '成果别名' },
+			{ path: '4-成果/P/img.png', title: 'img.png' },
+		],
+		{ outcomeRootPath: '4-成果', projectName: 'P', folderNames: ['P'] },
+	);
+	assert.equal(outcomeEntries[0].alias, '成果别名');
+	assert.equal(Object.hasOwn(outcomeEntries[1], 'alias'), false);
+});
+
+test('任务条目别名映射：命中附加 alias，未命中 / 不传时无 alias 键', () => {
+	const tasks = [
+		{ path: '3-任务/P/T1.md', basename: 'T1' },
+		{ path: '3-任务/P/T2.md', basename: 'T2' },
+	];
+	const aliasByPath = new Map([['3-任务/P/T1.md', '任务别名']]);
+	const entries = buildProjectTaskEntries(tasks, aliasByPath);
+	assert.equal(entries[0].alias, '任务别名');
+	assert.equal(entries[0].title, 'T1');
+	assert.equal(Object.hasOwn(entries[1], 'alias'), false);
+
+	const legacy = buildProjectTaskEntries(tasks);
+	assert.equal(Object.hasOwn(legacy[0], 'alias'), false);
+});

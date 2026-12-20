@@ -100,6 +100,7 @@ function openTaskLinksWindow(context: TaskLinksLaunchContext): void {
 
 	new TaskLinksModal(context.app, {
 		snapshot,
+		useNoteAliasTitle: true,
 		// 就地切换：`roots` / `sortMode` / `showProjectName…` 只在入口层手上，
 		// 弹窗按架构不 import 视图模块（ui → views 的值级依赖边禁止）。
 		buildSnapshot: (taskPath) =>

@@ -199,6 +199,81 @@ test('展示标题：关闭项目名前缀时剥离，开启时保留', () => {
 	assert.equal(toTaskLinkEntry(task, false).subPath, '3-任务/项目A/项目A-子任务');
 });
 
+test('展示标题：传入别名时附加 alias，不传时无 alias 键', () => {
+	const task = createTask('项目A-子任务');
+
+	const withAlias = toTaskLinkEntry(task, false, '子任务别名');
+	assert.equal(withAlias.alias, '子任务别名');
+	assert.equal(withAlias.title, '子任务');
+
+	const legacy = toTaskLinkEntry(task, false);
+	assert.equal(Object.hasOwn(legacy, 'alias'), false);
+	assert.equal(Object.hasOwn(toTaskLinkEntry(task, false, ''), 'alias'), false);
+});
+
+test('搜索过滤：标题范围同时匹配原名与首别名', () => {
+	const aliased = {
+		path: '1-输入/2026-01-01 原始资料.md',
+		title: '2026-01-01 原始资料',
+		subPath: '1-输入/2026-01-01 原始资料',
+		kind: 'note',
+		alias: '别名关键词',
+	};
+	const plain = {
+		path: '1-输入/普通.md',
+		title: '普通',
+		subPath: '1-输入/普通',
+		kind: 'note',
+	};
+	const external = {
+		path: 'https://example.com/别名关键词',
+		title: '示例',
+		subPath: 'https://example.com/别名关键词',
+		kind: 'external',
+		subtitle: 'example.com',
+	};
+	const snapshot = {
+		sections: {
+			subtask: [],
+			input: [aliased, plain],
+			output: [],
+			outcome: [],
+			other: [],
+			external: [external],
+		},
+	};
+
+	for (const options of [{ scope: 'title' }, { scope: 'both' }, {}]) {
+		const byAlias = filterTaskLinks(snapshot, '别名关键词', new Map(), options);
+		assert.deepEqual(
+			byAlias.sections.input.map((entry) => entry.path),
+			[aliased.path],
+		);
+		assert.equal(byAlias.counts.input, 1);
+	}
+
+	const byOriginal = filterTaskLinks(snapshot, '2026-01-01', new Map(), {
+		scope: 'title',
+	});
+	assert.deepEqual(
+		byOriginal.sections.input.map((entry) => entry.path),
+		[aliased.path],
+	);
+
+	const noMatch = filterTaskLinks(snapshot, '普通', new Map(), {
+		scope: 'title',
+	});
+	assert.deepEqual(
+		noMatch.sections.input.map((entry) => entry.path),
+		[plain.path],
+	);
+
+	const externalHit = filterTaskLinks(snapshot, '示例', new Map(), {
+		scope: 'title',
+	});
+	assert.equal(externalHit.counts.external, 1);
+});
+
 test('搜索过滤：标题命中 / 正文命中 / 大小写不敏感 / 中文子串', () => {
 	const alpha = createTask('Alpha 任务');
 	const beta = createTask('贝塔任务');

@@ -84,6 +84,7 @@ export function openProjectNotesFromView(
 		initialCategory: 'input',
 		bodiesMode: 'background',
 		errorKey: 'projectNotes.state.error',
+		useNoteAliasTitle: true,
 		buildSnapshot: toLinkBrowserSnapshot,
 		listSwitchTargets: () => listProjectSwitchTargets(view),
 		switchLabelKey: 'projectNotes.switch.label',

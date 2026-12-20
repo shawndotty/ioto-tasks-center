@@ -133,7 +133,7 @@ export type TaskLinkEntryKind = 'task' | 'note' | 'external';
 
 export interface TaskLinkEntry {
 	path: string;
-	/** 主标题：与任务列表 / outlink popover 同一展示口径。 */
+	/** 主标题：与任务列表 / outlink popover 同一展示口径；别名只作展示覆盖，不改该字段语义。 */
 	title: string;
 	/** 次级行：vault 相对路径（已去 `.md`）；外部条目存**完整 URL**（当 tooltip 用）。 */
 	subPath: string;
@@ -141,6 +141,8 @@ export interface TaskLinkEntry {
 	kind: TaskLinkEntryKind;
 	/** 外部条目专用：第二行（域名 / 文件名 / 库内目录），快照已按当前语言拼好。 */
 	subtitle?: string;
+	/** 首个有效别名（仅 md 笔记；供展示层按需覆盖标题，缺省不显示）。 */
+	alias?: string;
 	/** 外部条目专用：`file://` 指向**本库**文件时的 vault 相对路径（命中才填）。 */
 	targetPath?: string;
 	/** 外部条目专用：`targetPath` 的打开语义（指到任务笔记就走任务视图）。 */

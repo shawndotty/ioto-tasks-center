@@ -23,6 +23,7 @@ import {
 	restoreMacWindowButtons,
 } from '../macos-window-buttons';
 import { mapWithConcurrency } from '../../tasks-center/async';
+import { firstAlias, resolveNoteNameLines } from '../../tasks-center/note-display-name';
 import {
 	peekNoteBody,
 	rememberNoteBody,
@@ -162,6 +163,8 @@ export interface TaskLinksModalOptions {
 	openTaskLinks?: (taskPath: string) => void;
 	/** 分类配置；缺省 = 任务链接现有 6 类。 */
 	categories?: readonly LinkBrowserCategoryOption[];
+	/** 笔记列表 / 预览是否按首别名展示标题并在第二行显示原名。缺省 false = 现有行为。 */
+	useNoteAliasTitle?: boolean;
 	/** 初始激活分类；缺省 `'subtask'`。 */
 	initialCategory?: LinkBrowserCategory;
 	/**
@@ -1025,15 +1028,21 @@ export class NoteBrowserModal extends Modal {
 		const selectedPath = this.selectedByCategory.get(category) ?? null;
 		// 罗文 tabindex 的锚点：有选中 = 选中条，无选中 = 第一条（列表仍可被 Tab 到达）。
 		const rovingPath = selectedPath ?? entries[0]?.path ?? null;
+		const useAlias = Boolean(this.options.useNoteAliasTitle);
 		for (const entry of entries) {
 			const itemEl = listEl.createEl('button', {
 				cls: 'ioto-tasks-center__task-links-item',
 				attr: { type: 'button', title: entry.subPath },
 			});
 			this.applyItemSelectionState(itemEl, entry.path, selectedPath, rovingPath);
+			const lines =
+				useAlias && entry.kind !== 'external'
+					? resolveNoteNameLines(entry.title, entry.alias)
+					: { primary: entry.title };
 			itemEl.createSpan({
 				cls: 'ioto-tasks-center__task-links-item-title',
-				text: entry.title,
+				text: lines.primary,
+				attr: { title: lines.primary },
 			});
 			// 只有外部条目恒有一行；其余分类仍是「叶子文件夹 + 整类不止一种取值」。
 			const folder =
@@ -1042,10 +1051,14 @@ export class NoteBrowserModal extends Modal {
 					: folderView?.show
 						? (folderView.labels.get(entry.path) ?? '')
 						: '';
-			if (folder) {
+			const secondary =
+				entry.kind === 'external'
+					? folder
+					: [lines.secondary, folder].filter(Boolean).join(' · ');
+			if (secondary) {
 				itemEl.createSpan({
 					cls: 'ioto-tasks-center__task-links-item-path',
-					text: folder,
+					text: secondary,
 				});
 			}
 			itemEl.addEventListener('click', (event) => {
@@ -1589,11 +1602,16 @@ export class NoteBrowserModal extends Modal {
 		if (!(file instanceof TFile)) {
 			return null;
 		}
+		const alias =
+			file.extension === 'md'
+				? firstAlias(this.app.metadataCache.getFileCache(file)?.frontmatter)
+				: undefined;
 		return {
 			path: file.path,
 			title: file.basename,
 			subPath: file.path.replace(/\.md$/i, ''),
 			kind,
+			...(alias ? { alias } : {}),
 		};
 	}
 

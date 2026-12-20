@@ -22,6 +22,7 @@ import {
 	isExcalidrawFile,
 } from '../../tasks-center/excalidraw-target';
 import { isLocalFileUrl } from '../../tasks-center/external-links';
+import { resolveNoteNameLines } from '../../tasks-center/note-display-name';
 import { stripFrontmatter } from '../../tasks-center/markdown-body';
 import { syncHeadingColorVars } from '../../tasks-center/preview-theme-vars';
 import { resolveHitLine } from '../../tasks-center/search-hit-line';
@@ -402,16 +403,24 @@ export class NotePreviewPane {
 		this.previewComponent = component;
 
 		this.previewSourcePath = top.entry.path;
-		this.previewTitleEl?.setText(top.entry.title);
+		const useAlias = Boolean(this.host.options.useNoteAliasTitle);
+		const lines =
+			useAlias && top.kind !== 'external'
+				? resolveNoteNameLines(top.entry.title, top.entry.alias)
+				: { primary: top.entry.title };
+		this.previewTitleEl?.setText(lines.primary);
+		this.previewTitleEl?.setAttr('title', lines.primary);
 		// 与列表第二行同一口径（[[Plan-20261029-095917]] §3.2）；
 		// 空串会留一条空白行，必须整个收掉。
 		// 外部条目没有「叶子文件夹」：`getLeafFolderName('https://a/b')` 会算出 `a`，
 		// 是纯噪音。网页帧没有地址栏（§1.1 D2），路径行就是地址栏 → 直接写完整 URL
 		// （`.task-links-preview-path` 已有 ellipsis，撑不破头部）。
+		const folder =
+			top.kind === 'external' ? '' : getLeafFolderName(top.entry.path);
 		const pathLine =
 			top.kind === 'external'
 				? top.entry.path
-				: getLeafFolderName(top.entry.path);
+				: [lines.secondary, folder].filter(Boolean).join(' · ');
 		this.previewPathEl?.setText(pathLine);
 		this.previewPathEl?.toggle(pathLine.length > 0);
 		this.syncPreviewLinksButton(top);

@@ -5,7 +5,7 @@
  * 全程不读任何笔记正文（仅 `metadataCache` 与目录遍历）。
  */
 
-import { TFolder, type App } from 'obsidian';
+import { TFile, TFolder, type App } from 'obsidian';
 
 import type {
 	ProjectNoteCategory,
@@ -15,6 +15,7 @@ import type {
 } from '../../tasks-center/types';
 import type { TaskListSortMode } from '../../settings-types';
 import { listProjectTaskFiles } from '../../tasks-center/data';
+import { firstAlias } from '../../tasks-center/note-display-name';
 import {
 	buildProjectTaskEntries,
 	collectProjectMetadataEntries,
@@ -65,12 +66,14 @@ export async function buildProjectNotesSnapshot(
 	const markdownDescriptors: ProjectNoteFileDescriptor[] = app.vault
 		.getMarkdownFiles()
 		.map((file) => {
-			const projectRaw: unknown =
-				app.metadataCache.getFileCache(file)?.frontmatter?.['Project'];
+			const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
+			const projectRaw: unknown = frontmatter?.['Project'];
+			const alias = firstAlias(frontmatter);
 			return {
 				path: file.path,
 				title: file.basename,
 				projectRaw,
+				...(alias ? { alias } : {}),
 			};
 		});
 
@@ -95,11 +98,20 @@ export async function buildProjectNotesSnapshot(
 		if (resolveOutcomeFolderNames(folderNames, projectName).length > 0) {
 			const allFiles: ProjectNoteFileDescriptor[] = app.vault
 				.getFiles()
-				.map((file) => ({
-					path: file.path,
-					title:
-						file.extension === 'md' ? file.basename : file.name,
-				}));
+				.map((file) => {
+					const alias =
+						file.extension === 'md'
+							? firstAlias(
+									app.metadataCache.getFileCache(file)?.frontmatter,
+								)
+							: undefined;
+					return {
+						path: file.path,
+						title:
+							file.extension === 'md' ? file.basename : file.name,
+						...(alias ? { alias } : {}),
+					};
+				});
 			outcomeEntries = collectProjectOutcomeEntries(allFiles, {
 				outcomeRootPath: roots.outcomeRootPath,
 				projectName,
@@ -121,8 +133,22 @@ export async function buildProjectNotesSnapshot(
 	) {
 		missingRoots.task = taskResult.projectPath;
 	} else {
+		const aliasByPath = new Map<string, string>();
+		for (const task of taskResult.tasks) {
+			const file = app.vault.getAbstractFileByPath(task.path);
+			if (!(file instanceof TFile)) {
+				continue;
+			}
+			const alias = firstAlias(
+				app.metadataCache.getFileCache(file)?.frontmatter,
+			);
+			if (alias) {
+				aliasByPath.set(task.path, alias);
+			}
+		}
 		taskEntries = buildProjectTaskEntries(
 			sortTasksForPresentation(taskResult.tasks, input.sortMode),
+			aliasByPath,
 		);
 	}
 

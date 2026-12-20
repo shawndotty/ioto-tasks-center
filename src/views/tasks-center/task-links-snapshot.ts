@@ -20,6 +20,7 @@ import {
 	parseTaskFileFields,
 } from '../../tasks-center/data';
 import { mapWithConcurrency } from '../../tasks-center/async';
+import { firstAlias } from '../../tasks-center/note-display-name';
 import {
 	buildTaskLinksIndex,
 	collectOtherOutlinkPaths,
@@ -77,10 +78,21 @@ export async function buildTaskLinksSnapshot(
 	const parents = resolveTaskParentPaths(index, selfTask, resolveTitle)
 		.map((path) => index.taskByPath.get(path))
 		.filter((task): task is TaskFileEntry => Boolean(task))
-		.map((task) => toTaskLinkEntry(task, options.showProjectNameInTaskList));
+		.map((task) =>
+			toTaskLinkEntry(
+				task,
+				options.showProjectNameInTaskList,
+				readFileAlias(app, task.path),
+			),
+		);
 
 	const subtaskEntries = (index.childrenByParentPath.get(taskPath) ?? []).map(
-		(task) => toTaskLinkEntry(task, options.showProjectNameInTaskList),
+		(task) =>
+			toTaskLinkEntry(
+				task,
+				options.showProjectNameInTaskList,
+				readFileAlias(app, task.path),
+			),
 	);
 
 	// 外链要读正文：扫描时 `includeContent: false`，而 metadataCache 不收外链。
@@ -278,6 +290,14 @@ function buildOutlinkSections(
 	};
 }
 
+function readFileAlias(app: App, path: string): string | undefined {
+	const file = app.vault.getAbstractFileByPath(path);
+	if (!(file instanceof TFile) || file.extension !== 'md') {
+		return undefined;
+	}
+	return firstAlias(app.metadataCache.getFileCache(file)?.frontmatter);
+}
+
 function toOutlinkEntries(
 	app: App,
 	paths: readonly string[],
@@ -290,11 +310,13 @@ function toOutlinkEntries(
 			continue;
 		}
 
+		const alias = readFileAlias(app, file.path);
 		entries.push({
 			path: file.path,
 			title: file.basename,
 			subPath: file.path.replace(/\.md$/i, ''),
 			kind: isTaskNoteFile(file, tasksRootPath) ? 'task' : 'note',
+			...(alias ? { alias } : {}),
 		});
 	}
 

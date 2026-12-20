@@ -72,6 +72,8 @@ export interface ProjectNoteFileDescriptor {
 	title: string;
 	/** 仅输入 / 输出使用（frontmatter.Project 原值）。 */
 	projectRaw?: unknown;
+	/** 首个有效别名（仅 md 笔记）。 */
+	alias?: string;
 }
 
 function stripMdExtension(path: string): string {
@@ -84,6 +86,7 @@ function toNoteEntry(file: ProjectNoteFileDescriptor): TaskLinkEntry {
 		title: file.title,
 		subPath: stripMdExtension(file.path),
 		kind: 'note',
+		...(file.alias ? { alias: file.alias } : {}),
 	};
 }
 
@@ -161,11 +164,16 @@ export function collectProjectOutcomeEntries(
 /** 任务条目转换：排序由调用方先 `sortTasksForPresentation` 再传入。 */
 export function buildProjectTaskEntries(
 	tasks: readonly TaskFileEntry[],
+	aliasByPath?: ReadonlyMap<string, string>,
 ): TaskLinkEntry[] {
-	return tasks.map((task) => ({
-		path: task.path,
-		title: task.basename,
-		subPath: stripMdExtension(task.path),
-		kind: 'task',
-	}));
+	return tasks.map((task) => {
+		const alias = aliasByPath?.get(task.path);
+		return {
+			path: task.path,
+			title: task.basename,
+			subPath: stripMdExtension(task.path),
+			kind: 'task',
+			...(alias ? { alias } : {}),
+		};
+	});
 }

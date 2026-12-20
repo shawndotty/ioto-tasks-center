@@ -223,12 +223,14 @@ export function resolveTaskParentPaths(
 export function toTaskLinkEntry(
 	task: Pick<TaskFileEntry, 'title' | 'path'>,
 	showProjectNameInTaskList: boolean,
+	alias?: string,
 ): TaskLinkEntry {
 	return {
 		path: task.path,
 		title: resolveTaskDisplayTitle(task, showProjectNameInTaskList),
 		subPath: task.path.replace(/\.md$/i, ''),
 		kind: 'task',
+		...(alias ? { alias } : {}),
 	};
 }
 
@@ -362,6 +364,8 @@ function matchesTaskLink(
 		const inTitle =
 			scope !== 'body' &&
 			(findMatchRanges(entry.title, token, options).length > 0 ||
+				(entry.alias !== undefined &&
+					findMatchRanges(entry.alias, token, options).length > 0) ||
 				(externalText.length > 0 &&
 					findMatchRanges(externalText, token, options).length > 0));
 		const inBody =

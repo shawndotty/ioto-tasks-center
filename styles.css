@@ -7152,8 +7152,11 @@ button:not(.clickable-icon).ioto-tasks-center__task-links-item:focus-visible {
 }
 
 .ioto-tasks-center__task-links-item-title {
+	overflow: hidden;
 	color: var(--text-normal);
 	font-size: var(--font-ui-small);
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .ioto-tasks-center__task-links-item-path {
