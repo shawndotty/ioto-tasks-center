@@ -30,6 +30,10 @@
  * `Mod` 由核心翻译成各平台的主修饰键（macOS → Command，其它 → Ctrl），
  * 因此这里不需要写 `Platform.isMacOS` 分支，Windows 与 macOS 语义一次到位。
  *
+ * 编辑态分流：卡片标题编辑器里 `Mod+Enter` 还需按光标处 token 分流（链接 → 打开，
+ * 否则插入 `<br>`），这部分交给宿主的 `handleEditingModEnter`，命中后由本回调返回
+ * `false` 消费事件，避免 `<br>` 与核心热键重复触发。
+ *
  * 本模块**不 import obsidian 运行时**（`Scope` 由调用方注入），可直接 jiti 单测；
  * scope 的创建与赋值在 `IOTOTaskView` 构造函数（`this.scope = scope`）。
  */
@@ -40,6 +44,12 @@ export interface ModEnterHost {
 	canToggleSelected(): boolean;
 	/** 切换选中卡的完成态 */
 	toggleSelected(): void;
+	/**
+	 * 编辑态下处理 Mod+Enter；返回 `true` 表示已处理（回调将返回 `false` 消费事件）。
+	 * 必须在视图 Scope 内分流：核心 `HotkeyManager` 挂在根 scope，而
+	 * `Scope.handleKey` 命中具体键位后不会向上冒泡，编辑态不在这里处理就永远到不了核心。
+	 */
+	handleEditingModEnter?: (event: KeyboardEvent) => boolean;
 }
 
 /** `Scope#register` 所需的最小形状，便于单测传入假对象。 */
@@ -47,7 +57,7 @@ export interface ScopeLike {
 	register(
 		modifiers: string[] | null,
 		key: string | null,
-		func: () => boolean | undefined,
+		func: (event: KeyboardEvent) => boolean | undefined,
 	): unknown;
 }
 
@@ -57,7 +67,8 @@ export const SELECT_MODE_HOTKEY_KEY = 'Enter';
 
 /**
  * 构造 scope 回调：
- * - 命中（本视图可接管）→ 执行切换并返回 `false`（抑制核心的 Mod+Enter）；
+ * - 选择态命中（本视图可接管）→ 执行切换并返回 `false`（抑制核心的 Mod+Enter）；
+ * - 编辑态命中（宿主已处理，如打开链接 / 插入 `<br>`）→ 返回 `false` 消费事件；
  * - 未命中 → 返回 `undefined`（原样放行）。
  *
  * 🔴 宿主必须**每次按键时重新解析**：宿主对象每次按键重建（`() => view.modEnterHost()`），
@@ -66,14 +77,23 @@ export const SELECT_MODE_HOTKEY_KEY = 'Enter';
  */
 export function createModEnterHandler(
 	resolveHost: () => ModEnterHost | null,
-): () => boolean | undefined {
-	return () => {
-		const host = resolveHost();
-		if (!host || !host.canToggleSelected()) {
+): (event: KeyboardEvent) => boolean | undefined {
+	return (event) => {
+		if (event.isComposing) {
 			return undefined;
 		}
-		host.toggleSelected();
-		return false;
+		const host = resolveHost();
+		if (!host) {
+			return undefined;
+		}
+		if (host.canToggleSelected()) {
+			host.toggleSelected();
+			return false;
+		}
+		if (host.handleEditingModEnter?.(event)) {
+			return false;
+		}
+		return undefined;
 	};
 }
 

@@ -31,6 +31,7 @@ import {
 } from './task-view-multi-selection';
 import { isCardInZoomedSection } from './task-view-section-zoom';
 import type { ModEnterHost } from './select-mode-scope';
+import { handleCardEditorModEnter } from './task-view-editor-handlers';
 
 /**
  * 选中一张卡片（`idle|selected|editing → selected`）。
@@ -708,5 +709,6 @@ export function modEnterHost(view: TaskViewHost): ModEnterHost {
 	return {
 		canToggleSelected: () => canToggleSelectedFromScope(view),
 		toggleSelected: () => toggleSelectedFromScope(view),
+		handleEditingModEnter: () => handleCardEditorModEnter(view),
 	};
 }

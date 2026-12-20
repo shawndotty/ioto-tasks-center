@@ -461,6 +461,7 @@ Templater 是可选集成，不是必需依赖。如果你希望模板创建时�
 | `Escape`（别名 `Esc`） | 提交并退出编辑态 |
 | `Backspace` / `Delete` / `ArrowUp` / `ArrowDown` / `ArrowLeft` / `ArrowRight` / `Home` / `End` | 基础编辑与光标移动 |
 
+- 在卡片编辑器中，光标位于链接上或链接末尾时按 `Mod+Enter` 会按 Obsidian 默认方式打开链接（新标签页）；否则插入 `<br>`。模板动作 `{{key:Mod+Enter}}` 始终只插入 `<br>`
 - 续写区编辑器：支持 `Enter` / `Shift+Enter`（插入换行）、`Escape` 及基础编辑/光标键；`Tab` / `Shift+Tab` / `Mod+Enter` 不支持
 - Section 编辑器：支持 `Enter` / `Shift+Enter`（插入换行）、`Escape` 及基础编辑/光标键；`Tab` / `Shift+Tab` / `Mod+Enter` 不支持
 - 仅支持 `Shift` / `Mod` 修饰键：允许组合为 `Enter` / `Shift+Enter` / `Mod+Enter`、`Tab` / `Shift+Tab`；其余按键不允许带修饰键；`Alt+1` 等命令快捷键请改用 `{{hotkey:...}}`

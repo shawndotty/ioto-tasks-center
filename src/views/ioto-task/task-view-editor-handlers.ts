@@ -115,6 +115,43 @@ export function onEditorSoftBreak(view: TaskViewHost, cm: EditorView): boolean {
 	return true;
 }
 
+export const MOD_ENTER_LINK_TOKEN_TYPES = [
+	'internal-link',
+	'external-link',
+	'external-ref-link',
+] as const;
+
+export function resolveModEnterEditAction(
+	tokenType: string | null | undefined,
+): 'open-link' | 'soft-break' {
+	return typeof tokenType === 'string' &&
+		(MOD_ENTER_LINK_TOKEN_TYPES as readonly string[]).includes(tokenType)
+		? 'open-link'
+		: 'soft-break';
+}
+
+/**
+ * 卡片标题编辑态的 `Mod+Enter` 分流：光标在链接 token 上 → 核心方式打开链接
+ * （`'tab'` 新标签页）；其余位置 → 继续插入 `<br>`。无论打开成功与否都返回 true
+ * 消费事件，避免再插入 `<br>`。非卡片编辑态返回 false 交给上层放行。
+ */
+export function handleCardEditorModEnter(view: TaskViewHost): boolean {
+	if (!isCardEditing(view.editingKind) || !view.editingHandle) {
+		return false;
+	}
+	const handle = view.editingHandle;
+	const token = handle.getClickableTokenAtCursor();
+	if (token && resolveModEnterEditAction(token.type) === 'open-link') {
+		handle.triggerClickableToken(token);
+		return true;
+	}
+	const cm = handle.getEditorView();
+	if (!cm) {
+		return false;
+	}
+	return onEditorSoftBreak(view, cm);
+}
+
 export function onEditorEnter(
 	view: TaskViewHost,
 	cm: EditorView,

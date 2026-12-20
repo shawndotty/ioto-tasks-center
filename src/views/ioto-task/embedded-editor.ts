@@ -219,6 +219,13 @@ export function getCoreMarkdownEditorClass(app: App): any {
 	}
 }
 
+export interface EmbeddedClickableToken {
+	type: string;
+	from: number;
+	to: number;
+	[key: string]: unknown;
+}
+
 export interface EmbeddedEditorHandle {
 	getValue(): string;
 	setValue(value: string): void;
@@ -234,6 +241,12 @@ export interface EmbeddedEditorHandle {
 	insertText(text: string): void;
 	/** 发送一个白名单语义按键；返回 false 表示该编辑器不支持或执行失败。 */
 	pressKey(spec: EntryTemplateKeySpec): Promise<boolean>;
+	/** 光标处的可点击 token（核心 `Editor.getClickableTokenAt`）；不可用时返回 null。 */
+	getClickableTokenAtCursor(): EmbeddedClickableToken | null;
+	/** 走核心 `triggerClickableToken(token, 'tab')` 打开链接；失败返回 false。 */
+	triggerClickableToken(token: EmbeddedClickableToken): boolean;
+	/** 当前 CodeMirror EditorView；销毁或不可用时返回 null。 */
+	getEditorView(): EditorView | null;
 	destroy(): void;
 }
 
@@ -999,6 +1012,56 @@ export async function mountEmbeddedEditor(
 				} catch (error) {
 					console.error('[IOTO Task] 内嵌编辑器按键执行失败', error);
 					return false;
+				}
+			},
+			getClickableTokenAtCursor: (): EmbeddedClickableToken | null => {
+				try {
+					if (destroyed) {
+						return null;
+					}
+					const coreEditor = editorInstance?.editor;
+					if (
+						typeof coreEditor?.getClickableTokenAt !== 'function' ||
+						typeof coreEditor?.getCursor !== 'function'
+					) {
+						return null;
+					}
+					const token = coreEditor.getClickableTokenAt(
+						coreEditor.getCursor(),
+					);
+					return (token as EmbeddedClickableToken | null) ?? null;
+				} catch (error) {
+					console.error(
+						'[IOTO Task] 读取光标处可点击 token 失败',
+						error,
+					);
+					return null;
+				}
+			},
+			triggerClickableToken: (token: EmbeddedClickableToken): boolean => {
+				try {
+					if (
+						destroyed ||
+						typeof editorInstance?.triggerClickableToken !==
+							'function'
+					) {
+						return false;
+					}
+					editorInstance.triggerClickableToken(token, 'tab');
+					return true;
+				} catch (error) {
+					console.error('[IOTO Task] 触发链接打开失败', error);
+					return false;
+				}
+			},
+			getEditorView: (): EditorView | null => {
+				try {
+					if (destroyed) {
+						return null;
+					}
+					return (editorInstance?.cm as EditorView | undefined) ?? null;
+				} catch {
+					return null;
 				}
 			},
 			destroy,

@@ -1390,7 +1390,7 @@ const en = {
 	'shortcutHelp.action.editTitle.enter': 'Split the task at the cursor',
 	'shortcutHelp.action.editTitle.shiftEnter': 'Edit the continuation',
 	'shortcutHelp.action.editTitle.modEnter':
-		'Soft line break in the title (`<br>`)',
+		'Open the link when the cursor is on a link; otherwise insert `<br>`',
 	'shortcutHelp.action.editTitle.indent': 'Indent / outdent the whole line',
 	'shortcutHelp.action.editTitle.backspaceEmpty':
 		'Delete the task (when empty)',

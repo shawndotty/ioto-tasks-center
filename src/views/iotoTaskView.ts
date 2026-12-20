@@ -589,7 +589,8 @@ export class IOTOTaskView extends TextFileView {
 		this.setAppearanceStyleSetting = setAppearanceStyleSetting;
 		this.moveTaskNoteToProject = moveTaskNoteToProject;
 
-		// 视图级热键：Mod+F（任务搜索）/ Mod+Enter（切换选中卡完成态）。
+		// 视图级热键：Mod+F（任务搜索）/ Mod+Enter（卡片编辑态下按链接 token 分流：
+		// 打开链接 / 插入 `<br>`；选择态下切换选中卡完成态）。
 		//
 		// 核心 Workspace 的 scope 是 DeferredScope —— 每次 keydown 现取
 		// `activeLeaf.view.scope`（没有才回落 root），因此挂在这里的键天然只在

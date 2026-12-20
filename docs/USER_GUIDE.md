@@ -456,6 +456,7 @@ Key whitelist and semantics:
 | `Escape` (alias `Esc`) | Commits and exits edit mode |
 | `Backspace` / `Delete` / `ArrowUp` / `ArrowDown` / `ArrowLeft` / `ArrowRight` / `Home` / `End` | Basic editing and caret movement |
 
+- In the card editor, pressing `Mod+Enter` directly on a link (or at the end of a link) opens the link as Obsidian does by default (in a new tab); otherwise it inserts `<br>`. The template action `{{key:Mod+Enter}}` always only inserts `<br>`
 - Continuation editor: supports `Enter` / `Shift+Enter` (line break), `Escape`, and basic editing/caret keys; `Tab` / `Shift+Tab` / `Mod+Enter` are not supported
 - Section editor: supports `Enter` / `Shift+Enter` (line break), `Escape`, and basic editing/caret keys; `Tab` / `Shift+Tab` / `Mod+Enter` are not supported
 - Only `Shift` / `Mod` modifiers are supported: allowed combinations are `Enter` / `Shift+Enter` / `Mod+Enter` and `Tab` / `Shift+Tab`; other keys reject modifiers; use `{{hotkey:...}}` for command hotkeys such as `Alt+1`
