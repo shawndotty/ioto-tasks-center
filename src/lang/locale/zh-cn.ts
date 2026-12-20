@@ -1371,6 +1371,8 @@ const zhCN = {
 	'projectNotes.state.taskFolderMissing':
 		'未在 vault 中找到项目任务文件夹“{0}”。',
 	'projectNotes.state.indexingBody': '正在索引正文…',
+	'projectNotes.switch.label': '切换项目',
+	'projectNotes.switch.placeholder': '搜索项目',
 } as const;
 
 export default zhCN;

@@ -1,8 +1,10 @@
 /**
- * 项目笔记浏览窗口的入口装配（[[Plan-20261220-074922]] §4.6）。
+ * 项目笔记浏览窗口的入口装配（[[Plan-20261220-074922]] §4.6、[[Plan-20261220-094712]] M2）。
  *
  * 与 `task-links-entry.ts` 平行：读 view getter → 先发起快照 → 再开弹窗骨架。
- * 不传 `buildSnapshot` / `listSwitchTargets`：项目模式无「切换任务」与「查看相关链接」。
+ * 切换只改变弹窗浏览的项目，不改任务中心视图当前选中项目；切换后清空查询与
+ * 三项收窄、`activeCategory` 回 `input`、收起预览、保留满幅状态。
+ * 预览任务条目时的「查看相关链接」走 `openTaskLinks`：关项目窗并打开现有任务相关链接窗口。
  */
 
 import { TFile } from 'obsidian';
@@ -15,9 +17,12 @@ import type {
 import {
 	TaskLinksModal,
 	type LinkBrowserCategoryOption,
+	type LinkBrowserSnapshot,
 } from '../../ui/task-links-modal';
 import { createPreviewLinkHooks } from './link-preview-hooks';
 import { buildProjectNotesSnapshot } from './project-notes-snapshot';
+import { listProjectSwitchTargets } from './project-switch-targets';
+import { openTaskLinksFromView } from './task-links-entry';
 
 const PROJECT_NOTE_CATEGORY_OPTIONS: readonly LinkBrowserCategoryOption[] = [
 	{
@@ -54,25 +59,38 @@ export function openProjectNotesFromView(
 		outcomeRootPath: view.getOutcomeRootPath(),
 	};
 
-	const snapshot = buildProjectNotesSnapshot({
-		app: view.app,
-		projectName: project.name,
-		roots,
-		sortMode: view.getTaskListSortMode(),
-	}).then((projectSnapshot) => ({
-		taskPath: '',
-		taskTitle: project.name,
-		parents: [],
-		sections: projectSnapshot.sections,
-		missingRoots: projectSnapshot.missingRoots,
-	}));
+	const toLinkBrowserSnapshot = (
+		projectName: string,
+	): Promise<LinkBrowserSnapshot> => {
+		const trimmed = projectName.trim();
+		return buildProjectNotesSnapshot({
+			app: view.app,
+			projectName: trimmed,
+			roots,
+			sortMode: view.getTaskListSortMode(),
+		}).then((projectSnapshot) => ({
+			taskPath: '',
+			selfKey: projectSnapshot.projectName,
+			taskTitle: projectSnapshot.projectName || trimmed,
+			parents: [],
+			sections: projectSnapshot.sections,
+			missingRoots: projectSnapshot.missingRoots,
+		}));
+	};
 
 	new TaskLinksModal(view.app, {
-		snapshot,
+		snapshot: toLinkBrowserSnapshot(project.name),
 		categories: PROJECT_NOTE_CATEGORY_OPTIONS,
 		initialCategory: 'input',
 		bodiesMode: 'background',
 		errorKey: 'projectNotes.state.error',
+		buildSnapshot: toLinkBrowserSnapshot,
+		listSwitchTargets: () => listProjectSwitchTargets(view),
+		switchLabelKey: 'projectNotes.switch.label',
+		switchPlaceholderKey: 'projectNotes.switch.placeholder',
+		openTaskLinks: (taskPath) => {
+			openTaskLinksFromView(view, taskPath);
+		},
 		onOpenEntry: (entry, kind, line) => {
 			const file = view.app.vault.getAbstractFileByPath(entry.path);
 			if (!(file instanceof TFile)) {

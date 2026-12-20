@@ -7114,6 +7114,9 @@ button:not(.clickable-icon).ioto-tasks-center__task-links-parent-item {
 }
 
 button:not(.clickable-icon).ioto-tasks-center__task-links-item {
+	/* 视口外条目跳过布局/绘制；占位高度与真实条目近似（单行约 34px，双行约 54px） */
+	content-visibility: auto;
+	contain-intrinsic-size: auto 36px;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;

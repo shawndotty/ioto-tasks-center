@@ -116,7 +116,8 @@ function openTaskLinksWindow(context: TaskLinksLaunchContext): void {
 				.getMarkdownFiles()
 				.filter((file) =>
 					isTaskSwitchTargetFile(file, context.roots.tasksRootPath),
-				),
+				)
+				.map((file) => ({ key: file.path, label: file.path })),
 		onOpenEntry: (entry, kind, line) => {
 			// 外部条目：库内文件走与「输入/输出」完全一致的打开路径，其余交给
 			// Web viewer / 系统浏览器。必须在 vault 查文件之前分叉。

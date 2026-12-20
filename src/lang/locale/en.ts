@@ -1525,6 +1525,8 @@ const en = {
 	'projectNotes.state.taskFolderMissing':
 		'Project task folder "{0}" not found.',
 	'projectNotes.state.indexingBody': 'Indexing note content…',
+	'projectNotes.switch.label': 'Switch project',
+	'projectNotes.switch.placeholder': 'Search projects',
 } as const;
 
 export default en;

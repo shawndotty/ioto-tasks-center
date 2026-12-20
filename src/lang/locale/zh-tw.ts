@@ -1372,6 +1372,8 @@ const zhTW = {
 	'projectNotes.state.taskFolderMissing':
 		'找不到專案任務資料夾「{0}」。',
 	'projectNotes.state.indexingBody': '正在索引內文…',
+	'projectNotes.switch.label': '切換專案',
+	'projectNotes.switch.placeholder': '搜尋專案',
 } as const;
 
 export default zhTW;

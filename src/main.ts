@@ -3,7 +3,7 @@ import {
 	Notice,
 	Platform,
 	Plugin,
-	type TFile,
+	TFile,
 	type Workspace,
 	type WorkspaceWindow,
 } from 'obsidian';
@@ -24,6 +24,12 @@ import {
 	readCacheShard,
 	writeCacheShard,
 } from './tasks-center/task-file-cache-persist';
+import {
+	hydrateNoteBodyCache,
+	isNoteBodyCacheDirty,
+	serializeNoteBodyCache,
+} from './tasks-center/note-body-cache';
+import { getNoteBodyCachePath } from './tasks-center/note-body-cache-persist';
 import { isPathInsideRoot } from './tasks-center/task-path';
 import { PROJECT_METADATA_FILE_NAME } from './tasks-center/project-metadata';
 import { VAULT_REFRESH_DEBOUNCE_MS } from './views/tasks-center/constants';
@@ -232,6 +238,10 @@ export default class IOTOTasksCenter extends Plugin {
 	private taskFileCacheShardPath: string | null = null;
 	private taskFileCacheFlushTimer: number | null = null;
 	private taskFileCacheDiskSignature: string | null = null;
+	/** 正文缓存持久化接线（[[Plan-20261220-094712]] M4）。 */
+	private noteBodyCacheShardPath: string | null = null;
+	private noteBodyCacheFlushTimer: number | null = null;
+	private noteBodyCacheDiskSignature: string | null = null;
 
 	async onload() {
 		await this.loadSettings();
@@ -1259,6 +1269,7 @@ export default class IOTOTasksCenter extends Plugin {
 			}
 			// P0-1 接入位：回填必须早于任何 queueVaultRefresh（事件同在本回调注册）。
 			void this.hydrateTaskFileCacheFromDisk();
+			void this.hydrateNoteBodyCacheFromDisk();
 			this.registerVaultRefreshEvents();
 			this.scheduleViewToggleSync();
 		});
@@ -1332,10 +1343,16 @@ export default class IOTOTasksCenter extends Plugin {
 	}
 
 	onunload(): void {
+		// 「仅浏览后退出」也要落盘：flush 内含 unloaded 守卫，必须在置位之前调用。
+		void this.flushNoteBodyCacheToDisk();
 		this.unloaded = true;
 		if (this.taskFileCacheFlushTimer !== null) {
 			window.clearTimeout(this.taskFileCacheFlushTimer);
 			this.taskFileCacheFlushTimer = null;
+		}
+		if (this.noteBodyCacheFlushTimer !== null) {
+			window.clearTimeout(this.noteBodyCacheFlushTimer);
+			this.noteBodyCacheFlushTimer = null;
 		}
 		restoreMacWindowButtons();
 		// plugin:reload 等场景弹窗可能不随插件关闭：类留在 DOM 上会让 CSS
@@ -1922,6 +1939,68 @@ export default class IOTOTasksCenter extends Plugin {
 			.join('|');
 	}
 
+	// --- 生命周期：正文缓存跨会话持久化（[[Plan-20261220-094712]] M4） ---
+
+	/** 布局就绪后回填上次会话的正文缓存；异常分片静默降级冷读。 */
+	private async hydrateNoteBodyCacheFromDisk(): Promise<void> {
+		const pluginDir = this.manifest.dir ?? `.obsidian/plugins/${this.manifest.id}`;
+		const shardPath = getNoteBodyCachePath(pluginDir);
+		this.noteBodyCacheShardPath = shardPath;
+		const raw = await readCacheShard(this.app, shardPath);
+		if (this.unloaded || raw === null) {
+			return;
+		}
+		hydrateNoteBodyCache(raw);
+		this.noteBodyCacheDiskSignature = this.buildNoteBodyCacheDiskSignature();
+	}
+
+	/** 刷新收尾后调度去抖落盘（2s）；脏位与磁盘签名双闸防抖动写盘。 */
+	private scheduleNoteBodyCacheFlush(): void {
+		if (this.unloaded || this.noteBodyCacheFlushTimer !== null) {
+			return;
+		}
+		this.noteBodyCacheFlushTimer = window.setTimeout(() => {
+			this.noteBodyCacheFlushTimer = null;
+			void this.flushNoteBodyCacheToDisk();
+		}, 2000);
+		this.register(() => {
+			if (this.noteBodyCacheFlushTimer !== null) {
+				window.clearTimeout(this.noteBodyCacheFlushTimer);
+				this.noteBodyCacheFlushTimer = null;
+			}
+		});
+	}
+
+	private async flushNoteBodyCacheToDisk(): Promise<void> {
+		if (this.unloaded || !isNoteBodyCacheDirty()) {
+			return;
+		}
+		const shardPath =
+			this.noteBodyCacheShardPath ??
+			getNoteBodyCachePath(
+				this.manifest.dir ?? `.obsidian/plugins/${this.manifest.id}`,
+			);
+		this.noteBodyCacheShardPath = shardPath;
+		const payload = serializeNoteBodyCache(
+			(path) => this.app.vault.getAbstractFileByPath(path) instanceof TFile,
+		);
+		const signature = this.buildNoteBodyCacheDiskSignature();
+		if (signature === this.noteBodyCacheDiskSignature) {
+			return;
+		}
+		if (await writeCacheShard(this.app, shardPath, payload)) {
+			this.noteBodyCacheDiskSignature = signature;
+		}
+	}
+
+	/** 以「条目 [path,mtime,size] 的稳定拼接」为磁盘内容指纹，与 savedAt 无关。 */
+	private buildNoteBodyCacheDiskSignature(): string {
+		const payload = serializeNoteBodyCache();
+		return payload.entries
+			.map(([path, entry]) => `${path}:${entry.mtime}:${entry.size}`)
+			.join('|');
+	}
+
 	/**
 	 * 合并同一窗口内的多次 vault 变更。
 	 *
@@ -1971,6 +2050,7 @@ export default class IOTOTasksCenter extends Plugin {
 		if (needsFullRefresh || projectNames.length === 0) {
 			await this.refreshOpenViews();
 			this.scheduleTaskFileCacheFlush();
+			this.scheduleNoteBodyCacheFlush();
 			return;
 		}
 
@@ -1978,6 +2058,7 @@ export default class IOTOTasksCenter extends Plugin {
 		// 象限是跨项目聚合，单项目角标刷新替代不了，定向分支也要刷。
 		await this.refreshPriorityQuadrantViews();
 		this.scheduleTaskFileCacheFlush();
+		this.scheduleNoteBodyCacheFlush();
 	}
 
 	/** 只更新项目角标：改动的不是当前项目时，任务列表无需跟着重载。 */
