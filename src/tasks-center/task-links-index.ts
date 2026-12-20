@@ -221,7 +221,8 @@ export function resolveTaskParentPaths(
 
 /** 标题展示口径与 `IOTOTasksCenterView.getTaskDisplayTitle` 同源。 */
 export function toTaskLinkEntry(
-	task: Pick<TaskFileEntry, 'title' | 'path'>,
+	task: Pick<TaskFileEntry, 'title' | 'path'> &
+		Partial<Pick<TaskFileEntry, 'mtime' | 'ctime'>>,
 	showProjectNameInTaskList: boolean,
 	alias?: string,
 ): TaskLinkEntry {
@@ -231,6 +232,8 @@ export function toTaskLinkEntry(
 		subPath: task.path.replace(/\.md$/i, ''),
 		kind: 'task',
 		...(alias ? { alias } : {}),
+		...(typeof task.mtime === 'number' ? { mtime: task.mtime } : {}),
+		...(typeof task.ctime === 'number' ? { ctime: task.ctime } : {}),
 	};
 }
 

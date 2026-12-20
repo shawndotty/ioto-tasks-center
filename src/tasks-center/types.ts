@@ -147,6 +147,10 @@ export interface TaskLinkEntry {
 	targetPath?: string;
 	/** 外部条目专用：`targetPath` 的打开语义（指到任务笔记就走任务视图）。 */
 	targetKind?: 'task' | 'note';
+	/** 文件修改时间（`TFile.stat.mtime`，毫秒）；外部链接等无文件实体时缺省。 */
+	mtime?: number;
+	/** 文件创建时间（`TFile.stat.ctime`，毫秒）；外部链接等无文件实体时缺省。 */
+	ctime?: number;
 }
 
 export interface TaskLinksRoots {

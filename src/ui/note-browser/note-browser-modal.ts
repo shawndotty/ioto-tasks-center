@@ -47,9 +47,18 @@ import type {
 } from '../../tasks-center/types';
 import { SwitchTargetPickerModal } from '../switch-target-picker';
 import {
+	DEFAULT_LINK_BROWSER_SORT_MODE,
+	sortLinkEntries,
+	type LinkBrowserSortMode,
+} from '../../tasks-center/link-browser-sort';
+import {
 	TaskLinksFilterPopover,
 	type TaskLinksFilterState,
 } from '../task-links-filter-popover';
+import {
+	TaskLinksSortPopover,
+	sortModeLabelKey,
+} from '../task-links-sort-popover';
 import { computeListScrollTop } from '../task-links-list-nav';
 import { NotePreviewPane, isMarkdownPath } from './note-browser-preview';
 
@@ -203,6 +212,10 @@ export class NoteBrowserModal extends Modal {
 	private filterButtonEl: HTMLButtonElement | null = null;
 	private narrowDotEl: HTMLElement | null = null;
 	private filterPopover: TaskLinksFilterPopover | null = null;
+	/** 排序是窗口级展示状态：跨 tab 保留，关窗 / 就地切换回默认，不进 settings。 */
+	private sortMode: LinkBrowserSortMode = DEFAULT_LINK_BROWSER_SORT_MODE;
+	private sortButtonEl: HTMLButtonElement | null = null;
+	private sortPopover: TaskLinksSortPopover | null = null;
 	private listEl: HTMLElement | null = null;
 	private searchInputEl: HTMLInputElement | null = null;
 	/** 分类 → 最近一次预览的 path；只用于列表高亮，关窗即弃。 */
@@ -293,6 +306,7 @@ export class NoteBrowserModal extends Modal {
 		this.searchScope = 'both';
 		this.caseSensitive = false;
 		this.wholeWord = false;
+		this.sortMode = DEFAULT_LINK_BROWSER_SORT_MODE;
 		// 每个窗口状态开窗回默认：全屏不进 settings，也不跨窗口记忆。
 		this.fullscreen = false;
 		this.modalEl.removeClass('is-fullscreen');
@@ -316,6 +330,10 @@ export class NoteBrowserModal extends Modal {
 	 */
 	onEscapeKey(event: KeyboardEvent): void {
 		event.preventDefault();
+		if (this.sortPopover?.isOpen()) {
+			this.sortPopover.close({ restoreFocus: true });
+			return;
+		}
 		if (this.filterPopover?.isOpen()) {
 			this.filterPopover.close({ restoreFocus: true });
 			return;
@@ -609,6 +627,7 @@ export class NoteBrowserModal extends Modal {
 		this.applyFullscreenState();
 		// 浮层是 fixed + 打开那刻取视口坐标：满幅后留在原处会错位。
 		this.filterPopover?.close();
+		this.sortPopover?.close();
 	}
 
 	private renderShell(): void {
@@ -683,8 +702,8 @@ export class NoteBrowserModal extends Modal {
 			this.tabButtons.set(option.key, tabEl);
 		}
 
-		// 搜索行：输入框 + 4 个开关 + 重置。按钮只在这里创建一次，重绘只换列表，
-		// 否则每次输入都会重建节点（tooltip 闪、焦点丢）。
+		// 搜索行：输入框 + 收窄点 + 筛选按钮 + 排序按钮。按钮只在这里创建一次，
+		// 重绘只换列表，否则每次输入都会重建节点（tooltip 闪、焦点丢）。
 		const searchRowEl = this.listColEl.createDiv({
 			cls: 'ioto-tasks-center__task-links-search-row',
 		});
@@ -749,6 +768,24 @@ export class NoteBrowserModal extends Modal {
 			this.toggleFilterPopover();
 		});
 		this.syncFilterIndicators();
+
+		this.sortButtonEl = searchRowEl.createEl('button', {
+			cls: 'clickable-icon ioto-tasks-center__task-links-sort-button',
+			attr: {
+				type: 'button',
+				'aria-label': '',
+				'aria-expanded': 'false',
+			},
+		});
+		setIcon(this.sortButtonEl, 'arrow-up-down');
+		this.sortButtonEl.addEventListener('mousedown', (event) => {
+			event.preventDefault();
+		});
+		this.sortButtonEl.addEventListener('click', (event) => {
+			event.preventDefault();
+			this.toggleSortPopover();
+		});
+		this.syncSortIndicators();
 
 		this.listEl = this.listColEl.createDiv({
 			cls: 'ioto-tasks-center__task-links-list',
@@ -844,6 +881,7 @@ export class NoteBrowserModal extends Modal {
 		if (!containerEl || !buttonEl) {
 			return;
 		}
+		this.sortPopover?.close();
 
 		// 传宿主元素自己的 document：弹窗可能开在 popout 窗口里（与本插件其它浮层同口径）。
 		const popover =
@@ -879,6 +917,74 @@ export class NoteBrowserModal extends Modal {
 		});
 		this.filterPopover = popover;
 		this.syncFilterIndicators();
+	}
+
+	/**
+	 * 排序按钮的两个可见信号：`aria-label`/`title` 始终显示当前排序名，
+	 * `aria-pressed` 语义 = 是否处于非默认排序（默认 `updated-desc` 不亮 accent）。
+	 */
+	private syncSortIndicators(): void {
+		const label = t(sortModeLabelKey(this.sortMode));
+		this.sortButtonEl?.setAttribute(
+			'aria-label',
+			t('taskLinks.sort.active', [label]),
+		);
+		this.sortButtonEl?.setAttribute(
+			'title',
+			t('taskLinks.sort.active', [label]),
+		);
+		this.sortButtonEl?.setAttribute(
+			'aria-pressed',
+			String(this.sortMode !== DEFAULT_LINK_BROWSER_SORT_MODE),
+		);
+		this.sortButtonEl?.setAttribute(
+			'aria-expanded',
+			String(this.sortPopover?.isOpen() ?? false),
+		);
+		this.sortPopover?.sync(this.sortMode);
+	}
+
+	/** 切换排序的唯一漏斗：只影响列表显示顺序，不改过滤结果与 tab 计数。 */
+	private setSortMode(mode: LinkBrowserSortMode): void {
+		if (this.sortMode === mode) {
+			return;
+		}
+		this.sortMode = mode;
+		this.syncSortIndicators();
+		this.renderList();
+	}
+
+	/** 「排序」入口：开 / 关浮层；打开前先关筛选浮层（两者互斥）。 */
+	private toggleSortPopover(): void {
+		if (this.sortPopover?.isOpen()) {
+			this.sortPopover.close();
+			return;
+		}
+
+		const containerEl = this.listColEl;
+		const buttonEl = this.sortButtonEl;
+		if (!containerEl || !buttonEl) {
+			return;
+		}
+		this.filterPopover?.close();
+
+		const popover =
+			this.sortPopover ??
+			new TaskLinksSortPopover(this.contentEl.ownerDocument);
+		popover.open({
+			anchorEl: buttonEl,
+			containerEl,
+			beforeEl: this.listEl,
+			mode: this.sortMode,
+			onSelect: (mode) => {
+				this.setSortMode(mode);
+			},
+			onClose: () => {
+				this.syncSortIndicators();
+			},
+		});
+		this.sortPopover = popover;
+		this.syncSortIndicators();
 	}
 
 	/** 当前「收窄项」文案，顺序：范围 → 大小写 → 全词（与归因展示顺序一致）。 */
@@ -990,8 +1096,8 @@ export class NoteBrowserModal extends Modal {
 			});
 		}
 
-		const entries = this.filterResult?.sections[category] ?? [];
-		if (entries.length === 0) {
+		const baseEntries = this.filterResult?.sections[category] ?? [];
+		if (baseEntries.length === 0) {
 			const tokens = this.searchTokens();
 			listEl.createDiv({
 				cls: 'ioto-tasks-center__task-links-empty',
@@ -1025,6 +1131,8 @@ export class NoteBrowserModal extends Modal {
 			category === 'external'
 				? null
 				: buildTaskLinkFolderView(snapshot.sections[category] ?? []);
+		// 排序只作用于当前过滤结果的副本：快照 / filterResult 均不被原地修改。
+		const entries = sortLinkEntries(baseEntries, this.sortMode);
 		const selectedPath = this.selectedByCategory.get(category) ?? null;
 		// 罗文 tabindex 的锚点：有选中 = 选中条，无选中 = 第一条（列表仍可被 Tab 到达）。
 		const rovingPath = selectedPath ?? entries[0]?.path ?? null;
@@ -1423,6 +1531,7 @@ export class NoteBrowserModal extends Modal {
 		this.searchScope = 'both';
 		this.caseSensitive = false;
 		this.wholeWord = false;
+		this.sortMode = DEFAULT_LINK_BROWSER_SORT_MODE;
 		this.activeCategory = this.initialCategory;
 		this.modalEl.removeClass('is-split');
 		this.switching = false;
@@ -1480,6 +1589,9 @@ export class NoteBrowserModal extends Modal {
 		this.filterPopover = null;
 		this.filterButtonEl = null;
 		this.narrowDotEl = null;
+		this.sortPopover?.destroy();
+		this.sortPopover = null;
+		this.sortButtonEl = null;
 		this.tabButtons.clear();
 		this.itemEls.clear();
 		this.selectedByCategory.clear();
@@ -1612,6 +1724,8 @@ export class NoteBrowserModal extends Modal {
 			subPath: file.path.replace(/\.md$/i, ''),
 			kind,
 			...(alias ? { alias } : {}),
+			mtime: file.stat.mtime,
+			ctime: file.stat.ctime,
 		};
 	}
 

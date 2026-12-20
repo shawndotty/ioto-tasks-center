@@ -202,6 +202,8 @@ async function buildExternalSection(
 						targetKind: isTaskNoteFile(target, roots.tasksRootPath)
 							? ('task' as const)
 							: ('note' as const),
+						mtime: target.stat.mtime,
+						ctime: target.stat.ctime,
 					}
 				: {}),
 		});
@@ -317,6 +319,8 @@ function toOutlinkEntries(
 			subPath: file.path.replace(/\.md$/i, ''),
 			kind: isTaskNoteFile(file, tasksRootPath) ? 'task' : 'note',
 			...(alias ? { alias } : {}),
+			mtime: file.stat.mtime,
+			ctime: file.stat.ctime,
 		});
 	}
 

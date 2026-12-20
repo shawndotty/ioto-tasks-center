@@ -74,6 +74,8 @@ export async function buildProjectNotesSnapshot(
 				title: file.basename,
 				projectRaw,
 				...(alias ? { alias } : {}),
+				mtime: file.stat.mtime,
+				ctime: file.stat.ctime,
 			};
 		});
 
@@ -110,6 +112,8 @@ export async function buildProjectNotesSnapshot(
 						title:
 							file.extension === 'md' ? file.basename : file.name,
 						...(alias ? { alias } : {}),
+						mtime: file.stat.mtime,
+						ctime: file.stat.ctime,
 					};
 				});
 			outcomeEntries = collectProjectOutcomeEntries(allFiles, {

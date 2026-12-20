@@ -74,6 +74,10 @@ export interface ProjectNoteFileDescriptor {
 	projectRaw?: unknown;
 	/** 首个有效别名（仅 md 笔记）。 */
 	alias?: string;
+	/** 文件修改时间（`TFile.stat.mtime`，毫秒）；缺省不写条目键。 */
+	mtime?: number;
+	/** 文件创建时间（`TFile.stat.ctime`，毫秒）；缺省不写条目键。 */
+	ctime?: number;
 }
 
 function stripMdExtension(path: string): string {
@@ -87,6 +91,8 @@ function toNoteEntry(file: ProjectNoteFileDescriptor): TaskLinkEntry {
 		subPath: stripMdExtension(file.path),
 		kind: 'note',
 		...(file.alias ? { alias: file.alias } : {}),
+		...(typeof file.mtime === 'number' ? { mtime: file.mtime } : {}),
+		...(typeof file.ctime === 'number' ? { ctime: file.ctime } : {}),
 	};
 }
 
@@ -163,7 +169,8 @@ export function collectProjectOutcomeEntries(
 
 /** 任务条目转换：排序由调用方先 `sortTasksForPresentation` 再传入。 */
 export function buildProjectTaskEntries(
-	tasks: readonly TaskFileEntry[],
+	tasks: readonly (TaskFileEntry | Pick<TaskFileEntry, 'path' | 'basename'> &
+		Partial<Pick<TaskFileEntry, 'mtime' | 'ctime'>>)[],
 	aliasByPath?: ReadonlyMap<string, string>,
 ): TaskLinkEntry[] {
 	return tasks.map((task) => {
@@ -174,6 +181,8 @@ export function buildProjectTaskEntries(
 			subPath: stripMdExtension(task.path),
 			kind: 'task',
 			...(alias ? { alias } : {}),
+			...(typeof task.mtime === 'number' ? { mtime: task.mtime } : {}),
+			...(typeof task.ctime === 'number' ? { ctime: task.ctime } : {}),
 		};
 	});
 }

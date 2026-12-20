@@ -7035,8 +7035,8 @@ button:not(.clickable-icon).ioto-tasks-center__task-links-parent-item {
 	text-overflow: ellipsis;
 }
 
-/* 搜索行：输入框 + 收窄点 + 一个「筛选」入口（[[Plan-20261029-143027]] §4.4）。
-   左栏 320px − 24px 按钮 − 4px 点 − 2 × 6px gap ≈ 280px 留给输入框，不换行、不挤压。 */
+/* 搜索行：输入框 + 收窄点 + 「筛选」入口 + 「排序」入口（[[Plan-20261220-112436]] §三 M3）。
+   左栏 320px − 2×24px 按钮 − 4px 点 − 3×6px gap ≈ 250px 留给输入框，不换行、不挤压。 */
 .ioto-tasks-center__task-links-search-row {
 	display: flex;
 	align-items: center;
@@ -7222,6 +7222,10 @@ button:not(.clickable-icon).ioto-tasks-center__task-links-empty-relax {
 	background: var(--background-primary);
 	box-shadow: var(--shadow-s);
 }
+
+/* 排序浮层（[[Plan-20261220-112436]] §三 M3）复用上面整套 filter-popover 规则，
+   只额外挂标记类 `.ioto-tasks-center__task-links-sort-popover`（无独立样式，
+   刻意避免两套浮层视觉漂移）。 */
 
 /* 🔴 核心 button:not(.clickable-icon) 的底色 (0,1,1) 会盖掉插件的 (0,1,0)，
    行是普通按钮 → 选择器必须带上 button:not(.clickable-icon)。 */

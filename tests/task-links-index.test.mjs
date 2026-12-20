@@ -861,3 +861,17 @@ test('泛型归因：4 类配置下正确归因', () => {
 	);
 	assert.deepEqual(hints, [{ relax: 'scope', count: 1 }]);
 });
+
+test('toTaskLinkEntry：带出任务 mtime/ctime（含 0），未提供时不写键', () => {
+	const task = createTask('项目A-子任务', {});
+	task.mtime = 1700000000000;
+	task.ctime = 0;
+	const entry = toTaskLinkEntry(task, false);
+	assert.equal(entry.mtime, 1700000000000);
+	assert.equal(entry.ctime, 0);
+
+	const minimal = { title: '最小', path: '3-任务/项目A/最小.md' };
+	const legacy = toTaskLinkEntry(minimal, false);
+	assert.equal(Object.hasOwn(legacy, 'mtime'), false);
+	assert.equal(Object.hasOwn(legacy, 'ctime'), false);
+});

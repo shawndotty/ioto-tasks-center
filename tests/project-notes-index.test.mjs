@@ -268,3 +268,45 @@ test('任务条目别名映射：命中附加 alias，未命中 / 不传时无 a
 	const legacy = buildProjectTaskEntries(tasks);
 	assert.equal(Object.hasOwn(legacy[0], 'alias'), false);
 });
+
+test('时间字段透传：描述符带 mtime/ctime 时条目带出，未提供时不写键', () => {
+	const withTime = {
+		path: '1-输入/2026-01-01 A.md',
+		title: '2026-01-01 A',
+		projectRaw: ['P'],
+		mtime: 123,
+		ctime: 45,
+	};
+	const withoutTime = { path: '1-输入/B.md', title: 'B', projectRaw: ['P'] };
+	const entries = collectProjectMetadataEntries([withTime, withoutTime], {
+		rootPath: '1-输入',
+		projectName: 'P',
+	});
+	assert.equal(entries[0].mtime, 123);
+	assert.equal(entries[0].ctime, 45);
+	assert.equal(Object.hasOwn(entries[1], 'mtime'), false);
+	assert.equal(Object.hasOwn(entries[1], 'ctime'), false);
+
+	const outcomeEntries = collectProjectOutcomeEntries(
+		[
+			{ path: '4-成果/P/a.md', title: 'a', mtime: 0, ctime: 0 },
+			{ path: '4-成果/P/img.png', title: 'img.png' },
+		],
+		{ outcomeRootPath: '4-成果', projectName: 'P', folderNames: ['P'] },
+	);
+	assert.equal(outcomeEntries[0].mtime, 0);
+	assert.equal(outcomeEntries[0].ctime, 0);
+	assert.equal(Object.hasOwn(outcomeEntries[1], 'mtime'), false);
+});
+
+test('任务条目时间透传：带时间时带出（含 0），最小对象不写键', () => {
+	const tasks = [
+		{ path: '3-任务/P/T1.md', basename: 'T1', mtime: 200, ctime: 0 },
+		{ path: '3-任务/P/T2.md', basename: 'T2' },
+	];
+	const entries = buildProjectTaskEntries(tasks);
+	assert.equal(entries[0].mtime, 200);
+	assert.equal(entries[0].ctime, 0);
+	assert.equal(Object.hasOwn(entries[1], 'mtime'), false);
+	assert.equal(Object.hasOwn(entries[1], 'ctime'), false);
+});
