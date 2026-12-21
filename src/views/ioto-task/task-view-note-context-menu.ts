@@ -275,7 +275,7 @@ export function buildNoteContextMenu(
 	});
 	if (appearanceFlatten) {
 		// 🔴 **就地**平铺（不能照抄优先级的 append 到菜单尾）：本组后面只剩删除，
-		//    append 会把 6 档排到「删除当前任务」之后，破坏「删除恒居末位」。
+		//    append 会把 7 档排到「删除当前任务」之后，破坏「删除恒居末位」。
 		appendAppearanceItems(menu, options, defer);
 	}
 

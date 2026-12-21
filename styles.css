@@ -6740,6 +6740,435 @@ body:not(.is-phone) .ioto-project-note-modal {
 }
 
 /* ============================================================
+   IOTOTask 视图 · 星云 / 夜幕蓝风格（`.is-nebula`）
+   - 定位：第七套外观，**夜间工作台主题**，源自参考图
+     [[Pasted image 20261221135837.png]]（深靛蓝画布 + 悬浮面板 + 紫 / 蓝环境光晕 +
+     电光蓝主操作色 + 白底反相选中胶囊 + 冷色调语法感 + 描边危险按钮）
+     （[[Research-20261221-135829]] §五 / [[Plan-20261221-140237]] M4）。
+   - 与 `sage` 镜像、方向相反：**暗色是原生主设计（基段）**，浅色用 `.theme-light`
+     仅覆盖颜色令牌；几何与结构规则只写一遍。在 `.is-nebula` 作用域内自带完整色板
+     并**接管** Obsidian 语义变量（`--background-primary` / `--text-normal` /
+     `--interactive-accent` 等），正文 / 续写 / 内嵌编辑器会真正读到这套颜色。
+   - 硬约束：无 blur / 无投影 / 无位移；视图根同时写**实底** `background-color`
+     （`src/export.ts` 只解析不透明底色），径向渐变纯装饰、无额外节点。
+   - ⚠️ 主按钮文字方向两套模式相反，勿改回：暗色「亮蓝底 #5B8CFF + 深墨字 #0A0F1F」
+     （白字仅 3.16:1 ✗）；浅色「深蓝底 #3563E9 + 白字」（深字不足 ✗）。
+   - 注意：`nebula` 命中既有 `:not(.is-glass)` 的勾选框规则，故本段必须放在其后，
+     并对勾选框「完整重声明」才能赢过同特异度规则。
+   - ⚠️ 本段必须写在移动端布局修复段（下方 `IOTOTask 视图 · 移动端布局修复`）之前。
+   ============================================================ */
+
+/* ── 星云 · 暗色（原生主设计，基段）── */
+:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-nebula {
+	/* (1) 接管插件正文 / 续写 / 内嵌编辑器实际读取的核心语义变量 */
+	--background-primary: #121629;        /* 卡片面 / 编辑器面 */
+	--background-secondary: #0A0D18;      /* 画布（深靛近黑） */
+	--background-secondary-alt: #171C33;  /* 表头带 / 次级胶囊面 */
+	--background-modifier-hover: #1E2440; /* hover */
+	--background-modifier-border: #252C4A;/* 主边框 */
+	--text-normal: #E7EAF7;               /* 主文字（非纯白，防光晕，14.93:1） */
+	--text-muted: #A2AACB;                /* 次文字（7.80:1） */
+	--text-faint: #7E88B0;                /* 弱文字 / 占位（5.15:1，已过 AA） */
+	/* ⚠️ 暗色主按钮深墨字：白字在 #5B8CFF 上仅 3.16:1，勿改回白色（深墨 6.03:1） */
+	--text-on-accent: #0A0F1F;
+	--interactive-accent: #5B8CFF;        /* 电光蓝主操作色（取图，固定不跟随用户主题） */
+	--interactive-accent-hover: #6C9BFF;
+	--text-selection: color-mix(in srgb, #5B8CFF 30%, transparent);
+
+	/* (2) 主题自有令牌（暗 / 浅同名，子规则只写一遍） */
+	--ioto-tv-n-canvas: #0A0D18;
+	--ioto-tv-n-surface: #121629;
+	--ioto-tv-n-band: #171C33;
+	--ioto-tv-n-row: #151A30;
+	--ioto-tv-n-row-hover: #1E2440;
+	--ioto-tv-n-row-done: #10131F;
+	--ioto-tv-n-border: #252C4A;
+	--ioto-tv-n-hairline: #1E2440;
+	--ioto-tv-n-border-strong: #3B466E;   /* 勾选框 / 控件边 */
+	--ioto-tv-n-pill: #F2F4FF;            /* 反相选中胶囊底（暗色白胶囊） */
+	--ioto-tv-n-pill-ink: #141830;        /* 反相选中胶囊字 */
+	--ioto-tv-n-danger: #FF7B7B;          /* 危险操作文字 / 描边 */
+	--ioto-tv-n-glow-a: color-mix(in srgb, #7C5CFF 22%, transparent);
+	--ioto-tv-n-glow-b: color-mix(in srgb, #3B82F6 16%, transparent);
+	--ioto-tv-n-edge: color-mix(in srgb, #FFFFFF 4%, transparent); /* 顶缘高光 */
+
+	/* (3) 徽章「深底亮字」墨色：按 14% 染底（最不利底 #1E2440）复算均 ≥ 4.5:1 */
+	--ioto-tv-n-ink-model: #7FB3D1;       /* 5.15:1 */
+	--ioto-tv-n-ink-agent: #7FC49A;       /* 5.64:1 */
+	--ioto-tv-n-ink-depends: #D9BC6A;     /* 6.16:1 */
+	--ioto-tv-n-ink-turns: #93B0CC;       /* 5.15:1 */
+	--ioto-tv-n-ink-fanout: #E49F93;      /* 5.40:1 */
+	--ioto-tv-n-ink-repeat: #CBAB85;      /* 5.38:1 */
+	--ioto-tv-n-ink-lite: #A9BF97;        /* 5.75:1 */
+	--ioto-tv-n-ink-pin: #D7A2AD;         /* 5.34:1 */
+
+	/* (4) 几何 / 排版令牌 */
+	--ioto-tv-radius: 16px;               /* Section 外层卡（对齐参考图面板圆角） */
+	--ioto-tv-radius-inner: 12px;
+	--ioto-tv-radius-row: 12px;           /* 任务行 / 内嵌面板 */
+	--ioto-tv-radius-pill: 999px;         /* 徽章 / 搜索框 / 胶囊按钮 */
+	--ioto-tv-pad-x: 14px;
+	--ioto-tv-pad-y: 10px;
+	--ioto-tv-gap: 6px;
+	--ioto-tv-section-gap: 16px;
+	--ioto-tv-title-size: 1.08em;
+	--ioto-tv-indent: 1.9em;
+	--ioto-tv-done-opacity: 0.65;
+	/* 正文左缘 = 标题左缘 44px（header 14 + chevron 22 + gap 8）
+	   −（section-body 12 + 行描边 1）= 31px（改 padding 必须重算） */
+	--ioto-tv-card-text-start: 31px;
+	--ioto-tv-card-row-min: 18px;         /* 与 18px 勾选框同高，单行时手柄按它居中 */
+	--ioto-tv-n-line: 1.6;                /* 正文行高 */
+	--ioto-tv-n-track: 0.005em;           /* 正文微字距（标题用 -0.01em） */
+	--ioto-tv-n-motion: 180ms cubic-bezier(0.2, 0, 0.05, 1);
+
+	/* (5) 共享别名（供四象限 / 任务中心映射复用，同 simple / sage 做法） */
+	--ioto-tv-surface: var(--ioto-tv-n-surface);
+	--ioto-tv-hairline: var(--ioto-tv-n-hairline);
+	--ioto-tv-line: var(--ioto-tv-n-border);
+	--ioto-tv-motion: var(--ioto-tv-n-motion);
+	--ioto-tv-header: var(--ioto-tv-n-band);
+
+	/* 画布：实底 background-color 供导出解析；径向渐变纯装饰（左上紫 / 右下蓝，无 blur） */
+	background-color: var(--background-secondary);
+	background-image:
+		radial-gradient(120% 80% at 10% 0%, var(--ioto-tv-n-glow-a), transparent 60%),
+		radial-gradient(90% 70% at 100% 100%, var(--ioto-tv-n-glow-b), transparent 65%);
+}
+
+/* 画布底色夺回（同 morandi / sage 先例）：核心 `.workspace-split.mod-root .view-content`
+   特异度 (0,3,0) 会盖过 `.ioto-task-view.is-nebula` (0,2,0)。只覆盖 background-color，
+   保留根块上的 background-image 径向渐变。 */
+.workspace-leaf-content .view-content:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-nebula {
+	background-color: var(--background-secondary);
+}
+
+/* ── 星云 · 浅色（同源派生，跟随 .theme-light）：仅覆盖颜色令牌 ── */
+.theme-light :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-nebula {
+	--background-primary: #FFFFFF;        /* 卡片面 */
+	--background-secondary: #EEF0FA;      /* 画布（淡薰衣草靛） */
+	--background-secondary-alt: #F5F6FC;  /* 表头带 / 次级面 */
+	--background-modifier-hover: #F0F2FE; /* hover */
+	--background-modifier-border: #DCE0F2;/* 主边框 */
+	--text-normal: #171B2E;               /* 主文字（17.04:1） */
+	--text-muted: #545D80;                /* 次文字（6.45:1） */
+	--text-faint: #64709A;                /* 弱文字 / 占位（4.85:1，已过 AA） */
+	/* ⚠️ 浅色主按钮白字：深字在 #3563E9 上不足，勿借暗色写法（白字 5.11:1） */
+	--text-on-accent: #FFFFFF;
+	--interactive-accent: #3563E9;        /* 主操作色（同色相压深） */
+	--interactive-accent-hover: #2B55D6;
+	--text-selection: color-mix(in srgb, #3563E9 22%, transparent);
+
+	--ioto-tv-n-canvas: #EEF0FA;
+	--ioto-tv-n-surface: #FFFFFF;
+	--ioto-tv-n-band: #F5F6FC;
+	--ioto-tv-n-row: #FFFFFF;
+	--ioto-tv-n-row-hover: #F0F2FE;
+	--ioto-tv-n-row-done: #F7F8FD;
+	--ioto-tv-n-border: #DCE0F2;
+	--ioto-tv-n-hairline: #E6EAF7;
+	--ioto-tv-n-border-strong: #B9C1E6;
+	--ioto-tv-n-pill: #1B2140;            /* 浅色反相胶囊 = 深靛底（白胶囊会融进白底） */
+	--ioto-tv-n-pill-ink: #F2F4FF;
+	--ioto-tv-n-danger: #B42318;
+	--ioto-tv-n-glow-a: color-mix(in srgb, #B7A6FF 45%, transparent);
+	--ioto-tv-n-glow-b: color-mix(in srgb, #B7D2FF 40%, transparent);
+	--ioto-tv-n-edge: transparent;        /* 浅色不需要顶缘高光 */
+
+	/* 浅色徽章墨色：按 14% 染底（最不利底 #F0F2FE）复算均 ≥ 4.5:1 */
+	--ioto-tv-n-ink-model: #38627F;       /* 4.82:1 */
+	--ioto-tv-n-ink-agent: #316948;       /* 4.78:1 */
+	--ioto-tv-n-ink-depends: #735B1A;     /* 4.79:1 */
+	--ioto-tv-n-ink-turns: #47617A;       /* 4.78:1 */
+	--ioto-tv-n-ink-fanout: #864F47;      /* 4.79:1 */
+	--ioto-tv-n-ink-repeat: #75593A;      /* 4.80:1 */
+	--ioto-tv-n-ink-lite: #546346;        /* 4.78:1 */
+	--ioto-tv-n-ink-pin: #7E525E;         /* 4.78:1 */
+}
+
+/* 画布 / Section / 表头 */
+.ioto-task-view.is-nebula .ioto-task-view__scroll {
+	gap: var(--ioto-tv-section-gap);
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__toolbar,
+.ioto-task-view.is-nebula .ioto-task-view__searchbar {
+	border-bottom: 1px solid var(--ioto-tv-n-hairline);
+}
+
+/* Section = 悬浮面板：1px 冷发丝描边 + 16px 圆角 + 顶缘高光，无外投影 */
+.ioto-task-view.is-nebula .ioto-task-view__section {
+	background: var(--ioto-tv-n-surface);
+	border: 1px solid var(--ioto-tv-n-border);
+	border-radius: var(--ioto-tv-radius);
+	box-shadow: inset 0 1px 0 var(--ioto-tv-n-edge);
+	overflow: clip; /* 裁圆角但不建滚动容器，内部 sticky 头仍相对外层滚动容器生效 */
+}
+
+/* Header = 表头带（不透明，保证 sticky 时可读） */
+.ioto-task-view.is-nebula .ioto-task-view__section-header {
+	padding: var(--ioto-tv-pad-y) var(--ioto-tv-pad-x);
+	background: var(--ioto-tv-n-band);
+	border-bottom: 1px solid var(--ioto-tv-n-hairline);
+	border-start-start-radius: var(--ioto-tv-radius);
+	border-start-end-radius: var(--ioto-tv-radius);
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__section-title {
+	font-size: var(--ioto-tv-title-size);
+	font-weight: var(--font-semibold);
+	letter-spacing: -0.01em;
+}
+
+/* body 横向 12px（header 14px）：与上面的 text-start 算式 44 − (12 + 1) = 31 对应 */
+.ioto-task-view.is-nebula .ioto-task-view__section-body {
+	padding: var(--ioto-tv-pad-y) 12px;
+	gap: var(--ioto-tv-gap);
+}
+
+/* 任务行：行底 + 1px 冷描边 + 12px 圆角；归零基线的 3px 左强调条 */
+.ioto-task-view.is-nebula .ioto-task-view__card {
+	padding: var(--ioto-tv-pad-y) var(--ioto-tv-pad-x);
+	/* 正文与 Section 标题同左缘（[[Report-20261017-110130]]）：左侧 1px 描边已计入 text-start */
+	padding-inline-start: var(--ioto-tv-card-pad-start, var(--ioto-tv-card-text-start));
+	background: var(--ioto-tv-n-row);
+	border: 1px solid var(--ioto-tv-n-border);
+	border-inline-start-width: 1px;
+	border-inline-start-color: var(--ioto-tv-n-border);
+	border-radius: var(--ioto-tv-radius-row);
+	box-shadow: none;
+	transition: background-color var(--ioto-tv-n-motion), border-color var(--ioto-tv-n-motion);
+}
+
+/* 完成态：更深一档底 + 次文字 + 收淡，边框保留 */
+.ioto-task-view.is-nebula .ioto-task-view__card[data-task="x"],
+.ioto-task-view.is-nebula .ioto-task-view__card[data-task="X"] {
+	background: var(--ioto-tv-n-row-done);
+	border-inline-start-color: var(--ioto-tv-n-border);
+	color: var(--text-muted);
+	opacity: var(--ioto-tv-done-opacity);
+}
+
+/* hover：只变底色，不做位移 / 投影 */
+.ioto-task-view.is-nebula .ioto-task-view__card:hover {
+	background: var(--ioto-tv-n-row-hover);
+	transform: none;
+	box-shadow: none;
+}
+
+/* 选中态：accent 淡染底 + accent 混合描边（无左线加宽） */
+.ioto-task-view.is-nebula .ioto-task-view__card.is-selected {
+	border-inline-start-width: 1px;
+	background: color-mix(in srgb, var(--ioto-tv-accent) 14%, var(--ioto-tv-n-row));
+	border-color: color-mix(in srgb, var(--ioto-tv-accent) 55%, var(--ioto-tv-n-border));
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__card.is-selected:focus-visible {
+	outline: 2px solid var(--ioto-tv-accent);
+	outline-offset: 2px;
+}
+
+/* 编辑态：升到表头带 + accent 混合边 + 一圈柔环（不是投影） */
+.ioto-task-view.is-nebula .ioto-task-view__card.is-editing {
+	border-inline-start-width: 1px;
+	background: var(--ioto-tv-n-band);
+	border-color: color-mix(in srgb, var(--ioto-tv-accent) 60%, var(--ioto-tv-n-border));
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--ioto-tv-accent) 16%, transparent);
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__card-editor .cm-editor,
+.ioto-task-view.is-nebula .ioto-task-view__continuation-editor .cm-editor { background: transparent; }
+.ioto-task-view.is-nebula .ioto-task-view__card-editor .cm-cursor,
+.ioto-task-view.is-nebula .ioto-task-view__continuation-editor .cm-cursor { border-color: var(--ioto-tv-accent); }
+
+/* Checkbox：显式完整覆盖 `:not(.is-glass)` 的卡片空框规则（nebula 命中该选择器）。
+   18px 圆角 6px 方框 + 1.5px 强描边 + 行底；完成态 accent 实心 + 反色勾（暗色深墨 / 浅色白）。 */
+.ioto-task-view.is-nebula .ioto-task-view__card-checkbox {
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	border: 1.5px solid var(--ioto-tv-n-border-strong);
+	border-radius: 6px;
+	background: var(--ioto-tv-n-row);
+	color: var(--text-muted);
+	transition: border-color var(--ioto-tv-n-motion), background-color var(--ioto-tv-n-motion), color var(--ioto-tv-n-motion);
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__card-checkbox:hover {
+	border-color: var(--ioto-tv-accent);
+	color: var(--text-normal);
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__card[data-task="x"] .ioto-task-view__card-checkbox,
+.ioto-task-view.is-nebula .ioto-task-view__card[data-task="X"] .ioto-task-view__card-checkbox {
+	border-color: var(--ioto-tv-accent);
+	background: var(--ioto-tv-accent);
+	color: var(--text-on-accent);
+}
+
+/* 搜索框 / 次按钮 / 主按钮：胶囊搜索框、胶囊次按钮、**反相胶囊**主按钮 */
+.ioto-task-view.is-nebula .ioto-task-view__search-input {
+	background: var(--ioto-tv-n-band);
+	border: 1px solid var(--ioto-tv-n-border);
+	border-radius: var(--ioto-tv-radius-pill);
+	padding: 4px 10px;
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__search-btn {
+	background: var(--ioto-tv-n-band);
+	border-color: var(--ioto-tv-n-border);
+	border-radius: var(--ioto-tv-radius-pill);
+	color: var(--text-muted);
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__search-btn:hover {
+	color: var(--text-normal);
+	background: var(--ioto-tv-n-row-hover);
+	border-color: var(--ioto-tv-n-border-strong);
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__toggle,
+.ioto-task-view.is-nebula .ioto-task-view__action {
+	background: var(--ioto-tv-n-band);
+	border: 1px solid var(--ioto-tv-n-border);
+	border-radius: var(--ioto-icon-button-radius);
+	color: var(--text-muted);
+	transition: background-color var(--ioto-tv-n-motion), color var(--ioto-tv-n-motion), border-color var(--ioto-tv-n-motion);
+	height: auto;
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__toggle:hover,
+.ioto-task-view.is-nebula .ioto-task-view__action:hover {
+	background: var(--ioto-tv-n-row-hover);
+	border-color: var(--ioto-tv-n-border-strong);
+	color: var(--text-normal);
+}
+
+/* 按压缩起 = 反相胶囊（参考图白胶囊签名）：暗色白底深字 / 浅色深靛底浅字，无投影，hover 不变色 */
+.ioto-task-view.is-nebula .ioto-task-view__toggle[aria-pressed="true"] {
+	color: var(--ioto-tv-n-pill-ink);
+	background: var(--ioto-tv-n-pill);
+	border-color: var(--ioto-tv-n-pill);
+	box-shadow: none;
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__toggle[aria-pressed="true"]:hover {
+	color: var(--ioto-tv-n-pill-ink);
+	background: var(--ioto-tv-n-pill);
+	border-color: var(--ioto-tv-n-pill);
+	box-shadow: none;
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__empty { color: var(--text-faint); }
+
+/* 徽章：墨色 14% 染底药丸，墨色取 nebula 语义色 */
+.ioto-task-view.is-nebula .ioto-task-view__badge {
+	--ink: var(--text-muted);
+	padding: 2px 10px;
+	border-radius: var(--ioto-tv-radius-pill);
+	background: color-mix(in srgb, var(--ink) 14%, transparent);
+	color: var(--ink);
+	transition: background-color var(--ioto-tv-n-motion), color var(--ioto-tv-n-motion);
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__badge[data-kind="model"]   { --ink: var(--ioto-tv-n-ink-model); }
+.ioto-task-view.is-nebula .ioto-task-view__badge[data-kind="agent"]   { --ink: var(--ioto-tv-n-ink-agent); }
+.ioto-task-view.is-nebula .ioto-task-view__badge[data-kind="depends"] { --ink: var(--ioto-tv-n-ink-depends); }
+.ioto-task-view.is-nebula .ioto-task-view__badge[data-kind="turns"]   { --ink: var(--ioto-tv-n-ink-turns); }
+.ioto-task-view.is-nebula .ioto-task-view__badge[data-kind="fanout"]  { --ink: var(--ioto-tv-n-ink-fanout); }
+.ioto-task-view.is-nebula .ioto-task-view__badge[data-kind="repeat"]  { --ink: var(--ioto-tv-n-ink-repeat); }
+.ioto-task-view.is-nebula .ioto-task-view__badge[data-kind="lite"]    { --ink: var(--ioto-tv-n-ink-lite); }
+.ioto-task-view.is-nebula .ioto-task-view__badge[data-kind="pin"]     { --ink: var(--ioto-tv-n-ink-pin); }
+
+/* 行内图标按钮 / 删除确认按钮：与行圆角呼应；危险确认用「红字 + 红描边 + 淡红底」 */
+.ioto-task-view.is-nebula .ioto-task-view__card-action-btn {
+	border-radius: var(--ioto-tv-radius-row);
+}
+.ioto-task-view.is-nebula .ioto-task-view__card-action-btn:hover {
+	background: color-mix(in srgb, var(--text-normal) 6%, transparent);
+}
+.ioto-task-view.is-nebula .ioto-task-view__delete-confirm-btn {
+	border-radius: var(--ioto-tv-radius-row);
+}
+.ioto-task-view.is-nebula .ioto-task-view__delete-confirm-btn.is-confirm {
+	color: var(--ioto-tv-n-danger);
+	background: color-mix(in srgb, var(--ioto-tv-n-danger) 14%, transparent);
+	border-color: color-mix(in srgb, var(--ioto-tv-n-danger) 45%, transparent);
+}
+.ioto-task-view.is-nebula .ioto-task-view__delete-confirm-btn.is-confirm:hover {
+	color: var(--ioto-tv-n-danger);
+	background: color-mix(in srgb, var(--ioto-tv-n-danger) 22%, transparent);
+	border-color: color-mix(in srgb, var(--ioto-tv-n-danger) 55%, transparent);
+}
+
+/* 排版：正文 / 续写只读 / 续写编辑 / 主正文编辑「四态同字号同行高」
+   （[[Report-20261006-190640]] / [[Report-20261006-195229]] 的成果不能返工）。
+   主正文只读 = `.card-text`（无 __md），编辑 = `.card-editor .markdown-source-view.mod-cm6 .cm-scroller`；
+   续写只读 = `.card-continuation > .__md`，编辑 = `.continuation-editor .markdown-source-view.mod-cm6 .cm-scroller`。 */
+.ioto-task-view.is-nebula .ioto-task-view__card-text {
+	line-height: var(--ioto-tv-n-line);
+	letter-spacing: var(--ioto-tv-n-track);
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__card-drag-handle {
+	line-height: var(--ioto-tv-n-line);
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__card-editor .markdown-source-view.mod-cm6 .cm-scroller {
+	line-height: var(--ioto-tv-n-line);
+	/* 列表行的上下 padding 来自 `var(--list-spacing)`（em 值，随字号变），置 0 才能与只读态对齐 */
+	--list-spacing: 0;
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__md {
+	line-height: var(--ioto-tv-n-line);
+	letter-spacing: var(--ioto-tv-n-track);
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__card-continuation {
+	line-height: var(--ioto-tv-n-line);
+	letter-spacing: var(--ioto-tv-n-track);
+}
+
+.ioto-task-view.is-nebula .ioto-task-view__continuation-editor .markdown-source-view.mod-cm6 .cm-scroller {
+	line-height: var(--ioto-tv-n-line);
+	--list-spacing: 0;
+}
+
+/* 降低动态：关闭过渡 */
+@media (prefers-reduced-motion: reduce) {
+	.ioto-task-view.is-nebula .ioto-task-view__card,
+	.ioto-task-view.is-nebula .ioto-task-view__card-checkbox,
+	.ioto-task-view.is-nebula .ioto-task-view__badge,
+	.ioto-task-view.is-nebula .ioto-task-view__toggle,
+	.ioto-task-view.is-nebula .ioto-task-view__action {
+		transition: none;
+	}
+}
+
+/* 系统「增加对比度」兜底：增强文字 / 控件边框对比（媒体查询内不再嵌媒体查询，故拆两段） */
+@media (prefers-contrast: more) {
+	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-nebula {
+		--text-normal: #F7F9FF;
+		--ioto-tv-n-border-strong: #6C7BA8;
+	}
+}
+
+@media (prefers-contrast: more) {
+	.theme-light :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-nebula {
+		--text-normal: #0C1020;
+		--ioto-tv-n-border-strong: #8E99C8;
+	}
+}
+
+/* 移动端：收紧 Section 间距与外层圆角 */
+.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-nebula {
+	--ioto-tv-section-gap: 12px;
+	--ioto-tv-radius: 12px;
+	--ioto-tv-pad-x: 12px;
+}
+
+/* ============================================================
    IOTOTask 视图 · 移动端布局修复（[[Research-20261007-105032]] / [[Plan-20261007-111215]]）
    - 问题二（键盘）：核心把 .view-content 的 padding-bottom 撑成键盘高度 → 内容盒被压成 0。
      解法 2-A：手机端把 padding 归零，与核心 markdown / backlink / outgoing-link 视图同套路。
@@ -6747,7 +7176,7 @@ body:not(.is-phone) .ioto-project-note-modal {
      滚动容器、从不上报。解法 1-B：给滚动容器预留 --view-bottom-spacing 底部留白（静态兜底）。
    - 观感补偿：归零后把核心原本提供的 12px 内边距补回工具栏 / 滚动区两侧，保持原观感。
    - 4-A：卡片内嵌编辑器不吃主视图顶距（[[Research-20261007-113833]] / [[Plan-20261007-115120]]）。
-   ⚠️ 必须写在 glass/modern/simple/morandi/sage 五个皮肤段之后（源顺序赢同特异度规则）。
+   ⚠️ 必须写在 glass/modern/simple/morandi/sage/nebula 六个皮肤段之后（源顺序赢同特异度规则）。
    ============================================================ */
 
 /* 2-A：键盘弹出不再撑爆内容盒（实测 __body 0px → 241px）
@@ -8653,6 +9082,25 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 	--ioto-pq-motion: var(--ioto-tv-motion);
 }
 
+/* nebula：核心变量已由第 1 层接管为星云夜幕蓝色板，这里只做 --ioto-pq-* → nebula 令牌映射。
+   nebula 的 --text-faint 已过 AA（暗 5.15:1 / 浅 4.85:1），不需要 morandi 那样的弱文字提档 */
+.ioto-pq-view.is-nebula {
+	--ioto-pq-frame-gap: 12px;
+	--ioto-pq-pad: 14px;
+	--ioto-pq-pad-bottom: 14px;
+	--ioto-pq-panel: var(--ioto-tv-surface);
+	--ioto-pq-panel-border: 1px solid var(--ioto-tv-hairline);
+	--ioto-pq-panel-radius: var(--ioto-tv-radius);
+	--ioto-pq-separator: 1px solid var(--ioto-tv-hairline);
+	--ioto-pq-card: var(--ioto-tv-n-row);
+	--ioto-pq-card-border: 1px solid var(--ioto-tv-hairline);
+	--ioto-pq-card-radius: var(--ioto-tv-radius-row);
+	--ioto-pq-card-hover-border: var(--ioto-tv-n-border-strong);
+	--ioto-pq-chip-bg: var(--ioto-tv-n-band);
+	--ioto-pq-chip-border: 1px solid var(--ioto-tv-hairline);
+	--ioto-pq-motion: var(--ioto-tv-motion);
+}
+
 /* morandi 自带的 --text-faint 在暖白 / 深灰底上达不到 AA，计数与弱文字提到 muted 一档 */
 .ioto-pq-view.is-morandi .ioto-pq-quadrant__count,
 .ioto-pq-view.is-morandi .ioto-pq-sidebar__count,
@@ -8726,7 +9174,8 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 .is-phone .ioto-pq-view.is-modern,
 .is-phone .ioto-pq-view.is-simple,
 .is-phone .ioto-pq-view.is-morandi,
-.is-phone .ioto-pq-view.is-sage {
+.is-phone .ioto-pq-view.is-sage,
+.is-phone .ioto-pq-view.is-nebula {
 	--ioto-pq-frame-gap: 10px;
 	--ioto-pq-pad: 12px;
 	--ioto-pq-pad-bottom: 12px;
@@ -8926,7 +9375,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
    任务中心 · 跟随 TaskView 外观（[[Plan-20261116-183314]]）
    - 默认档（`tasksCenterAppearanceMode=default`）不挂任何 `is-*` 类，
      下面别名块的默认值逐项等于改造前的字面量 → 逐像素一致。
-   - 跟随档由 JS 在视图根挂 `is-glass / is-modern / is-simple / is-morandi / is-sage`
+   - 跟随档由 JS 在视图根挂 `is-glass / is-modern / is-simple / is-morandi / is-sage / is-nebula`
      （`card` 不挂类）。第 1 层已把 18 处外观根块选择器扩为
      `:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view)`，
      于是 `--ioto-tv-*` / 核心变量 / Aurora 层在这里白拿。
@@ -9215,6 +9664,41 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 	--ioto-tc-row-motion: 160ms;
 }
 
+/* ---------- nebula ---------- */
+.ioto-tasks-center-view.is-nebula {
+	--ioto-tc-pane-bg: var(--ioto-tv-surface);
+	--ioto-tc-pane-border: 1px solid var(--ioto-tv-hairline);
+	--ioto-tc-pane-radius: var(--ioto-tv-radius);
+
+	--ioto-tc-list-bg: transparent;
+
+	--ioto-tc-row-bg: var(--ioto-tv-n-row);
+	--ioto-tc-row-border: 1px solid var(--ioto-tv-n-hairline);
+	--ioto-tc-row-radius: var(--ioto-tv-radius-row);
+	--ioto-tc-row-pad-y: 14px;
+
+	--ioto-tc-group-bg: var(--ioto-tv-n-band);
+	--ioto-tc-group-btn-bg: var(--ioto-tv-n-band);
+
+	--ioto-tc-project-bg: var(--ioto-tv-surface);
+	--ioto-tc-project-border: 1px solid var(--ioto-tv-hairline);
+	--ioto-tc-project-radius: var(--ioto-tv-radius-row);
+
+	--ioto-tc-batch-bg: var(--ioto-tv-surface);
+	--ioto-tc-batch-border: 1px solid var(--ioto-tv-hairline);
+
+	--ioto-tc-button-bg: var(--interactive-accent);
+	--ioto-tc-button-border: 1px solid var(--background-modifier-border);
+	--ioto-tc-button-color: var(--text-on-accent);
+
+	--ioto-tc-tab-bg: var(--ioto-tv-surface);
+	--ioto-tc-tab-border: 1px solid var(--ioto-tv-hairline);
+
+	--ioto-tc-line-height: var(--ioto-tv-n-line);
+	--ioto-tc-letter-spacing: var(--ioto-tv-n-track);
+	--ioto-tc-row-motion: 180ms;
+}
+
 /* ---------- 无障碍兜底（不改第 1 层原规则） ---------- */
 @supports not (
 	(backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
@@ -9239,15 +9723,15 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage) {
+	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage, .is-nebula) {
 		--ioto-tc-row-motion: 0ms;
 	}
 
-	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage)
+	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage, .is-nebula)
 		.ioto-tasks-center__task-row,
-	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage)
+	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage, .is-nebula)
 		.ioto-tasks-center__project-item,
-	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage)
+	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage, .is-nebula)
 		.ioto-tasks-center__tab {
 		transition: none;
 	}

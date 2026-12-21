@@ -192,6 +192,7 @@ export function getTaskViewAppearanceStyleOptions(): Record<
 		card: t('settings.appearanceStyle.card'),
 		morandi: t('settings.appearanceStyle.morandi'),
 		sage: t('settings.appearanceStyle.sage'),
+		nebula: t('settings.appearanceStyle.nebula'),
 	};
 }
 
@@ -204,7 +205,8 @@ export function isTaskViewAppearanceStyle(
 		value === 'simple' ||
 		value === 'card' ||
 		value === 'morandi' ||
-		value === 'sage'
+		value === 'sage' ||
+		value === 'nebula'
 	);
 }
 

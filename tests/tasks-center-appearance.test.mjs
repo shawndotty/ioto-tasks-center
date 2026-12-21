@@ -35,8 +35,8 @@ const { updateTasksCenterAppearanceMode } = await jiti.import(
 
 const { DEFAULT_SETTINGS } = await jiti.import('../src/settings-types.ts');
 
-const STYLES = ['glass', 'modern', 'simple', 'card', 'morandi', 'sage'];
-const APPEARANCE_CLASSES = ['is-glass', 'is-modern', 'is-simple', 'is-morandi', 'is-sage'];
+const STYLES = ['glass', 'modern', 'simple', 'card', 'morandi', 'sage', 'nebula'];
+const APPEARANCE_CLASSES = ['is-glass', 'is-modern', 'is-simple', 'is-morandi', 'is-sage', 'is-nebula'];
 
 function createTarget() {
 	const classes = new Set();
@@ -65,7 +65,7 @@ function createHost(mode = 'default') {
 	};
 }
 
-test('default × 六档一律返回 null', () => {
+test('default × 七档一律返回 null', () => {
 	for (const style of STYLES) {
 		assert.equal(
 			resolveTasksCenterAppearanceStyle('default', style),
@@ -75,7 +75,7 @@ test('default × 六档一律返回 null', () => {
 	}
 });
 
-test('follow × 五档返回自身，follow + card 返回 null', () => {
+test('follow × 六档返回自身，follow + card 返回 null', () => {
 	for (const style of STYLES) {
 		const expected = style === 'card' ? null : style;
 		assert.equal(
@@ -98,9 +98,9 @@ test('applyTasksCenterAppearance：默认 / 跟随 + card 不挂类', () => {
 	}
 });
 
-test('applyTasksCenterAppearance：跟随 + 五档恰挂一个类且切换不残留', () => {
+test('applyTasksCenterAppearance：跟随 + 六档恰挂一个类且切换不残留', () => {
 	const target = createTarget();
-	for (const style of ['glass', 'modern', 'simple', 'morandi', 'sage']) {
+	for (const style of ['glass', 'modern', 'simple', 'morandi', 'sage', 'nebula']) {
 		applyTasksCenterAppearance(target, 'follow', style);
 		assert.deepEqual(target.active(), [`is-${style}`], `style=${style}`);
 	}
@@ -113,6 +113,12 @@ test('sage：守卫 / 归一化 / 跟随解析均接纳新档', () => {
 	assert.equal(isTaskViewAppearanceStyle('sage'), true);
 	assert.equal(normalizeTaskViewAppearanceStyle('sage'), 'sage');
 	assert.equal(resolveTasksCenterAppearanceStyle('follow', 'sage'), 'sage');
+});
+
+test('nebula：守卫 / 归一化 / 跟随解析均接纳新档', () => {
+	assert.equal(isTaskViewAppearanceStyle('nebula'), true);
+	assert.equal(normalizeTaskViewAppearanceStyle('nebula'), 'nebula');
+	assert.equal(resolveTasksCenterAppearanceStyle('follow', 'nebula'), 'nebula');
 });
 
 test('normalizeTasksCenterAppearanceMode：非法值回落 default', () => {

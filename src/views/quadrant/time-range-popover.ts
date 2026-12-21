@@ -11,7 +11,7 @@ import type { TaskTimeField } from '../../tasks-center/task-time-range';
 import { buildQuadrantTimeRangePanel } from '../../ui/quadrantTimeRangePanel';
 
 export interface QuadrantTimeRangePopoverOptions {
-	/** 定位与样式宿主 = 四象限视图内容区（继承 `--ioto-pq-*` 六档外观变量）。 */
+	/** 定位与样式宿主 = 四象限视图内容区（继承 `--ioto-pq-*` 七档外观变量）。 */
 	hostEl: HTMLElement;
 	anchorEl: HTMLElement;
 	field: TaskTimeField;
@@ -128,7 +128,7 @@ export class QuadrantTimeRangePopover {
 	 * 坐标相对视图内容区（`position: absolute`）：`.ioto-pq-view` 是
 	 * `container-type: inline-size`（建立包含块）且 `overflow: hidden`，
 	 * 挂到 body 的 fixed 浮层拿不到 `--ioto-pq-*` 外观变量；留在视图内既继承
-	 * 六档主题，夹取边界也与可视区一致。
+	 * 七档主题，夹取边界也与可视区一致。
 	 */
 	private positionAtAnchor(anchorEl: HTMLElement, hostEl: HTMLElement): void {
 		const popoverEl = this.containerEl;
