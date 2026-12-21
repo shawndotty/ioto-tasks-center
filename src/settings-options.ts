@@ -191,6 +191,7 @@ export function getTaskViewAppearanceStyleOptions(): Record<
 		simple: t('settings.appearanceStyle.simple'),
 		card: t('settings.appearanceStyle.card'),
 		morandi: t('settings.appearanceStyle.morandi'),
+		sage: t('settings.appearanceStyle.sage'),
 	};
 }
 
@@ -202,7 +203,8 @@ export function isTaskViewAppearanceStyle(
 		value === 'modern' ||
 		value === 'simple' ||
 		value === 'card' ||
-		value === 'morandi'
+		value === 'morandi' ||
+		value === 'sage'
 	);
 }
 

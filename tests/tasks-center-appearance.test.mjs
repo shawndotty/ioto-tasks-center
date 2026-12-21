@@ -21,14 +21,22 @@ const { normalizeTasksCenterAppearanceMode } = await jiti.import(
 	'../src/settings-normalizers.ts',
 );
 
+const { normalizeTaskViewAppearanceStyle } = await jiti.import(
+	'../src/settings-normalizers.ts',
+);
+
+const { isTaskViewAppearanceStyle } = await jiti.import(
+	'../src/settings-options.ts',
+);
+
 const { updateTasksCenterAppearanceMode } = await jiti.import(
 	'../src/settings-updaters.ts',
 );
 
 const { DEFAULT_SETTINGS } = await jiti.import('../src/settings-types.ts');
 
-const STYLES = ['glass', 'modern', 'simple', 'card', 'morandi'];
-const APPEARANCE_CLASSES = ['is-glass', 'is-modern', 'is-simple', 'is-morandi'];
+const STYLES = ['glass', 'modern', 'simple', 'card', 'morandi', 'sage'];
+const APPEARANCE_CLASSES = ['is-glass', 'is-modern', 'is-simple', 'is-morandi', 'is-sage'];
 
 function createTarget() {
 	const classes = new Set();
@@ -57,7 +65,7 @@ function createHost(mode = 'default') {
 	};
 }
 
-test('default × 五档一律返回 null', () => {
+test('default × 六档一律返回 null', () => {
 	for (const style of STYLES) {
 		assert.equal(
 			resolveTasksCenterAppearanceStyle('default', style),
@@ -67,7 +75,7 @@ test('default × 五档一律返回 null', () => {
 	}
 });
 
-test('follow × 四档返回自身，follow + card 返回 null', () => {
+test('follow × 五档返回自身，follow + card 返回 null', () => {
 	for (const style of STYLES) {
 		const expected = style === 'card' ? null : style;
 		assert.equal(
@@ -90,15 +98,21 @@ test('applyTasksCenterAppearance：默认 / 跟随 + card 不挂类', () => {
 	}
 });
 
-test('applyTasksCenterAppearance：跟随 + 四档恰挂一个类且切换不残留', () => {
+test('applyTasksCenterAppearance：跟随 + 五档恰挂一个类且切换不残留', () => {
 	const target = createTarget();
-	for (const style of ['glass', 'modern', 'simple', 'morandi']) {
+	for (const style of ['glass', 'modern', 'simple', 'morandi', 'sage']) {
 		applyTasksCenterAppearance(target, 'follow', style);
 		assert.deepEqual(target.active(), [`is-${style}`], `style=${style}`);
 	}
 
 	applyTasksCenterAppearance(target, 'default', 'glass');
 	assert.deepEqual(target.active(), []);
+});
+
+test('sage：守卫 / 归一化 / 跟随解析均接纳新档', () => {
+	assert.equal(isTaskViewAppearanceStyle('sage'), true);
+	assert.equal(normalizeTaskViewAppearanceStyle('sage'), 'sage');
+	assert.equal(resolveTasksCenterAppearanceStyle('follow', 'sage'), 'sage');
 });
 
 test('normalizeTasksCenterAppearanceMode：非法值回落 default', () => {

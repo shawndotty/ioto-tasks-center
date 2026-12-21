@@ -63,13 +63,15 @@ export type TaskLinkBadgeBackgroundMode = 'multicolor' | 'monochrome';
  * - `simple`：简洁（白卡 + 浅灰表头带 + 发丝分隔线 + 药丸按钮，最克制）
  * - `card`：经典扁平卡片（有边框 + 左侧实心强调线，最克制）
  * - `morandi`：莫兰迪（护眼）（自带低饱和暖色板 + 宽行高 / 大字距 / 无眩光，无障碍优先）
+ * - `sage`：鼠尾草（清绿）（自带低饱和绿色板 + 白卡发丝线 + 深绿主操作色，浅/暗双模式）
  */
 export type TaskViewAppearanceStyle =
 	| 'glass'
 	| 'modern'
 	| 'simple'
 	| 'card'
-	| 'morandi';
+	| 'morandi'
+	| 'sage';
 
 /**
  * 任务中心外观模式（[[Plan-20261116-183314]] §3.2）：

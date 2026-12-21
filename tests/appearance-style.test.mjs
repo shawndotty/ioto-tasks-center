@@ -7,7 +7,7 @@ const { applyAppearanceStyleClasses } = await jiti.import(
 	'../src/views/appearance-style.ts',
 );
 
-const APPEARANCE_CLASSES = ['is-glass', 'is-modern', 'is-simple', 'is-morandi'];
+const APPEARANCE_CLASSES = ['is-glass', 'is-modern', 'is-simple', 'is-morandi', 'is-sage'];
 
 function createTarget() {
 	const classes = new Set();
@@ -23,12 +23,13 @@ function createTarget() {
 	};
 }
 
-test('四档风格各挂且只挂一个对应的类', () => {
+test('五档风格各挂且只挂一个对应的类', () => {
 	const expected = new Map([
 		['glass', 'is-glass'],
 		['modern', 'is-modern'],
 		['simple', 'is-simple'],
 		['morandi', 'is-morandi'],
+		['sage', 'is-sage'],
 	]);
 	for (const [style, cls] of expected) {
 		const target = createTarget();
@@ -56,7 +57,7 @@ test('连续切换不残留旧类', () => {
 
 test('互斥不变量：任一时刻至多一个风格类', () => {
 	const target = createTarget();
-	const sequence = ['glass', 'modern', 'simple', 'card', 'morandi', 'modern'];
+	const sequence = ['glass', 'modern', 'simple', 'card', 'morandi', 'sage', 'modern'];
 	for (const style of sequence) {
 		applyAppearanceStyleClasses(target, style);
 		assert.ok(
