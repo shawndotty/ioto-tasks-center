@@ -1,6 +1,6 @@
 import { t } from '../../lang/helpter';
 import { setIcon } from 'obsidian';
-import { placeCaretByPoint } from './click-caret';
+import { applyCaretPoint } from './click-caret';
 import type { EditCaretPoint } from './render-note-types';
 import type { TaskViewHost } from './task-view-host';
 import { hasLiveEditor, isCardEditing } from './task-view-editing-state';
@@ -46,7 +46,7 @@ export async function enterZoom(
 				'.ioto-task-view__card-editor',
 			) ?? cardEl;
 		if (hostEl) {
-			placeCaretByPoint(view.editingHandle, hostEl, point);
+			applyCaretPoint(view.editingHandle, hostEl, point);
 		}
 	}
 	if (view.editingLine !== line) {
@@ -227,7 +227,7 @@ export function focusZoomEditor(
 					'.ioto-task-view__card-editor',
 				) ?? cardEl;
 			if (hostEl) {
-				placeCaretByPoint(view.editingHandle, hostEl, point);
+				applyCaretPoint(view.editingHandle, hostEl, point);
 			}
 		}
 		return;

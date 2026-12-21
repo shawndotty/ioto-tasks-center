@@ -16,7 +16,7 @@ import {
 	commitTaskLineAction,
 	type CommitOutcome,
 } from './commit-task-line';
-import { placeCaretByPoint } from './click-caret';
+import { applyCaretPoint } from './click-caret';
 import { mountEmbeddedEditor } from './embedded-editor';
 import type { EmbeddedEditorHandle } from './embedded-editor';
 import {
@@ -147,9 +147,10 @@ export async function beginContinuationEdit(
 	view.continuationHandle = handle;
 	view.applySelection(line); // 卡片高亮 + 清掉旧选中
 	handle.focus();
-	// Shift 点击点：挂载 + focus 之后按相对点定位；失败保留挂载默认末尾落点。
+	// Shift 点击点：挂载 + focus 之后应用（逻辑偏移优先、px 兜底）；
+	// 失败保留挂载默认末尾落点（[[Plan-20261221-220922]] §3.4）。
 	if (point) {
-		placeCaretByPoint(handle, hostEl, point);
+		applyCaretPoint(handle, hostEl, point);
 	}
 }
 

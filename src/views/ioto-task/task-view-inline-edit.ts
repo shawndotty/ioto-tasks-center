@@ -10,7 +10,7 @@ import {
 import { applySearchHighlight } from '../../tasks-center/search-highlight';
 import { normalizeQueryTokens } from './task-query-filter';
 import { commitTaskText } from './commit-task-line';
-import { placeCaretByPoint } from './click-caret';
+import { applyCaretPoint } from './click-caret';
 import { mountEmbeddedEditor } from './embedded-editor';
 import { getSectionStateKey, renderCardActions } from './render-note';
 import type { EditCaretPoint } from './render-note-types';
@@ -163,11 +163,12 @@ export async function beginEdit(
 	// 焦点给编辑器（`applySelection` 刚把焦点放在卡片上）
 	handle.focus();
 	// 模板 `%%Cursor%%`：挂载后默认落末尾，这里覆盖到指定偏移（clamp 在 handle 内）。
-	// Shift 点击点次之（模板偏移优先）；`placeCaretByPoint` 失败则保留挂载默认落点。
+	// Shift 点击点次之（模板偏移优先）：逻辑 `sourceOffset` 优先、px 兜底；
+	// `applyCaretPoint` 失败则保留挂载默认落点（[[Plan-20261221-220922]] §3.4）。
 	if (typeof caretOffset === 'number') {
 		handle.setCursor(caretOffset);
 	} else if (point) {
-		placeCaretByPoint(handle, hostEl, point);
+		applyCaretPoint(handle, hostEl, point);
 	}
 
 	// 方案 A1（[[Discuss-20261008-164745]] §三）：把「滚入目标卡」推迟到下一帧。

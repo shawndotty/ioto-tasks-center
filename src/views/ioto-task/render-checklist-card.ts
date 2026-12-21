@@ -32,7 +32,7 @@ import {
 	type CardVisibilityContext,
 } from './task-query-filter';
 import { applySearchHighlight } from '../../tasks-center/search-highlight';
-import { pointFromEvent } from './click-caret';
+import { captureClickCaret } from './click-caret';
 import {
 	CONTINUATION_COLLAPSED_CLASS,
 	CONTINUATION_SUMMARY_CLASS,
@@ -341,16 +341,17 @@ export function renderChecklistGroup(options: {
 			// 点它进**续行编辑器**，而不是「选中该卡 / 再点进标题编辑」。
 			if (target.closest('.ioto-task-view__card-continuation')) {
 				if (editing.enabled) {
-					// Shift+单击：进续写编辑并把光标放到点击处（[[Plan-20261221-214409]] §四 M3）
+					// Shift+单击：进续写编辑并把光标放到点击处（[[Plan-20261221-214409]] §四 M3；
+					// 逻辑偏移优先 [[Plan-20261221-220922]] §3.4）。源文本与编辑器 initialValue 同源。
+					const mdEl =
+						target.closest<HTMLElement>('.ioto-task-view__md') ??
+						target.closest<HTMLElement>(
+							'.ioto-task-view__card-continuation',
+						) ??
+						cardEl;
+					const sourceText = continuationMarkdown.get(item.line) ?? '';
 					const point = event.shiftKey
-						? pointFromEvent(
-								target.closest<HTMLElement>('.ioto-task-view__md') ??
-									target.closest<HTMLElement>(
-										'.ioto-task-view__card-continuation',
-									) ??
-									cardEl,
-								event,
-							)
+						? captureClickCaret(mdEl, event, { sourceText })
 						: null;
 					editing.beginContinuationEdit(item.line, point);
 				}
@@ -359,15 +360,15 @@ export function renderChecklistGroup(options: {
 			// 方案 A（[[Discuss-20261008-173935]]）：放大态 = 单卡编辑面。点击卡片空白 /
 			// 正文区一律聚焦内嵌编辑器，不走「未选中 → 先选中」两段式、也不回落选中态。
 			if (editing.zoomLine === item.line) {
-				// Shift+单击：聚焦编辑器并把光标放到点击处（[[Plan-20261221-214409]] §四 M3）
-				const point = event.shiftKey
-					? pointFromEvent(
-							target.closest<HTMLElement>(
-								'.ioto-task-view__card-text',
-							) ?? cardEl,
-							event,
-						)
-					: null;
+				// Shift+单击：聚焦编辑器并把光标放到点击处（[[Plan-20261221-214409]] §四 M3；
+				// 逻辑偏移优先 [[Plan-20261221-220922]] §3.4）
+				const textEl = target.closest<HTMLElement>(
+					'.ioto-task-view__card-text',
+				);
+				const point =
+					event.shiftKey && textEl
+						? captureClickCaret(textEl, event, { sourceText: item.text })
+						: null;
 				editing.focusZoomEditor?.(item.line, point);
 				return;
 			}
@@ -444,7 +445,7 @@ export function renderChecklistGroup(options: {
 			if (!textEl) {
 				return;
 			}
-			const point = pointFromEvent(textEl, event);
+			const point = captureClickCaret(textEl, event, { sourceText: item.text });
 			event.preventDefault();
 			event.stopPropagation();
 			editing.beginEdit(item.line, null, point);

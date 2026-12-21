@@ -332,6 +332,67 @@ function stripBlockPrefix(
 	return { start, end, skipLine: false, heading };
 }
 
+interface DecodedEntity {
+	length: number;
+	char: string;
+}
+
+/**
+ * 解析源码 `index` 处的 HTML 实体：返回 `undefined` = 看起来不是实体（按字面量），
+ * `null` = 是实体但不认识（映射返回 `null` 走回退），否则给出源码长度与解码字符。
+ */
+function decodeHtmlEntityAt(
+	source: string,
+	index: number,
+	end: number,
+): DecodedEntity | null | undefined {
+	if (source.charAt(index) !== '&') {
+		return undefined;
+	}
+	const semi = source.indexOf(';', index + 1);
+	if (semi < 0 || semi >= end || semi - index > 12) {
+		return undefined;
+	}
+	const body = source.slice(index + 1, semi);
+	if (!/^(?:[A-Za-z][A-Za-z0-9]{1,10}|#\d{1,7}|#x[0-9A-Fa-f]{1,6})$/.test(body)) {
+		return undefined;
+	}
+	const length = semi - index + 1;
+	switch (body) {
+		case 'amp':
+			return { length, char: '&' };
+		case 'lt':
+			return { length, char: '<' };
+		case 'gt':
+			return { length, char: '>' };
+		case 'quot':
+			return { length, char: '"' };
+		case 'apos':
+			return { length, char: "'" };
+		case 'nbsp':
+			return { length, char: '\u00a0' };
+		default:
+			break;
+	}
+	let codePoint: number | null = null;
+	if (/^#x[0-9A-Fa-f]+$/.test(body)) {
+		codePoint = Number.parseInt(body.slice(2), 16);
+	} else if (/^#\d+$/.test(body)) {
+		codePoint = Number.parseInt(body.slice(1), 10);
+	}
+	if (codePoint === null || !Number.isFinite(codePoint)) {
+		return null;
+	}
+	if (codePoint < 0 || codePoint > 0x10ffff) {
+		return null;
+	}
+	try {
+		return { length, char: String.fromCodePoint(codePoint) };
+	} catch {
+		return null;
+	}
+}
+
 function scanInlineRange(
 	source: string,
 	start: number,
@@ -347,9 +408,10 @@ function scanInlineRange(
 	const at = (idx: number): string => source.charAt(start + idx);
 	const hidden = new Array<boolean>(len).fill(false);
 	const open: Delimiter[] = [];
+	const entities = new Map<number, DecodedEntity>();
 
-	// 第一遍：标记不可见语法（强调 / 行内代码 / 转义），并记录最早的复杂结构位置
-	// （只看点击前缀之前的部分：目标前缀之后的复杂结构不影响结果）。
+	// 第一遍：标记不可见语法（强调 / 高亮 / 注释 / 行内代码 / 转义 / wikilink / 实体），
+	// 并记录最早的复杂结构位置（只看点击前缀之前的部分：目标前缀之后的复杂结构不影响结果）。
 	let complexAt: number | null = null;
 	let i = 0;
 	while (i < len) {
@@ -402,6 +464,33 @@ function scanInlineRange(
 			complexAt = i;
 			break;
 		}
+		if (ch === '%' && at(i + 1) === '%') {
+			const close = source.indexOf('%%', start + i + 2);
+			if (close >= 0 && close + 1 < end) {
+				const closeIdx = close - start;
+				for (let k = i; k <= closeIdx + 1; k += 1) {
+					hidden[k] = true;
+				}
+				i = closeIdx + 2;
+				continue;
+			}
+			i += 2;
+			continue;
+		}
+		if (ch === '&') {
+			const entity = decodeHtmlEntityAt(source, start + i, end);
+			if (entity === null) {
+				complexAt = i;
+				break;
+			}
+			if (entity !== undefined) {
+				entities.set(i, entity);
+				i += entity.length;
+				continue;
+			}
+			i += 1;
+			continue;
+		}
 		if (ch === '|') {
 			complexAt = i;
 			break;
@@ -416,9 +505,31 @@ function scanInlineRange(
 			continue;
 		}
 		if (ch === '[') {
-			if (at(i + 1) === '[' || at(i + 1) === '!') {
+			if (at(i + 1) === '!') {
 				complexAt = i;
 				break;
+			}
+			if (at(i + 1) === '[') {
+				const closeAbs = source.indexOf(']]', start + i + 2);
+				if (closeAbs < 0 || closeAbs + 1 >= end) {
+					complexAt = i;
+					break;
+				}
+				const closeIdx = closeAbs - start;
+				const pipeAbs = source.indexOf('|', start + i + 2);
+				if (pipeAbs >= 0 && pipeAbs < closeAbs) {
+					const pipeIdx = pipeAbs - start;
+					for (let k = i; k <= pipeIdx; k += 1) {
+						hidden[k] = true;
+					}
+				} else {
+					hidden[i] = true;
+					hidden[i + 1] = true;
+				}
+				hidden[closeIdx] = true;
+				hidden[closeIdx + 1] = true;
+				i = closeIdx + 2;
+				continue;
 			}
 			const close = findClosingBracket(source, start + i, end);
 			if (close >= 0) {
@@ -431,12 +542,16 @@ function scanInlineRange(
 			i += 1;
 			continue;
 		}
-		if (ch === '*' || ch === '_' || ch === '~') {
+		if (ch === '*' || ch === '_' || ch === '~' || ch === '=') {
 			let run = 1;
 			while (i + run < len && at(i + run) === ch) {
 				run += 1;
 			}
 			if (ch === '~' && run < 2) {
+				i += run;
+				continue;
+			}
+			if (ch === '=' && run !== 2) {
 				i += run;
 				continue;
 			}
@@ -492,6 +607,18 @@ function scanInlineRange(
 	let cursor = visible;
 	const limit = complexAt === null ? len : complexAt;
 	for (let k = 0; k < limit; k += 1) {
+		const entity = entities.get(k);
+		if (entity) {
+			if (renderedText.charAt(cursor) !== entity.char) {
+				return { kind: 'null' };
+			}
+			cursor += 1;
+			if (cursor === renderedOffset) {
+				return { kind: 'done', offset: start + k + entity.length };
+			}
+			k += entity.length - 1;
+			continue;
+		}
 		if (hidden[k] === true) {
 			continue;
 		}
@@ -575,6 +702,490 @@ export function mapRenderedPrefixToSource(
 	return null;
 }
 
+// ---------------------------------------------------------------------------
+// 预览 DOM 快照与同源前缀计数（[[Plan-20261221-220922]] §3.2 #1）
+// ---------------------------------------------------------------------------
+
+/** 最小树节点接口：真实 DOM Node 天然满足；单测可喂普通对象。 */
+export interface CaretSnapshotNode {
+	nodeType: number;
+	tagName?: string;
+	textContent?: string | null;
+	childNodes?: ArrayLike<CaretSnapshotNode>;
+}
+
+const SNAPSHOT_BLOCK_TAGS = new Set([
+	'P',
+	'DIV',
+	'LI',
+	'H1',
+	'H2',
+	'H3',
+	'H4',
+	'H5',
+	'H6',
+	'BLOCKQUOTE',
+	'PRE',
+	'UL',
+	'OL',
+	'TABLE',
+	'TR',
+	'TD',
+	'TH',
+	'SECTION',
+	'ARTICLE',
+	'HR',
+]);
+
+interface SnapshotState {
+	parts: string[];
+	length: number;
+	started: boolean;
+	pendingBreak: boolean;
+	target: CaretSnapshotNode | null;
+	targetOffset: number;
+	found: boolean;
+	prefix: number | null;
+}
+
+function snapshotFlushBreak(state: SnapshotState): void {
+	if (!state.pendingBreak) {
+		return;
+	}
+	state.pendingBreak = false;
+	if (!state.started) {
+		return;
+	}
+	const last = state.parts.length
+		? (state.parts[state.parts.length - 1] ?? '')
+		: '';
+	if (last.endsWith('\n')) {
+		return;
+	}
+	state.parts.push('\n');
+	state.length += 1;
+}
+
+function snapshotAppend(state: SnapshotState, text: string): void {
+	if (text.length === 0) {
+		return;
+	}
+	snapshotFlushBreak(state);
+	state.parts.push(text);
+	state.length += text.length;
+	state.started = true;
+}
+
+function snapshotMarkBreak(state: SnapshotState): void {
+	if (state.started) {
+		state.pendingBreak = true;
+	}
+}
+
+function walkSnapshotNode(node: CaretSnapshotNode, state: SnapshotState): void {
+	const type = node.nodeType;
+	const tag = typeof node.tagName === 'string' ? node.tagName.toUpperCase() : '';
+	const isText = type === 3;
+	const isElement = type === 1 || tag !== '';
+	if (isText) {
+		const text = node.textContent ?? '';
+		if (state.target === node && !state.found) {
+			snapshotFlushBreak(state);
+			const offset = Math.max(0, Math.min(state.targetOffset, text.length));
+			state.prefix = state.length + offset;
+			state.found = true;
+		}
+		snapshotAppend(state, text);
+		return;
+	}
+	if (tag === 'BR') {
+		if (state.target === node && !state.found) {
+			snapshotFlushBreak(state);
+			state.prefix = state.length;
+			state.found = true;
+		}
+		snapshotFlushBreak(state);
+		if (state.started) {
+			state.parts.push('\n');
+			state.length += 1;
+		}
+		state.pendingBreak = false;
+		return;
+	}
+	const isBlock = isElement && SNAPSHOT_BLOCK_TAGS.has(tag);
+	if (isBlock) {
+		snapshotMarkBreak(state);
+	}
+	const children = node.childNodes;
+	const isTargetEl =
+		state.target === node && !isText && !state.found && state.target !== null;
+	const targetOffset = state.targetOffset;
+	if (children && children.length > 0) {
+		for (let i = 0; i < children.length; i += 1) {
+			if (isTargetEl && !state.found && i === targetOffset) {
+				snapshotFlushBreak(state);
+				state.prefix = state.length;
+				state.found = true;
+			}
+			const child = children[i];
+			if (child) {
+				walkSnapshotNode(child, state);
+			}
+		}
+		if (isTargetEl && !state.found && targetOffset >= children.length) {
+			snapshotFlushBreak(state);
+			state.prefix = state.length;
+			state.found = true;
+		}
+	} else if (isTargetEl && !state.found) {
+		snapshotFlushBreak(state);
+		state.prefix = state.length;
+		state.found = true;
+	}
+	if (isBlock) {
+		snapshotMarkBreak(state);
+	}
+}
+
+function buildSnapshot(
+	root: CaretSnapshotNode,
+	target: CaretSnapshotNode | null,
+	targetOffset: number,
+): { text: string; prefix: number | null } {
+	const state: SnapshotState = {
+		parts: [],
+		length: 0,
+		started: false,
+		pendingBreak: false,
+		target,
+		targetOffset,
+		found: false,
+		prefix: null,
+	};
+	walkSnapshotNode(root, state);
+	return { text: state.parts.join(''), prefix: state.found ? state.prefix : null };
+}
+
+/** 生成渲染文本快照：文本节点原样、`<br>` → `\n`、块级元素边界插入 `\n`。 */
+export function renderedTextFromTree(root: CaretSnapshotNode): string {
+	return buildSnapshot(root, null, 0).text;
+}
+
+/** 从同一棵树、同一套 walk 计数，算目标 (node, offset) 在快照中的前缀字符数。 */
+export function renderedPrefixFromTree(
+	root: CaretSnapshotNode,
+	target: CaretSnapshotNode,
+	targetOffset: number,
+): number | null {
+	if (!target || !Number.isFinite(targetOffset)) {
+		return null;
+	}
+	return buildSnapshot(root, target, Math.max(0, Math.trunc(targetOffset)))
+		.prefix;
+}
+
+/** 真实 DOM 薄封装：与 `renderedTextFromTree` 共用同一规则。 */
+export function snapshotRenderedText(root: Node): string {
+	try {
+		if (!root) {
+			return '';
+		}
+		return renderedTextFromTree(root);
+	} catch {
+		return '';
+	}
+}
+
+/** 真实 DOM 薄封装：从同一棵树算目标 (node, offset) 的前缀字符数。 */
+export function renderedPrefixOffset(
+	root: Node,
+	target: Node,
+	targetOffset: number,
+): number | null {
+	try {
+		if (!root || !target) {
+			return null;
+		}
+		return renderedPrefixFromTree(root, target, targetOffset);
+	} catch {
+		return null;
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 映射失败回退阶梯：字符 → 词锚点 → 行首（[[Plan-20261221-220922]] §3.2 #3）
+// ---------------------------------------------------------------------------
+
+interface RenderedLineLocation {
+	lineStart: number;
+	lineEnd: number;
+	blockStart: number;
+	blockEnd: number;
+}
+
+/** 宽松估算一行源码的可见字符数（仅用于回退定位行，不要求与渲染文本逐字一致）。 */
+function countVisibleCharsInLine(
+	source: string,
+	start: number,
+	end: number,
+): number {
+	let count = 0;
+	let i = start;
+	while (i < end) {
+		const ch = source.charAt(i);
+		if (ch === '\\' && i + 1 < end && isAsciiPunctuation(source.charAt(i + 1))) {
+			count += 1;
+			i += 2;
+			continue;
+		}
+		if (ch === '%' && source.charAt(i + 1) === '%') {
+			const close = source.indexOf('%%', i + 2);
+			if (close >= 0 && close + 1 < end) {
+				i = close + 2;
+				continue;
+			}
+			count += 2;
+			i += 2;
+			continue;
+		}
+		if (ch === '`') {
+			let run = 1;
+			while (i + run < end && source.charAt(i + run) === '`') {
+				run += 1;
+			}
+			let j = i + run;
+			let close = -1;
+			while (j < end) {
+				if (source.charAt(j) === '`') {
+					let r = 1;
+					while (j + r < end && source.charAt(j + r) === '`') {
+						r += 1;
+					}
+					if (r === run) {
+						close = j;
+						break;
+					}
+					j += r;
+				} else {
+					j += 1;
+				}
+			}
+			if (close >= 0) {
+				count += close - (i + run);
+				i = close + run;
+				continue;
+			}
+			count += run;
+			i += run;
+			continue;
+		}
+		if (ch === '<') {
+			const next = source.charAt(i + 1);
+			if (next !== '' && /[A-Za-z/!]/.test(next)) {
+				const close = source.indexOf('>', i + 1);
+				if (close >= 0 && close < end) {
+					i = close + 1;
+					continue;
+				}
+			}
+			count += 1;
+			i += 1;
+			continue;
+		}
+		if (ch === '&') {
+			const entity = decodeHtmlEntityAt(source, i, end);
+			if (entity) {
+				count += 1;
+				i += entity.length;
+				continue;
+			}
+			count += 1;
+			i += 1;
+			continue;
+		}
+		if (ch === '[' && source.charAt(i + 1) === '[') {
+			const close = source.indexOf(']]', i + 2);
+			if (close >= 0 && close + 1 < end) {
+				const content = source.slice(i + 2, close);
+				const pipe = content.indexOf('|');
+				count += pipe >= 0 ? content.length - pipe - 1 : content.length;
+				i = close + 2;
+				continue;
+			}
+		}
+		if (ch === '*' || ch === '_' || ch === '~' || ch === '=') {
+			let run = 1;
+			while (i + run < end && source.charAt(i + run) === ch) {
+				run += 1;
+			}
+			if (ch === '=' && run !== 2) {
+				count += run;
+				i += run;
+				continue;
+			}
+			if (ch === '~' && run < 2) {
+				count += run;
+				i += run;
+				continue;
+			}
+			i += run;
+			continue;
+		}
+		count += 1;
+		i += 1;
+	}
+	return count;
+}
+
+function locateLineForRenderedOffset(
+	sourceMarkdown: string,
+	renderedText: string,
+	renderedOffset: number,
+): RenderedLineLocation | null {
+	if (!Number.isFinite(renderedOffset) || !Number.isInteger(renderedOffset)) {
+		return null;
+	}
+	if (renderedOffset < 0 || renderedOffset > renderedText.length) {
+		return null;
+	}
+	const lines = splitLineRanges(sourceMarkdown);
+	let visible = 0;
+	for (let li = 0; li < lines.length; li += 1) {
+		const line = lines[li];
+		if (!line) {
+			continue;
+		}
+		const block = stripBlockPrefix(sourceMarkdown, line.start, line.end);
+		if (!block) {
+			return null;
+		}
+		if (!block.skipLine) {
+			const count = countVisibleCharsInLine(
+				sourceMarkdown,
+				block.start,
+				block.end,
+			);
+			const startVis = visible;
+			const endVis = visible + count;
+			if (renderedOffset >= startVis && renderedOffset <= endVis) {
+				return {
+					lineStart: line.start,
+					lineEnd: line.end,
+					blockStart: block.start,
+					blockEnd: block.end,
+				};
+			}
+			visible = endVis;
+		}
+		if (li < lines.length - 1 && renderedText.charAt(visible) === '\n') {
+			visible += 1;
+		}
+	}
+	return null;
+}
+
+/** 在渲染文本点击位置周围取一个词，在源码对应行里找唯一 / 最后一次出现。 */
+export function wordAnchorSourceOffset(
+	sourceMarkdown: string,
+	renderedText: string,
+	renderedOffset: number,
+): number | null {
+	if (!Number.isFinite(renderedOffset) || !Number.isInteger(renderedOffset)) {
+		return null;
+	}
+	if (renderedOffset < 0 || renderedOffset > renderedText.length) {
+		return null;
+	}
+	const isWordChar = (ch: string): boolean =>
+		ch !== '' && /[\p{L}\p{N}_]/u.test(ch);
+	let left = renderedOffset;
+	let leftCount = 0;
+	while (left > 0 && leftCount < 4 && isWordChar(renderedText.charAt(left - 1))) {
+		left -= 1;
+		leftCount += 1;
+	}
+	let right = renderedOffset;
+	let rightCount = 0;
+	while (
+		right < renderedText.length &&
+		rightCount < 4 &&
+		isWordChar(renderedText.charAt(right))
+	) {
+		right += 1;
+		rightCount += 1;
+	}
+	const word = renderedText.slice(left, right);
+	if (word.length < 2) {
+		return null;
+	}
+	const location = locateLineForRenderedOffset(
+		sourceMarkdown,
+		renderedText,
+		renderedOffset,
+	);
+	if (!location) {
+		return null;
+	}
+	let last = -1;
+	let index = sourceMarkdown.indexOf(word, location.blockStart);
+	while (index >= 0 && index + word.length <= location.blockEnd) {
+		last = index;
+		index = sourceMarkdown.indexOf(word, index + 1);
+	}
+	if (last < 0) {
+		return null;
+	}
+	const within = renderedOffset - left;
+	return last + Math.min(Math.max(within, 0), word.length);
+}
+
+/** 行 / 块级回退：找到渲染前缀所在源码行的行首（跳过块前缀后）偏移。 */
+export function lineStartFallbackOffset(
+	sourceMarkdown: string,
+	renderedText: string,
+	renderedOffset: number,
+): number | null {
+	const location = locateLineForRenderedOffset(
+		sourceMarkdown,
+		renderedText,
+		renderedOffset,
+	);
+	return location ? location.blockStart : null;
+}
+
+/** 统一回退阶梯：字符映射 → 词锚点 → 行首；返回 `{ offset, level }`。 */
+export function resolveCaretOffsetInSource(
+	sourceMarkdown: string,
+	renderedText: string,
+	renderedOffset: number,
+): { offset: number; level: 'char' | 'word' | 'line' } | null {
+	const charOffset = mapRenderedPrefixToSource(
+		sourceMarkdown,
+		renderedText,
+		renderedOffset,
+	);
+	if (charOffset !== null) {
+		return { offset: charOffset, level: 'char' };
+	}
+	const wordOffset = wordAnchorSourceOffset(
+		sourceMarkdown,
+		renderedText,
+		renderedOffset,
+	);
+	if (wordOffset !== null) {
+		return { offset: wordOffset, level: 'word' };
+	}
+	const lineOffset = lineStartFallbackOffset(
+		sourceMarkdown,
+		renderedText,
+		renderedOffset,
+	);
+	if (lineOffset !== null) {
+		return { offset: lineOffset, level: 'line' };
+	}
+	return null;
+}
+
 /**
  * `initialValue`（= Section 正文各行的 `\n` 拼接）中，文件行 `targetLine` 的起始偏移。
  * `sectionStartLine` 是标题行（0 基）；正文首行 = `sectionStartLine + 1`。
@@ -646,6 +1257,105 @@ export function caretOffsetFromPoint(
 		return null;
 	} catch {
 		return null;
+	}
+}
+
+/**
+ * 点击时捕获落点：像素几何 + caret-from-point 换算出的逻辑源码偏移（卡片标题 /
+ * 续写区 / 放大态共用）。同步完成，任何环节失败都静默降级为只含 `{dx,dy}` 的
+ * 基础落点（由 `placeCaretByPoint` 兜底）。
+ */
+export function captureClickCaret(
+	contentEl: Element | null | undefined,
+	event: MouseEvent,
+	options?: {
+		/** 编辑器 initialValue 的源文本（标题 item.text / 续写 dedent 后 Markdown）；缺省不做源码映射 */
+		sourceText?: string;
+		extra?: Partial<
+			Pick<
+				EditCaretPoint,
+				'srcStartLine' | 'srcEndLine' | 'renderedOffset' | 'renderedText'
+			>
+		>;
+		/** 可注入 Document，便于单测；缺省 contentEl.ownerDocument */
+		doc?: Document | null;
+	},
+): EditCaretPoint | null {
+	if (!contentEl) {
+		return null;
+	}
+	const base = pointFromEvent(contentEl, event, options?.extra);
+	if (!base) {
+		return null;
+	}
+	try {
+		const doc = options?.doc ?? contentEl.ownerDocument ?? null;
+		const hit = caretOffsetFromPoint(event.clientX, event.clientY, doc);
+		if (!hit) {
+			return base;
+		}
+		if (!contentEl.contains(hit.node)) {
+			return base;
+		}
+		const renderedText = snapshotRenderedText(contentEl);
+		const renderedOffset = renderedPrefixOffset(
+			contentEl,
+			hit.node,
+			hit.offset,
+		);
+		if (renderedOffset === null) {
+			return base;
+		}
+		const point: EditCaretPoint = { ...base, renderedText, renderedOffset };
+		if (typeof options?.sourceText === 'string') {
+			const resolved = resolveCaretOffsetInSource(
+				options.sourceText,
+				renderedText,
+				renderedOffset,
+			);
+			if (resolved) {
+				point.sourceOffset = resolved.offset;
+				if (resolved.level === 'line') {
+					point.blockOffset = resolved.offset;
+				}
+			}
+		}
+		return point;
+	} catch {
+		return base;
+	}
+}
+
+/**
+ * 挂载后应用落点：`sourceOffset` 优先（直接 `setCursor`）→ `placeCaretByPoint`
+ * 像素兜底。成功返回 `true`；缺 handle / point 返回 `false`。
+ */
+export function applyCaretPoint(
+	handle: EmbeddedEditorHandle | null | undefined,
+	hostEl: Element | null | undefined,
+	point: EditCaretPoint | null | undefined,
+	options?: { scrollIntoView?: boolean },
+): boolean {
+	if (!handle || !point) {
+		return false;
+	}
+	try {
+		if (
+			typeof point.sourceOffset === 'number' &&
+			Number.isFinite(point.sourceOffset)
+		) {
+			if (options?.scrollIntoView === undefined) {
+				handle.setCursor(point.sourceOffset);
+			} else {
+				handle.setCursor(point.sourceOffset, {
+					scrollIntoView: options.scrollIntoView,
+				});
+			}
+			return true;
+		}
+		return placeCaretByPoint(handle, hostEl, point);
+	} catch {
+		return false;
 	}
 }
 

@@ -12,18 +12,25 @@ import type { PaneType } from 'obsidian';
 
 /**
  * Shift 进编辑时捕获的点击落点（在预览 DOM 仍存活时、首个 await 之前算好）。
- * 见 `click-caret.ts` 与 [[Plan-20261221-214409]] §3.1。
+ * 见 `click-caret.ts` 与 [[Plan-20261221-214409]] §3.1、[[Plan-20261221-220922]] §3.1。
  */
 export interface EditCaretPoint {
-	/** 相对命中内容块「内容盒」左上角的偏移（px） */
+	/**
+	 * 首选：点击时在预览 DOM 里换算出的编辑器源码字符偏移（相对该编辑器的
+	 * `initialValue`）；有值则挂载后直接 `handle.setCursor(sourceOffset)`。
+	 */
+	sourceOffset?: number;
+	/** 行 / 块级回退偏移（相对 `initialValue`）；仅作调试 / 中间回退记录 */
+	blockOffset?: number;
+	/** 兜底：相对命中内容块「内容盒」左上角的偏移（px） */
 	dx: number;
 	dy: number;
 	/** Section 正文：命中的 .md 块真实文件行号区间（0 基，含端点） */
 	srcStartLine?: number;
 	srcEndLine?: number;
-	/** Section 正文：点击处在该块渲染文本中的前缀字符数 */
+	/** 点击处在该块渲染文本快照中的前缀字符数（与 renderedText 同一序列） */
 	renderedOffset?: number;
-	/** Section 正文：点击时该 .md 块的渲染文本快照（字符级映射用） */
+	/** 点击时该 .md 块的渲染文本快照（由 DOM walk 生成） */
 	renderedText?: string;
 }
 

@@ -32,7 +32,12 @@ import {
 	type CardVisibilityInput,
 } from './task-query-filter';
 import { renderChecklistGroup, renderMarkdownChunk } from './render-checklist-card';
-import { caretOffsetFromPoint, pointFromEvent } from './click-caret';
+import {
+	caretOffsetFromPoint,
+	pointFromEvent,
+	renderedPrefixOffset,
+	snapshotRenderedText,
+} from './click-caret';
 import type {
 	EditCaretPoint,
 	TaskCardDrag,
@@ -728,7 +733,8 @@ function captureSectionBodyPoint(
 	};
 	const srcStartLine = parseLine(mdEl.dataset.srcStartLine);
 	const srcEndLine = parseLine(mdEl.dataset.srcEndLine);
-	const renderedText = mdEl.textContent ?? '';
+	// 快照与前缀必须同源：都走 click-caret 的同一套 DOM walk（[[Plan-20261221-220922]] §3.2）
+	const renderedText = snapshotRenderedText(mdEl);
 	let renderedOffset: number | undefined;
 	try {
 		const hit = caretOffsetFromPoint(
@@ -737,10 +743,10 @@ function captureSectionBodyPoint(
 			mdEl.ownerDocument,
 		);
 		if (hit && mdEl.contains(hit.node)) {
-			const range = mdEl.ownerDocument.createRange();
-			range.selectNodeContents(mdEl);
-			range.setEnd(hit.node, hit.offset);
-			renderedOffset = range.toString().length;
+			const prefix = renderedPrefixOffset(mdEl, hit.node, hit.offset);
+			if (prefix !== null) {
+				renderedOffset = prefix;
+			}
 		}
 	} catch {
 		/* 取不到 caret 则只走块级 / 现有落点 */

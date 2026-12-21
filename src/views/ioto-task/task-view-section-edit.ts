@@ -14,8 +14,8 @@ import {
 	type CommitOutcome,
 } from './commit-task-line';
 import {
-	mapRenderedPrefixToSource,
 	offsetOfLineInSectionBody,
+	resolveCaretOffsetInSource,
 } from './click-caret';
 import { mountEmbeddedEditor } from './embedded-editor';
 import type { EmbeddedEditorHandle } from './embedded-editor';
@@ -233,13 +233,13 @@ function resolveSectionCaretOffset(
 		typeof point.renderedText === 'string'
 	) {
 		const blockMarkdown = lines.slice(srcStartLine, srcEndLine + 1).join('\n');
-		const within = mapRenderedPrefixToSource(
+		const resolved = resolveCaretOffsetInSource(
 			blockMarkdown,
 			point.renderedText,
 			point.renderedOffset,
 		);
-		if (within !== null) {
-			return blockOffset + within;
+		if (resolved !== null) {
+			return blockOffset + resolved.offset;
 		}
 	}
 	// P1 块级回退：块起始行行首

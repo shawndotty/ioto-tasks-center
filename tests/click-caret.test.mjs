@@ -7,12 +7,21 @@ import { createJiti } from 'jiti';
 
 const jiti = createJiti(import.meta.url, { moduleCache: false });
 const {
+	applyCaretPoint,
+	captureClickCaret,
 	caretOffsetFromPoint,
+	lineStartFallbackOffset,
 	mapRenderedPrefixToSource,
 	offsetOfLineInSectionBody,
 	placeCaretByPoint,
 	pointFromEvent,
 	pointRelativeToBox,
+	renderedPrefixFromTree,
+	renderedPrefixOffset,
+	renderedTextFromTree,
+	resolveCaretOffsetInSource,
+	snapshotRenderedText,
+	wordAnchorSourceOffset,
 } = await jiti.import('../src/views/ioto-task/click-caret.ts');
 
 const box = {
@@ -238,7 +247,6 @@ test('mapRenderedPrefixToSource：复杂结构（表格 / callout / 嵌入 / 链
 		mapRenderedPrefixToSource('[文字](https://example.com)', '文字', 1),
 		null,
 	);
-	assert.equal(mapRenderedPrefixToSource('[[笔记]]', '笔记', 1), null);
 	assert.equal(mapRenderedPrefixToSource('<span>hi</span>', 'hi', 1), null);
 	assert.equal(
 		mapRenderedPrefixToSource('```js\ncode\n```', 'code', 1),
@@ -261,4 +269,273 @@ test('offsetOfLineInSectionBody：按节正文行号求起始偏移', () => {
 	assert.equal(offsetOfLineInSectionBody(body, 0, 4), null);
 	assert.equal(offsetOfLineInSectionBody(body, 0, 0), null);
 	assert.equal(offsetOfLineInSectionBody('', 0, 1), 0);
+});
+
+
+// ---------------------------------------------------------------------------
+// [[Plan-20261221-220922]] §3.2：快照 / 前缀同源 / 映射增强 / 回退 / 捕获应用
+// ---------------------------------------------------------------------------
+
+function textNode(text) {
+	return { nodeType: 3, textContent: text };
+}
+
+function elNode(tag, children = []) {
+	return { nodeType: 1, tagName: tag, childNodes: children };
+}
+
+function treeContains(root, target) {
+	if (root === target) {
+		return true;
+	}
+	const children = root?.childNodes ?? [];
+	for (let i = 0; i < children.length; i += 1) {
+		if (children[i] && treeContains(children[i], target)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+test('renderedTextFromTree：段落 / <br> / 块边界 / 嵌套行内 / 首尾不补换行', () => {
+	assert.equal(
+		renderedTextFromTree(elNode('DIV', [elNode('P', [textNode('a')]), elNode('P', [textNode('b')])])),
+		'a\nb',
+	);
+	assert.equal(
+		renderedTextFromTree(
+			elNode('P', [textNode('a'), elNode('BR'), textNode('b')]),
+		),
+		'a\nb',
+	);
+	assert.equal(
+		renderedTextFromTree(
+			elNode('P', [elNode('STRONG', [textNode('粗')]), textNode('体')]),
+		),
+		'粗体',
+	);
+	assert.equal(
+		renderedTextFromTree(
+			elNode('P', [
+				elNode('CODE', [textNode('code')]),
+				textNode(' 文本'),
+			]),
+		),
+		'code 文本',
+	);
+	assert.equal(
+		renderedTextFromTree(
+			elNode('DIV', [
+				elNode('P', [textNode('a')]),
+				elNode('P', []),
+				elNode('P', [textNode('b')]),
+			]),
+		),
+		'a\nb',
+	);
+	assert.equal(renderedTextFromTree(elNode('P', [textNode('a')])), 'a');
+	assert.equal(
+		renderedTextFromTree(
+			elNode('UL', [elNode('LI', [textNode('项一')]), elNode('LI', [textNode('项二')])]),
+		),
+		'项一\n项二',
+	);
+});
+
+test('renderedPrefixFromTree：前缀与快照同源（文本节点 / 元素节点 / 未命中）', () => {
+	const t1 = textNode('ab');
+	const t2 = textNode('cd');
+	const root = elNode('DIV', [elNode('P', [t1]), elNode('P', [t2])]);
+	const snap = renderedTextFromTree(root);
+	assert.equal(snap, 'ab\ncd');
+	const prefix = renderedPrefixFromTree(root, t2, 1);
+	assert.equal(prefix, 4);
+	assert.equal(snap.slice(0, prefix), 'ab\nc');
+	assert.equal(renderedPrefixFromTree(root, t1, 1), 1);
+	assert.equal(renderedPrefixFromTree(root, root, 1), 3);
+	assert.equal(renderedPrefixFromTree(root, elNode('SPAN', []), 0), null);
+});
+
+test('snapshotRenderedText / renderedPrefixOffset：真实 DOM 薄封装走同一规则', () => {
+	const t = textNode('文本');
+	const root = elNode('P', [t]);
+	assert.equal(snapshotRenderedText(root), '文本');
+	assert.equal(renderedPrefixOffset(root, t, 1), 1);
+	assert.equal(snapshotRenderedText(null), '');
+	assert.equal(renderedPrefixOffset(root, null, 0), null);
+});
+
+test('mapRenderedPrefixToSource：高亮 / 注释 / wikilink / 实体 / emoji', () => {
+	assert.equal(mapRenderedPrefixToSource('==高亮==后文', '高亮后文', 1), 3);
+	assert.equal(mapRenderedPrefixToSource('==高亮==后文', '高亮后文', 2), 4);
+	assert.equal(mapRenderedPrefixToSource('==高亮==后文', '高亮后文', 3), 7);
+	assert.equal(mapRenderedPrefixToSource('**粗**体', '粗体', 1), 3);
+	assert.equal(mapRenderedPrefixToSource('%%注释%%后文', '后文', 1), 7);
+	assert.equal(mapRenderedPrefixToSource('前%%注释%%后', '前后', 2), 8);
+	assert.equal(mapRenderedPrefixToSource('[[笔记|别名]]后文', '别名后文', 1), 6);
+	assert.equal(mapRenderedPrefixToSource('[[笔记|别名]]后文', '别名后文', 2), 7);
+	assert.equal(mapRenderedPrefixToSource('[[笔记|别名]]后文', '别名后文', 3), 10);
+	assert.equal(mapRenderedPrefixToSource('[[笔记]]后文', '笔记后文', 1), 3);
+	assert.equal(mapRenderedPrefixToSource('[[笔记]]后文', '笔记后文', 2), 4);
+	assert.equal(mapRenderedPrefixToSource('A &amp; B', 'A & B', 3), 7);
+	assert.equal(mapRenderedPrefixToSource('&#65;bc', 'Abc', 1), 5);
+	assert.equal(mapRenderedPrefixToSource('&#x41;bc', 'Abc', 1), 6);
+	assert.equal(mapRenderedPrefixToSource('&unknown;x', 'x', 1), null);
+	assert.equal(mapRenderedPrefixToSource('😀ab', '😀ab', 1), 1);
+	assert.equal(mapRenderedPrefixToSource('😀ab', '😀ab', 3), 3);
+	assert.equal(mapRenderedPrefixToSource('a = b', 'a = b', 3), 3);
+});
+
+test('wordAnchorSourceOffset：唯一命中 / 多次取最后 / 找不到返回 null', () => {
+	assert.equal(wordAnchorSourceOffset('前缀 你好 后缀', '前缀 你好 后缀', 5), 5);
+	assert.equal(wordAnchorSourceOffset('abc abc', 'abc abc', 5), 5);
+	assert.equal(wordAnchorSourceOffset('abc', 'xyz', 1), null);
+	assert.equal(wordAnchorSourceOffset('a b', 'a b', 1), null);
+});
+
+test('lineStartFallbackOffset：按渲染前缀定位到点击所在源码行行首', () => {
+	assert.equal(
+		lineStartFallbackOffset('第一行\n第二行', '第一行\n第二行', 5),
+		4,
+	);
+	assert.equal(
+		lineStartFallbackOffset('- 项一\n- 项二', '项一项二', 3),
+		7,
+	);
+	assert.equal(lineStartFallbackOffset('abc', 'abc', 9), null);
+});
+
+test('resolveCaretOffsetInSource：char → word → line 回退阶梯', () => {
+	assert.deepEqual(resolveCaretOffsetInSource('abc', 'abc', 1), {
+		offset: 1,
+		level: 'char',
+	});
+	const wordSource = 'abc [链接](https://x) 后续';
+	const wordResolved = resolveCaretOffsetInSource(
+		wordSource,
+		'abc 链接 后续',
+		8,
+	);
+	assert.equal(wordResolved?.level, 'word');
+	assert.equal(wordResolved?.offset, wordSource.indexOf('后续') + 1);
+	assert.deepEqual(
+		resolveCaretOffsetInSource('[链接](https://x) 后续', '完全不同的文本', 2),
+		{ offset: 0, level: 'line' },
+	);
+	assert.deepEqual(
+		resolveCaretOffsetInSource('| a | b |', 'ab', 1),
+		{ offset: 0, level: 'line' },
+	);
+	assert.equal(
+		resolveCaretOffsetInSource('> [!note] 标题', '标题', 1),
+		null,
+	);
+});
+
+test('Section 风格块：标题 / 段落 / 列表快照与映射', () => {
+	const heading = elNode('H2', [textNode('标题')]);
+	const paragraph = elNode('P', [textNode('段落')]);
+	const root = elNode('DIV', [heading, paragraph]);
+	assert.equal(snapshotRenderedText(root), '标题\n段落');
+	assert.equal(mapRenderedPrefixToSource('## 标题\n段落', '标题\n段落', 3), 6);
+	assert.equal(mapRenderedPrefixToSource('## 标题\n段落', '标题\n段落', 5), 8);
+	assert.equal(
+		snapshotRenderedText(
+			elNode('UL', [elNode('LI', [textNode('项一')]), elNode('LI', [textNode('项二')])]),
+		),
+		'项一\n项二',
+	);
+	assert.equal(
+		mapRenderedPrefixToSource('- 项一\n- 项二', '项一\n项二', 3),
+		5,
+	);
+	assert.deepEqual(
+		resolveCaretOffsetInSource('| a | b |', 'ab', 1),
+		{ offset: 0, level: 'line' },
+	);
+	assert.equal(
+		resolveCaretOffsetInSource('> [!note] 标题', '标题', 1),
+		null,
+	);
+});
+
+test('captureClickCaret：写入 sourceOffset，contains 不命中 / 抛错降级为 base', () => {
+	const text = textNode('hello world');
+	const contentEl = {
+		nodeType: 1,
+		tagName: 'DIV',
+		childNodes: [elNode('P', [text])],
+		clientLeft: 0,
+		clientTop: 0,
+		ownerDocument: null,
+		getBoundingClientRect: () => ({ left: 0, top: 0 }),
+		contains: (node) => treeContains(contentEl, node),
+	};
+	const doc = {
+		caretRangeFromPoint: () => ({ startContainer: text, startOffset: 5 }),
+	};
+	const event = { clientX: 10, clientY: 5 };
+	const point = captureClickCaret(contentEl, event, {
+		sourceText: 'hello world',
+		doc,
+	});
+	assert.equal(point?.dx, 10);
+	assert.equal(point?.dy, 5);
+	assert.equal(point?.sourceOffset, 5);
+	assert.equal(point?.renderedOffset, 5);
+	assert.equal(point?.renderedText, 'hello world');
+
+	const missEl = {
+		...contentEl,
+		contains: () => false,
+	};
+	assert.deepEqual(
+		captureClickCaret(missEl, event, { sourceText: 'hello world', doc }),
+		{ dx: 10, dy: 5 },
+	);
+
+	const throwingEl = {
+		...contentEl,
+		contains: () => {
+			throw new Error('boom');
+		},
+	};
+	assert.deepEqual(
+		captureClickCaret(throwingEl, event, { sourceText: 'hello world', doc }),
+		{ dx: 10, dy: 5 },
+	);
+	assert.equal(captureClickCaret(null, event), null);
+});
+
+test('applyCaretPoint：sourceOffset 优先，否则回退 placeCaretByPoint', () => {
+	let cursor = -1;
+	let options = null;
+	let posAtCoordsCalled = false;
+	const handle = {
+		getEditorView: () => ({
+			posAtCoords: () => {
+				posAtCoordsCalled = true;
+				return 4;
+			},
+		}),
+		setCursor: (offset, opts) => {
+			cursor = offset;
+			options = opts;
+		},
+	};
+	const hostEl = fakeEl({ left: 10, top: 20 });
+	assert.equal(
+		applyCaretPoint(handle, hostEl, { dx: 5, dy: 7, sourceOffset: 9 }),
+		true,
+	);
+	assert.equal(cursor, 9);
+	assert.equal(posAtCoordsCalled, false);
+	assert.equal(options, undefined);
+
+	cursor = -1;
+	assert.equal(applyCaretPoint(handle, hostEl, { dx: 5, dy: 7 }), true);
+	assert.equal(posAtCoordsCalled, true);
+	assert.equal(cursor, 4);
+	assert.equal(applyCaretPoint(null, hostEl, { dx: 5, dy: 7 }), false);
+	assert.equal(applyCaretPoint(handle, hostEl, null), false);
 });
