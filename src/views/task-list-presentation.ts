@@ -1,11 +1,24 @@
 import { t } from '../lang/helpter';
-import type { TaskListGroupMode, TaskListSortMode } from '../settings';
+import type {
+	TaskListCustomSortDirection,
+	TaskListGroupMode,
+	TaskListSortMode,
+} from '../settings';
 import type { TaskFileEntry, TaskFileStatus } from '../tasks-center/types';
 
 export interface TaskPresentationSection {
 	key: string;
 	label: string | null;
 	tasks: TaskFileEntry[];
+}
+
+/** 任务列表排序参数：基础排序 + 可选的自定义属性优先排序。 */
+export interface TaskSortOptions {
+	sortMode: TaskListSortMode;
+	/** 自定义属性名；空串 / 缺省 = 关闭自定义排序，只走 `sortMode`。 */
+	customProperty?: string;
+	/** 自定义属性排序方向（仅属性名非空时生效，默认 `asc`）。 */
+	customDirection?: TaskListCustomSortDirection;
 }
 
 const STATUS_GROUP_ORDER: TaskFileStatus['key'][] = [
@@ -17,12 +30,11 @@ const STATUS_GROUP_ORDER: TaskFileStatus['key'][] = [
 
 export function buildTaskPresentationSections(
 	tasks: TaskFileEntry[],
-	options: {
-		sortMode: TaskListSortMode;
+	options: TaskSortOptions & {
 		groupMode: TaskListGroupMode;
 	},
 ): TaskPresentationSection[] {
-	const sortedTasks = sortTasksForPresentation(tasks, options.sortMode);
+	const sortedTasks = sortTasksForPresentation(tasks, options);
 	return groupTasksForPresentation(
 		sortedTasks,
 		options.groupMode,
@@ -32,11 +44,28 @@ export function buildTaskPresentationSections(
 
 export function sortTasksForPresentation(
 	tasks: TaskFileEntry[],
-	sortMode: TaskListSortMode,
+	options: TaskListSortMode | TaskSortOptions,
 ): TaskFileEntry[] {
+	const normalizedOptions = normalizeSortOptions(options);
 	const sortedTasks = [...tasks];
-	sortedTasks.sort((left, right) => compareTasks(left, right, sortMode));
+	sortedTasks.sort((left, right) =>
+		compareTasks(left, right, normalizedOptions),
+	);
 	return sortedTasks;
+}
+
+function normalizeSortOptions(
+	options: TaskListSortMode | TaskSortOptions,
+): TaskSortOptions {
+	if (typeof options === 'string') {
+		return { sortMode: options };
+	}
+
+	return {
+		sortMode: options.sortMode,
+		customProperty: options.customProperty?.trim() ?? '',
+		customDirection: options.customDirection === 'desc' ? 'desc' : 'asc',
+	};
 }
 
 export function groupTasksForPresentation(
@@ -77,6 +106,95 @@ export function groupTasksForPresentation(
 }
 
 function compareTasks(
+	left: TaskFileEntry,
+	right: TaskFileEntry,
+	options: TaskSortOptions,
+): number {
+	const customProperty = options.customProperty?.trim() ?? '';
+	if (customProperty) {
+		const leftValue = resolveSortValue(left, customProperty);
+		const rightValue = resolveSortValue(right, customProperty);
+
+		// 分区比较：有属性值的整体在前，无属性值的整体在后；
+		// 两侧都有值时按属性值比较，同值 / 都无值时回退基础排序。
+		if (leftValue !== null && rightValue === null) {
+			return -1;
+		}
+		if (leftValue === null && rightValue !== null) {
+			return 1;
+		}
+		if (leftValue !== null && rightValue !== null) {
+			const customCompare = comparePropertyValue(leftValue, rightValue);
+			if (customCompare !== 0) {
+				return options.customDirection === 'desc'
+					? -customCompare
+					: customCompare;
+			}
+		}
+	}
+
+	return compareTasksByMode(left, right, options.sortMode);
+}
+
+/** 从任务 frontmatter 标量属性表取值；缺失 / 空串 / 纯空白视为无值。 */
+function resolveSortValue(
+	task: TaskFileEntry,
+	property: string,
+): string | null {
+	const raw = task.propertyValues?.[property];
+	if (typeof raw !== 'string') {
+		return null;
+	}
+
+	const trimmed = raw.trim();
+	return trimmed.length > 0 ? trimmed : null;
+}
+
+const NUMERIC_VALUE_PATTERN = /^-?\d+(\.\d+)?$/;
+
+type SortValueKind = 'number' | 'boolean' | 'string';
+
+const SORT_VALUE_KIND_ORDER: Record<SortValueKind, number> = {
+	number: 0,
+	boolean: 1,
+	string: 2,
+};
+
+function classifySortValue(value: string): SortValueKind {
+	if (NUMERIC_VALUE_PATTERN.test(value)) {
+		return 'number';
+	}
+
+	const lower = value.toLowerCase();
+	if (lower === 'true' || lower === 'false') {
+		return 'boolean';
+	}
+
+	return 'string';
+}
+
+/** 不乘方向；混合类型先按 kind 分档，保证比较器满足全序。 */
+function comparePropertyValue(left: string, right: string): number {
+	const leftKind = classifySortValue(left);
+	const rightKind = classifySortValue(right);
+	if (leftKind !== rightKind) {
+		return SORT_VALUE_KIND_ORDER[leftKind] - SORT_VALUE_KIND_ORDER[rightKind];
+	}
+
+	if (leftKind === 'number') {
+		return Number(left) - Number(right);
+	}
+
+	if (leftKind === 'boolean') {
+		const leftRank = left.toLowerCase() === 'true' ? 1 : 0;
+		const rightRank = right.toLowerCase() === 'true' ? 1 : 0;
+		return leftRank - rightRank;
+	}
+
+	return left.localeCompare(right, 'zh-Hans-CN');
+}
+
+function compareTasksByMode(
 	left: TaskFileEntry,
 	right: TaskFileEntry,
 	sortMode: TaskListSortMode,

@@ -51,6 +51,7 @@ import {
 	type ProjectListSortMode,
 	type TaskFileLinkViewMode,
 	type TaskLinkBadgeBackgroundMode,
+	type TaskListCustomSortDirection,
 	type TaskListGroupMode,
 	type TaskListSortMode,
 	type TaskListTimeFilter,
@@ -73,6 +74,9 @@ import {
 	normalizeRecentTaskCount,
 	normalizeTaskFileLinkView,
 	normalizeTaskLinkBadgeBackgroundMode,
+	normalizeTaskListCustomSortDirection,
+	normalizeTaskListCustomSortProperty,
+	normalizeTaskListSortMode,
 	normalizeTaskSearchEntryMode,
 	normalizeTasksCenterAppearanceMode,
 } from './settings';
@@ -186,6 +190,8 @@ import {
 	updateShowViewToggleButton,
 	updateTaskFileLinkView,
 	updateTaskLinkBadgeBackgroundMode,
+	updateTaskListCustomSortDirection,
+	updateTaskListCustomSortProperty,
 	updateTaskListSortMode,
 	updateTaskListGroupMode,
 	updateTaskListTimeFilter,
@@ -301,6 +307,12 @@ export default class IOTOTasksCenter extends Plugin {
 					() => this.settings.hiddenTaskFilterTabs,
 					() => this.settings.appearanceStyle,
 					() => this.settings.tasksCenterAppearanceMode,
+					() => this.settings.taskListCustomSortProperty,
+					() => this.settings.taskListCustomSortDirection,
+					(property) =>
+						this.updateTaskListCustomSortProperty(property),
+					(direction) =>
+						this.updateTaskListCustomSortDirection(direction),
 				),
 		);
 		this.registerView(
@@ -1397,6 +1409,17 @@ export default class IOTOTasksCenter extends Plugin {
 			loadedData?.taskTemplateConfigs,
 			loadedData?.taskTemplatePath,
 		);
+		this.settings.taskListSortMode = normalizeTaskListSortMode(
+			loadedData?.taskListSortMode,
+		);
+		this.settings.taskListCustomSortProperty =
+			normalizeTaskListCustomSortProperty(
+				loadedData?.taskListCustomSortProperty,
+			);
+		this.settings.taskListCustomSortDirection =
+			normalizeTaskListCustomSortDirection(
+				loadedData?.taskListCustomSortDirection,
+			);
 		this.settings.projectListSortMode = normalizeProjectListSortMode(
 			loadedData?.projectListSortMode,
 		);
@@ -1484,6 +1507,16 @@ export default class IOTOTasksCenter extends Plugin {
 
 	async updateTaskListSortMode(sortMode: TaskListSortMode): Promise<void> {
 		await updateTaskListSortMode(this, sortMode);
+	}
+
+	async updateTaskListCustomSortProperty(property: string): Promise<void> {
+		await updateTaskListCustomSortProperty(this, property);
+	}
+
+	async updateTaskListCustomSortDirection(
+		direction: TaskListCustomSortDirection,
+	): Promise<void> {
+		await updateTaskListCustomSortDirection(this, direction);
 	}
 
 	async updateTaskListGroupMode(groupMode: TaskListGroupMode): Promise<void> {

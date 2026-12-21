@@ -207,6 +207,8 @@ function createView(overrides = {}) {
 			visible: 'All (2)',
 		}),
 		getTaskListSortMode: () => 'created-desc',
+		getTaskListCustomSortProperty: () => '',
+		getTaskListCustomSortDirection: () => 'asc',
 		getShowTaskHierarchy: () => true,
 		render() {
 			this.renderCalls += 1;

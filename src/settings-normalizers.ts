@@ -7,6 +7,8 @@ import {
 	type ProjectListGroupMode,
 	type ProjectListSortMode,
 	type TaskFileLinkViewMode,
+	type TaskListCustomSortDirection,
+	type TaskListSortMode,
 	type TaskLinkBadgeBackgroundMode,
 	type TaskSearchEntryMode,
 	type TaskViewAppearanceStyle,
@@ -17,6 +19,8 @@ import {
 	isProjectListGroupMode,
 	isProjectListSortMode,
 	isTaskFileLinkViewMode,
+	isTaskListCustomSortDirection,
+	isTaskListSortMode,
 	isTaskLinkBadgeBackgroundMode,
 	isTaskViewAppearanceStyle,
 	isTaskViewExportWidthMode,
@@ -139,6 +143,55 @@ export function normalizeProjectListGroupMode(
 	return typeof input === 'string' && isProjectListGroupMode(input)
 		? input
 		: DEFAULT_SETTINGS.projectListGroupMode;
+}
+
+/** 自定义排序属性名长度上限；超过视为无效（回空串），避免截断后误匹配别的属性。 */
+const TASK_LIST_CUSTOM_SORT_PROPERTY_MAX_LENGTH = 100;
+
+/**
+ * 归一化任务列表自定义排序属性名：
+ * 非字符串 / 空白 / 超长 → `''`（关闭）；去掉换行、trim、去首尾匹配引号后再 trim。
+ */
+export function normalizeTaskListCustomSortProperty(
+	input: unknown,
+): string {
+	if (typeof input !== 'string') {
+		return '';
+	}
+
+	let value = input.replace(/[\r\n]+/g, ' ').trim();
+	if (value.length >= 2) {
+		const firstChar = value[0];
+		const lastChar = value[value.length - 1];
+		if (
+			(firstChar === '"' && lastChar === '"') ||
+			(firstChar === "'" && lastChar === "'")
+		) {
+			value = value.slice(1, -1).trim();
+		}
+	}
+
+	if (value.length > TASK_LIST_CUSTOM_SORT_PROPERTY_MAX_LENGTH) {
+		return '';
+	}
+
+	return value;
+}
+
+/** 自定义排序方向：仅 `'desc'` 保留，其余一律回落 `'asc'`。 */
+export function normalizeTaskListCustomSortDirection(
+	input: unknown,
+): TaskListCustomSortDirection {
+	return typeof input === 'string' && isTaskListCustomSortDirection(input)
+		? input
+		: DEFAULT_SETTINGS.taskListCustomSortDirection;
+}
+
+/** 任务列表基础排序：非法值 / 缺键回落默认值（顺带补齐的守卫）。 */
+export function normalizeTaskListSortMode(input: unknown): TaskListSortMode {
+	return typeof input === 'string' && isTaskListSortMode(input)
+		? input
+		: DEFAULT_SETTINGS.taskListSortMode;
 }
 
 export function normalizeProjectCategoryOptions(input: unknown): string[] {

@@ -12,6 +12,7 @@ import {
 	buildVisibleTaskHierarchy,
 } from '../task-hierarchy';
 import {
+	getTaskListCustomSortDirectionOptions,
 	getTaskListGroupModeOptions,
 	getTaskListSortModeOptions,
 	getTaskListTimeFilterOptions,
@@ -36,6 +37,8 @@ export function getTaskPresentationSections(
 ) {
 	return buildTaskPresentationSections(tasks, {
 		sortMode: view.getTaskListSortMode(),
+		customProperty: view.getTaskListCustomSortProperty(),
+		customDirection: view.getTaskListCustomSortDirection(),
 		groupMode: view.getTaskListGroupMode(),
 	});
 }
@@ -203,6 +206,15 @@ export function getTaskListDescription(view: IOTOTasksCenterView): string {
 		timeFilter !== 'none'
 			? t('view.description.timeFilter', [timeFilterOpts[timeFilter]])
 			: '';
+	const customSortProperty = view.getTaskListCustomSortProperty();
+	const customSortDescription = customSortProperty
+		? t('view.description.customSort', [
+				customSortProperty,
+				getTaskListCustomSortDirectionOptions()[
+					view.getTaskListCustomSortDirection()
+				],
+			])
+		: '';
 	const searchSummary = view.getTaskSearchSummary();
 	const searchDescription = searchSummary
 		? t('view.description.search', [
@@ -217,14 +229,18 @@ export function getTaskListDescription(view: IOTOTasksCenterView): string {
 		groupDescription,
 		priorityDescription,
 		timeFilterDescription,
-	])}${searchDescription}`;
+	])}${customSortDescription}${searchDescription}`;
 }
 
 export function buildDirectChildTasksForCurrentProject(
 	view: IOTOTasksCenterView,
 ): Map<string, TaskFileEntry[]> {
 	const orderedTasks = buildVisibleTaskHierarchy(
-		sortTasksForPresentation(view.tasks, view.getTaskListSortMode()),
+		sortTasksForPresentation(view.tasks, {
+			sortMode: view.getTaskListSortMode(),
+			customProperty: view.getTaskListCustomSortProperty(),
+			customDirection: view.getTaskListCustomSortDirection(),
+		}),
 	);
 	return buildDirectChildTasksByParentPath(orderedTasks);
 }

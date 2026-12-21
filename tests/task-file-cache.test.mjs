@@ -13,9 +13,11 @@ const jiti = createJiti(import.meta.url, {
 	},
 });
 const { TFile, TFolder } = await jiti.import('./stubs/obsidian.mjs');
-const { listProjectTaskFiles, parseTaskFileFields } = await jiti.import(
-	'../src/tasks-center/data.ts',
-);
+const {
+	listProjectTaskFiles,
+	parseTaskFileFields,
+	parseFrontmatterScalarProperties,
+} = await jiti.import('../src/tasks-center/data.ts');
 const { mapWithConcurrency } = await jiti.import(
 	'../src/tasks-center/async.ts',
 );
@@ -80,6 +82,41 @@ test('parseTaskFileFields：一次解析出 starred / priority / upTask / status
 	assert.equal(fields.status.key, 'in-progress');
 	assert.equal(fields.status.totalTaskCount, 2);
 	assert.equal(fields.status.completedTaskCount, 1);
+	assert.deepEqual(fields.propertyValues, {
+		Starred: 'true',
+		Priority: '2',
+	});
+});
+
+test('parseFrontmatterScalarProperties：只收顶层标量，列表 / 嵌套 / 块标量视为无值', () => {
+	const properties = parseFrontmatterScalarProperties(
+		[
+			'Due: 2026-01-01',
+			'Quote: "带引号: 的值"',
+			'Priority: 0',
+			'Flag: false',
+			'Empty:',
+			'Project: ["IOTO Task Center"]',
+			'UpTask:',
+			'  - "[[父任务]]"',
+			'Nested:',
+			'  child: value',
+			'Block: |',
+			'  多行',
+			'# 注释: 忽略',
+			'  indented: ignore',
+		].join('\n'),
+	);
+
+	assert.deepEqual(properties, {
+		Due: '2026-01-01',
+		Quote: '带引号: 的值',
+		Priority: '0',
+		Flag: 'false',
+		Empty: '',
+	});
+
+	assert.deepEqual(parseFrontmatterScalarProperties(null), {});
 });
 
 test('首次扫描读取全部文件，二次扫描命中缓存后零 IO', async () => {

@@ -53,6 +53,8 @@ export interface TaskFileEntry {
 	priority?: number;
 	status: TaskFileStatus;
 	upTaskTitles: string[];
+	/** frontmatter 顶层的标量属性表（键大小写保留；列表 / 嵌套 / 多行块标量不入表）。 */
+	propertyValues: Record<string, string>;
 	indentLevel?: number;
 	content: string;
 }

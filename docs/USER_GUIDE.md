@@ -133,6 +133,21 @@ Version `2.1.1` focuses on task-list workflow improvements:
   - status
   - priority
 - Collapsible group sections
+- Custom property first sorting:
+  - Tasks whose note frontmatter has the configured property are sorted by its value and placed first; tasks without it are placed last and still use the current sort mode
+  - Equal property values fall back to the current sort mode
+  - Property names are trimmed and matched exactly (case-sensitive); leave empty to turn off
+  - Scalar values only (numbers compare numerically, `false` comes before `true`, dates/text use `zh-Hans-CN` collation); lists, nested objects and multi-line block scalars count as no value; `0` and `false` are valid values
+  - Applies to the task list, task links modal subtasks and project notes modal task list
+  - Group mode keeps its sections and only orders tasks inside each group; hierarchy display sorts flat first and then rebuilds parent/child nesting
+
+### Custom property first sorting
+
+Pick "Sort by custom property…" from the gear menu at the top-right of the task list, or fill in the property name in the "Task list sorting" section of the settings tab's "Task list" page:
+
+- The property name matches a top-level scalar property in the task note's frontmatter, e.g. `Due` or `Score`; leave empty to turn off
+- Direction can be ascending / descending (default ascending); it only flips the order of tasks with a value — tasks without one always stay last
+- Changing the property name takes effect immediately without clearing the cache
 
 ### Task context menu
 
@@ -306,6 +321,9 @@ Right-click any single file in Obsidian's built-in file explorer (long-press on 
   - Updated descending / ascending
   - Name ascending / descending
   - Priority descending / ascending
+- **Task list sorting**
+  - Custom sort property (leave empty to turn off)
+  - Custom sort direction (ascending / descending)
 - **Task group mode**
   - None
   - Status

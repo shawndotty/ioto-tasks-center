@@ -16,6 +16,7 @@ import {
 	type ProjectListSortMode,
 	type TaskFileLinkViewMode,
 	type TaskLinkBadgeBackgroundMode,
+	type TaskListCustomSortDirection,
 	type TaskListGroupMode,
 	type TaskListSortMode,
 	type TaskListTimeFilter,
@@ -25,6 +26,10 @@ import {
 	type TaskViewExportWidthMode,
 	type TasksCenterAppearanceMode,
 } from './settings';
+import {
+	normalizeTaskListCustomSortDirection,
+	normalizeTaskListCustomSortProperty,
+} from './settings-normalizers';
 
 // 再导出扩展集（需要归一化 / 合并 / 集合比较的复杂更新），保持单一入口。
 // 刻意使用「显式具名」而非 `export *`：一旦 extended 新增与本地同名的导出，
@@ -111,6 +116,34 @@ export async function updateTaskListSortMode(
 	}
 
 	host.settings.taskListSortMode = sortMode;
+	await host.saveSettings();
+	host.applySettingsToOpenViews();
+}
+
+export async function updateTaskListCustomSortProperty(
+	host: SettingsUpdaterHost,
+	property: string,
+): Promise<void> {
+	const normalized = normalizeTaskListCustomSortProperty(property);
+	if (host.settings.taskListCustomSortProperty === normalized) {
+		return;
+	}
+
+	host.settings.taskListCustomSortProperty = normalized;
+	await host.saveSettings();
+	host.applySettingsToOpenViews();
+}
+
+export async function updateTaskListCustomSortDirection(
+	host: SettingsUpdaterHost,
+	direction: TaskListCustomSortDirection,
+): Promise<void> {
+	const normalized = normalizeTaskListCustomSortDirection(direction);
+	if (host.settings.taskListCustomSortDirection === normalized) {
+		return;
+	}
+
+	host.settings.taskListCustomSortDirection = normalized;
 	await host.saveSettings();
 	host.applySettingsToOpenViews();
 }

@@ -29,6 +29,7 @@ function createTask(title, options = {}) {
 			summary: 'No checkbox tasks detected',
 		},
 		upTaskTitles: options.upTaskTitles ?? [],
+		propertyValues: options.propertyValues ?? {},
 	};
 }
 

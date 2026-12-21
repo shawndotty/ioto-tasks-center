@@ -68,6 +68,8 @@ export function openProjectNotesFromView(
 			projectName: trimmed,
 			roots,
 			sortMode: view.getTaskListSortMode(),
+			customProperty: view.getTaskListCustomSortProperty(),
+			customDirection: view.getTaskListCustomSortDirection(),
 		}).then((projectSnapshot) => ({
 			taskPath: '',
 			selfKey: projectSnapshot.projectName,

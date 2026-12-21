@@ -214,6 +214,7 @@ const en = {
 	'view.description.priorityVisible': ', show priority',
 	'view.description.timeFilter': ', time filter: {0}',
 	'view.description.search': ', {0} / {1} matched',
+	'view.description.customSort': ', custom property first: {0} ({1})',
 	'view.filter.current': 'Current filter',
 	'view.filter.emptyTitle': 'No tasks in the current filter',
 	'view.filter.emptyDesc':
@@ -312,6 +313,13 @@ const en = {
 	'task.sort.nameDesc': 'File name (Z to A)',
 	'task.sort.priorityDesc': 'Priority (high to low)',
 	'task.sort.priorityAsc': 'Priority (low to high)',
+	'task.sort.customProperty': 'Custom property',
+	'task.sort.customPropertyAsc': 'Ascending',
+	'task.sort.customPropertyDesc': 'Descending',
+	'task.sort.customPropertyCurrent': 'Custom property sort: {0} ({1})',
+	'task.sort.customPropertyMenu': 'Sort by custom property…',
+	'task.sort.customPropertyEdit': 'Edit custom property sort…',
+	'task.sort.customPropertyClear': 'Clear custom property sort',
 	'task.group.none': 'No grouping',
 	'task.group.status': 'Group by status',
 	'task.group.priority': 'Group by priority',
@@ -400,6 +408,13 @@ const en = {
 	'task.type.fileName.plan': 'Plan',
 	'task.type.fileName.topic': 'Subject',
 	'modal.defaultDescription': 'Please enter a name.',
+	'modal.taskListCustomSort.title': 'Custom property sort',
+	'modal.taskListCustomSort.desc':
+		'Tasks that have this frontmatter property are sorted by its value and placed first; tasks without it keep the current sorting. Only scalar values are supported.',
+	'modal.taskListCustomSort.placeholder': 'Property name, e.g. Due',
+	'modal.taskListCustomSort.save': 'Save',
+	'modal.taskListCustomSort.clear': 'Clear',
+	'modal.taskListCustomSort.cancel': 'Cancel',
 	'modal.newSubtask.desc': 'Enter the subtask name.',
 	'modal.newNormalSubtask.title': 'New normal subtask',
 	'modal.newNormalSubtask.placeholder': 'Subtask name',
@@ -547,6 +562,11 @@ const en = {
 	'settings.projectSort.name': 'Sorting rule',
 	'settings.projectSort.desc':
 		'Controls how the project list on the left is sorted. The default is by incomplete task count, descending.',
+	'settings.heading.taskListSort': 'Task list sorting',
+	'settings.taskListCustomSort.property.name': 'Custom sort property',
+	'settings.taskListCustomSort.property.desc':
+		'Name of the task frontmatter property to sort by first. Tasks with this scalar property are sorted by its value and placed before tasks without it; the rest still use the current task list sorting. Leave empty to turn off. Property names are case-sensitive; lists, nested objects and multi-line block scalars are ignored.',
+	'settings.taskListCustomSort.direction.name': 'Custom sort direction',
 	'settings.heading.taskFilterTabs': 'Task list filter tabs',
 	'settings.taskFilterTabs.desc':
 		'Choose which filter tabs appear above the task list. At least one tab is kept; hiding the active tab switches the list to the first remaining tab. More tabs are planned for a later version.',

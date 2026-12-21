@@ -13,7 +13,10 @@ import type {
 	TaskLinkEntry,
 	TaskLinksRoots,
 } from '../../tasks-center/types';
-import type { TaskListSortMode } from '../../settings-types';
+import type {
+	TaskListCustomSortDirection,
+	TaskListSortMode,
+} from '../../settings-types';
 import { listProjectTaskFiles } from '../../tasks-center/data';
 import { firstAlias } from '../../tasks-center/note-display-name';
 import {
@@ -32,6 +35,9 @@ export interface BuildProjectNotesSnapshotInput {
 	projectName: string;
 	roots: TaskLinksRoots;
 	sortMode: TaskListSortMode;
+	/** 与主列表一致的自定义属性优先排序配置（缺省 = 关闭）。 */
+	customProperty?: string;
+	customDirection?: TaskListCustomSortDirection;
 }
 
 export async function buildProjectNotesSnapshot(
@@ -188,7 +194,11 @@ export async function buildProjectNotesSnapshot(
 			}
 		}
 		taskEntries = buildProjectTaskEntries(
-			sortTasksForPresentation(taskResult.tasks, input.sortMode),
+			sortTasksForPresentation(taskResult.tasks, {
+				sortMode: input.sortMode,
+				customProperty: input.customProperty,
+				customDirection: input.customDirection,
+			}),
 			aliasByPath,
 		);
 	}

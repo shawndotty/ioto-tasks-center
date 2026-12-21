@@ -28,6 +28,7 @@ export interface PersistedTaskFileFields {
 	starred: boolean;
 	priority?: number;
 	upTaskTitles: string[];
+	propertyValues: Record<string, string>;
 }
 
 export interface PersistedTaskFileCacheEntry {
@@ -77,8 +78,17 @@ export function isPersistedCacheEntry(value: unknown): value is [string, Persist
 		typeof fields.starred === 'boolean' &&
 		(fields.priority === undefined || typeof fields.priority === 'number') &&
 		Array.isArray(fields.upTaskTitles) &&
-		fields.upTaskTitles.every((title) => typeof title === 'string')
+		fields.upTaskTitles.every((title) => typeof title === 'string') &&
+		isStringRecord(fields.propertyValues)
 	);
+}
+
+/** 标量属性表校验：必须是非数组的普通对象，且每个值都是字符串。 */
+function isStringRecord(value: unknown): value is Record<string, string> {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) {
+		return false;
+	}
+	return Object.values(value).every((item) => typeof item === 'string');
 }
 
 export function getTaskFileCachePath(pluginDir: string): string {

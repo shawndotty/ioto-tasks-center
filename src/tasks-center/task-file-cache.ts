@@ -24,6 +24,8 @@ export interface TaskFileFields {
 	starred: boolean;
 	priority?: number;
 	upTaskTitles: string[];
+	/** frontmatter 顶层标量属性表（用于自定义属性排序），随缓存一起持久化。 */
+	propertyValues: Record<string, string>;
 }
 
 interface CacheEntry {
@@ -44,7 +46,7 @@ let dirty = false;
  * 解析逻辑变更时必须 +1，否则旧分片会回灌错误字段
  * （[[Plan-20261127-142715]] §P0-1 风险表）。
  */
-export const TASK_FILE_CACHE_VERSION = 1;
+export const TASK_FILE_CACHE_VERSION = 2;
 
 /** 命中返回解析结果，未命中返回 null（调用方负责读文件并解析）。 */
 export function peekTaskFileFields(file: TFile): TaskFileFields | null {

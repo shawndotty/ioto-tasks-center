@@ -39,6 +39,7 @@ function makeFields(overrides = {}) {
 		},
 		starred: false,
 		upTaskTitles: [],
+		propertyValues: {},
 		...overrides,
 	});
 }
@@ -183,4 +184,38 @@ test('分片路径：插件目录拼接与结尾斜杠归一', () => {
 		getTaskFileCachePath('.obsidian/plugins/ioto-tasks-center/'),
 		`.obsidian/plugins/ioto-tasks-center/${TASK_FILE_CACHE_FILE_NAME}`,
 	);
+});
+
+test('propertyValues 往返一致，缺 propertyValues 的条目判脏、旧 version 1 分片整表作废', () => {
+	resetCache();
+	const file = makeFile(`${TASKS_ROOT}/持久化F/t1.md`, 4444, 10);
+	rememberTaskFileFields(
+		file,
+		makeFields({ propertyValues: { Due: '2026-01-01', Flag: 'false' } }),
+	);
+	const payload = serializeTaskFileCache(TASKS_ROOT, () => true);
+
+	resetCache();
+	assert.equal(hydrateTaskFileCache(payload, TASKS_ROOT), 1);
+	assert.deepEqual(peekTaskFileFields(file).propertyValues, {
+		Due: '2026-01-01',
+		Flag: 'false',
+	});
+
+	const missingPropertyValues = structuredClone(payload);
+	delete missingPropertyValues.entries[0][1].fields.propertyValues;
+	assert.equal(isPersistedCacheEntry(missingPropertyValues.entries[0]), false);
+
+	const badValues = structuredClone(payload);
+	badValues.entries[0][1].fields.propertyValues = { Due: 123 };
+	assert.equal(isPersistedCacheEntry(badValues.entries[0]), false);
+
+	const listValues = structuredClone(payload);
+	listValues.entries[0][1].fields.propertyValues = ['Due'];
+	assert.equal(isPersistedCacheEntry(listValues.entries[0]), false);
+
+	const versionOne = { ...payload, version: 1 };
+	resetCache();
+	assert.equal(hydrateTaskFileCache(versionOne, TASKS_ROOT), 0);
+	assert.equal(getTaskFileFieldCacheSize(), 0);
 });

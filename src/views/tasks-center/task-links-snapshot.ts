@@ -13,7 +13,10 @@ import type {
 	TaskLinksRoots,
 	TaskLinksSnapshot,
 } from '../../tasks-center/types';
-import type { TaskListSortMode } from '../../settings-types';
+import type {
+	TaskListCustomSortDirection,
+	TaskListSortMode,
+} from '../../settings-types';
 import {
 	listProjectFolders,
 	listProjectTaskFiles,
@@ -52,6 +55,9 @@ export interface BuildTaskLinksSnapshotOptions {
 	taskPath: string;
 	/** 子任务顺序与列表一致：调用方的 `taskListSortMode`。 */
 	sortMode: TaskListSortMode;
+	/** 与主列表一致的自定义属性优先排序配置（缺省 = 关闭）。 */
+	customProperty?: string;
+	customDirection?: TaskListCustomSortDirection;
 	showProjectNameInTaskList: boolean;
 }
 
@@ -60,7 +66,11 @@ export async function buildTaskLinksSnapshot(
 ): Promise<TaskLinksSnapshot> {
 	const { app, roots, taskPath } = options;
 	const tasks = await scanVaultTasks(app, roots.tasksRootPath);
-	const orderedTasks = sortTasksForPresentation(tasks, options.sortMode);
+	const orderedTasks = sortTasksForPresentation(tasks, {
+		sortMode: options.sortMode,
+		customProperty: options.customProperty,
+		customDirection: options.customDirection,
+	});
 	const resolveTitle = (title: string, sourcePath: string): string | null =>
 		app.metadataCache.getFirstLinkpathDest(title, sourcePath)?.path ?? null;
 	const index = buildTaskLinksIndex(orderedTasks, resolveTitle);
@@ -155,6 +165,7 @@ async function readTaskEntryFallback(
 		priority: fields.priority,
 		status: fields.status,
 		upTaskTitles: fields.upTaskTitles,
+		propertyValues: fields.propertyValues,
 		content: '',
 	};
 }

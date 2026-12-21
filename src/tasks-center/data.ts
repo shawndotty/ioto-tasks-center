@@ -107,6 +107,7 @@ function parseFrontmatterFields(
 			starred: false,
 			priority: undefined,
 			upTaskTitles: [],
+			propertyValues: {},
 		};
 	}
 
@@ -121,6 +122,7 @@ function parseFrontmatterFields(
 		upTaskTitles: parseUpTaskFrontmatterValue(
 			extractUpTaskFrontmatterValueFromLines(lines),
 		),
+		propertyValues: parseFrontmatterScalarProperties(frontmatterBody),
 	};
 }
 
@@ -206,6 +208,7 @@ export async function listProjectTaskFiles(
 					priority: fields.priority,
 					status: fields.status,
 					upTaskTitles: fields.upTaskTitles,
+					propertyValues: fields.propertyValues,
 					content,
 				};
 			},
@@ -445,6 +448,87 @@ function extractFrontmatterBody(content: string): string | null {
 		/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/,
 	);
 	return frontmatterMatch?.[1] ?? null;
+}
+
+const TOP_LEVEL_FRONTMATTER_LINE_PATTERN =
+	/^([^\s:#][^:]*):(?:[ \t]*(.*))?$/;
+const BLOCK_SCALAR_INDICATOR_PATTERN = /^[|>]/;
+const FLOW_COLLECTION_PATTERN = /^[[{]/;
+
+/**
+ * 从 frontmatter 正文解析顶层「键: 标量值」表。
+ *
+ * - 缩进行、顶层列表项、注释行一律跳过（嵌套对象 / 列表 / 多行块标量视为无值）；
+ * - 只按第一个冒号切分（值里可含冒号，如时间 / URL）；
+ * - 键保留原样（大小写敏感），值去首尾匹配引号后 trim；
+ * - 值为空且后续有缩进块（列表 / 嵌套 / 块标量）→ 忽略该键；
+ *   值为空且无后续缩进 → 记为 `''`（排序判定时仍算无值）。
+ *
+ * 纯字符串查表，不拼正则按属性名匹配，天然免疫 `(` / `+` 等元字符。
+ */
+export function parseFrontmatterScalarProperties(
+	frontmatterBody: string | null,
+): Record<string, string> {
+	const result: Record<string, string> = {};
+	if (!frontmatterBody) {
+		return result;
+	}
+
+	const lines = frontmatterBody.split(/\r?\n/);
+	for (let index = 0; index < lines.length; index += 1) {
+		const line = lines[index] ?? '';
+		if (!line.trim()) {
+			continue;
+		}
+		// 缩进行：嵌套对象 / 列表 / 多行块标量的续行
+		if (/^\s/.test(line)) {
+			continue;
+		}
+		if (/^#/.test(line) || /^[-*+]\s/.test(line)) {
+			continue;
+		}
+
+		const match = line.match(TOP_LEVEL_FRONTMATTER_LINE_PATTERN);
+		if (!match) {
+			continue;
+		}
+
+		const key = (match[1] ?? '').trim();
+		if (!key) {
+			continue;
+		}
+
+		const rawValue = (match[2] ?? '').trim();
+		if (
+			BLOCK_SCALAR_INDICATOR_PATTERN.test(rawValue) ||
+			FLOW_COLLECTION_PATTERN.test(rawValue)
+		) {
+			continue;
+		}
+
+		if (rawValue.length === 0) {
+			if (hasIndentedContinuation(lines, index)) {
+				continue;
+			}
+			result[key] = '';
+			continue;
+		}
+
+		result[key] = stripMatchingQuotes(rawValue).trim();
+	}
+
+	return result;
+}
+
+function hasIndentedContinuation(lines: string[], index: number): boolean {
+	for (let next = index + 1; next < lines.length; next += 1) {
+		const nextLine = lines[next] ?? '';
+		if (!nextLine.trim()) {
+			continue;
+		}
+		return /^\s/.test(nextLine);
+	}
+	return false;
 }
 
 function stripMatchingQuotes(value: string): string {

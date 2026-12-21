@@ -37,6 +37,11 @@ export type TaskListSortMode =
 	| 'name-desc'
 	| 'priority-desc'
 	| 'priority-asc';
+/**
+ * 任务列表「自定义属性优先排序」的方向（仅当属性名非空时生效）。
+ * asc = 属性值升序（日期早 / 数值小在前），desc = 降序。
+ */
+export type TaskListCustomSortDirection = 'asc' | 'desc';
 export type TaskListGroupMode = 'none' | 'status' | 'priority';
 
 /** 任务搜索的入口形态：常驻内联输入框（默认）或旧的弹窗。 */
@@ -117,6 +122,13 @@ export interface IOTOTasksCenterSettings {
 	projectListSortMode: ProjectListSortMode;
 	projectListGroupMode: ProjectListGroupMode;
 	taskListSortMode: TaskListSortMode;
+	/**
+	 * 任务列表自定义排序属性名；空串 = 关闭（走 taskListSortMode）。
+	 * 属性名 trim 后大小写敏感精确匹配 frontmatter 顶层的标量属性。
+	 */
+	taskListCustomSortProperty: string;
+	/** 自定义属性排序方向（仅属性名非空时生效）。 */
+	taskListCustomSortDirection: TaskListCustomSortDirection;
 	taskListGroupMode: TaskListGroupMode;
 	taskListTimeFilter: TaskListTimeFilter;
 	showTaskHierarchy: boolean;
@@ -199,6 +211,8 @@ export const DEFAULT_SETTINGS: IOTOTasksCenterSettings = {
 	projectListSortMode: 'incomplete-count',
 	projectListGroupMode: 'none',
 	taskListSortMode: 'created-desc',
+	taskListCustomSortProperty: '',
+	taskListCustomSortDirection: 'asc',
 	taskListGroupMode: 'none',
 	taskListTimeFilter: 'none',
 	showTaskHierarchy: true,

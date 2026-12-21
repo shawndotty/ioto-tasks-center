@@ -4,6 +4,7 @@ import type {
 	ProjectListSortMode,
 	TaskFileLinkViewMode,
 	TaskLinkBadgeBackgroundMode,
+	TaskListCustomSortDirection,
 	TaskListGroupMode,
 	TaskListSortMode,
 	TaskListTimeFilter,
@@ -48,6 +49,16 @@ export function getTaskListSortModeOptions(): Record<TaskListSortMode, string> {
 		'name-desc': t('task.sort.nameDesc'),
 		'priority-desc': t('task.sort.priorityDesc'),
 		'priority-asc': t('task.sort.priorityAsc'),
+	};
+}
+
+export function getTaskListCustomSortDirectionOptions(): Record<
+	TaskListCustomSortDirection,
+	string
+> {
+	return {
+		asc: t('task.sort.customPropertyAsc'),
+		desc: t('task.sort.customPropertyDesc'),
 	};
 }
 
@@ -169,6 +180,12 @@ export function isTaskListSortMode(value: string): value is TaskListSortMode {
 		value === 'priority-desc' ||
 		value === 'priority-asc'
 	);
+}
+
+export function isTaskListCustomSortDirection(
+	value: string,
+): value is TaskListCustomSortDirection {
+	return value === 'asc' || value === 'desc';
 }
 
 export function isTaskListGroupMode(value: string): value is TaskListGroupMode {

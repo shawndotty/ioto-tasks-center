@@ -16,6 +16,7 @@ import {
 import type { IOTOTasksCenterView } from '../iotoTasksCenterView';
 import type {
 	IOTOTasksCenterSettings,
+	TaskListCustomSortDirection,
 	TaskListSortMode,
 } from '../../settings-types';
 import type {
@@ -40,6 +41,8 @@ export interface TaskLinksLaunchContext {
 	taskPath: string;
 	roots: TaskLinksRoots;
 	sortMode: TaskListSortMode;
+	customProperty?: string;
+	customDirection?: TaskListCustomSortDirection;
 	showProjectNameInTaskList: boolean;
 	useIOTOTaskViewAsDefault: boolean;
 	/** 有视图走预览叶；无视图（命令 1）退到标签页。 */
@@ -61,6 +64,8 @@ export function openTaskLinksFromView(
 			outcomeRootPath: view.getOutcomeRootPath(),
 		},
 		sortMode: view.getTaskListSortMode(),
+		customProperty: view.getTaskListCustomSortProperty(),
+		customDirection: view.getTaskListCustomSortDirection(),
 		showProjectNameInTaskList: view.getShowProjectNameInTaskList(),
 		useIOTOTaskViewAsDefault: view.getUseIOTOTaskViewAsDefault(),
 		view,
@@ -83,6 +88,8 @@ export function openTaskLinksFromSettings(
 			outcomeRootPath: settings.outcomeRootPath,
 		},
 		sortMode: settings.taskListSortMode,
+		customProperty: settings.taskListCustomSortProperty,
+		customDirection: settings.taskListCustomSortDirection,
 		showProjectNameInTaskList: settings.showProjectNameInTaskList,
 		useIOTOTaskViewAsDefault: settings.useIOTOTaskViewAsDefault,
 	});
@@ -95,6 +102,8 @@ function openTaskLinksWindow(context: TaskLinksLaunchContext): void {
 		roots: context.roots,
 		taskPath: context.taskPath,
 		sortMode: context.sortMode,
+		customProperty: context.customProperty,
+		customDirection: context.customDirection,
 		showProjectNameInTaskList: context.showProjectNameInTaskList,
 	});
 
@@ -109,6 +118,8 @@ function openTaskLinksWindow(context: TaskLinksLaunchContext): void {
 				roots: context.roots,
 				taskPath,
 				sortMode: context.sortMode,
+				customProperty: context.customProperty,
+				customDirection: context.customDirection,
 				showProjectNameInTaskList: context.showProjectNameInTaskList,
 			}),
 		// 「切换」图标的候选：任务根目录下的任务笔记（点击时现取，排除项目元数据 _project.md）。

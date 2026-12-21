@@ -3,9 +3,11 @@ import { t } from '../../lang/helpter';
 import {
 	getProjectListSortModeOptions,
 	getTaskLinkBadgeBackgroundModeOptions,
+	getTaskListCustomSortDirectionOptions,
 	getTaskSearchEntryModeOptions,
 	isProjectListSortMode,
 	isTaskLinkBadgeBackgroundMode,
+	isTaskListCustomSortDirection,
 	isTaskSearchEntryMode,
 } from '../../settings-options';
 import type IOTOTasksCenter from '../../main';
@@ -30,6 +32,7 @@ export function renderTaskListSection(
 	renderOutlinksAndBadgesSection(containerEl, plugin);
 	renderTaskFilterTabsSection(containerEl, plugin);
 	renderProjectSortSection(containerEl, plugin);
+	renderTaskListSortSection(containerEl, plugin);
 	renderTaskNoteMenuSection(containerEl, plugin);
 	renderTaskSearchEntryModeSection(containerEl, plugin);
 }
@@ -177,6 +180,46 @@ function renderProjectSortSection(
 					}
 
 					await plugin.updateProjectListSortMode(value);
+				});
+		});
+}
+
+function renderTaskListSortSection(
+	containerEl: HTMLElement,
+	plugin: IOTOTasksCenter,
+): void {
+	new Setting(containerEl)
+		.setName(t('settings.heading.taskListSort'))
+		.setHeading();
+
+	new Setting(containerEl)
+		.setName(t('settings.taskListCustomSort.property.name'))
+		.setDesc(t('settings.taskListCustomSort.property.desc'))
+		.addText((text) =>
+			text
+				.setPlaceholder(t('modal.taskListCustomSort.placeholder'))
+				.setValue(plugin.settings.taskListCustomSortProperty)
+				.onChange(async (value) => {
+					await plugin.updateTaskListCustomSortProperty(value);
+				}),
+		);
+
+	const directionOptions = getTaskListCustomSortDirectionOptions();
+	new Setting(containerEl)
+		.setName(t('settings.taskListCustomSort.direction.name'))
+		.addDropdown((dropdown) => {
+			for (const [value, label] of Object.entries(directionOptions)) {
+				dropdown.addOption(value, label);
+			}
+
+			dropdown
+				.setValue(plugin.settings.taskListCustomSortDirection)
+				.onChange(async (value) => {
+					if (!isTaskListCustomSortDirection(value)) {
+						return;
+					}
+
+					await plugin.updateTaskListCustomSortDirection(value);
 				});
 		});
 }

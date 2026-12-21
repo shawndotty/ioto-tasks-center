@@ -12,6 +12,7 @@ import { moveTaskNoteToProject } from '../../tasks-center/task-note-project-move
 import type { TaskCreationType } from '../../tasks-center/task-template-config';
 import type { TaskListTimeFilter } from '../../settings';
 import { TaskNameModal } from '../../ui/taskNameModal';
+import { TaskListCustomSortModal } from '../../ui/taskListCustomSortModal';
 import { batchAssignUpTask } from './batch-edit-operations';
 import { removeDraggedTaskParent } from './drag-controller';
 import { openTaskLinksFromView } from './task-links-entry';
@@ -19,6 +20,7 @@ import { openProjectNotesFromView } from './project-notes-entry';
 import {
 	getProjectListGroupModeOptions,
 	getProjectListSortModeOptions,
+	getTaskListCustomSortDirectionOptions,
 	getTaskListGroupModeOptions,
 	getTaskListSortModeOptions,
 } from '../../settings';
@@ -197,6 +199,17 @@ export function showProjectPresentationMenu(
 	menu.showAtMouseEvent(event);
 }
 
+function openTaskListCustomSortModal(view: IOTOTasksCenterView): void {
+	new TaskListCustomSortModal(view.app, {
+		initialProperty: view.getTaskListCustomSortProperty(),
+		initialDirection: view.getTaskListCustomSortDirection(),
+		onSave: async (property, direction) => {
+			await view.updateTaskListCustomSortProperty(property);
+			await view.updateTaskListCustomSortDirection(direction);
+		},
+	}).open();
+}
+
 export function showTaskPresentationMenu(
 	view: IOTOTasksCenterView,
 	event: MouseEvent,
@@ -230,6 +243,61 @@ export function showTaskPresentationMenu(
 									: t('view.notice.updateTaskSortFailed');
 							new Notice(message);
 						});
+				}),
+		);
+	}
+
+	const currentCustomSortProperty = view.getTaskListCustomSortProperty();
+	const currentCustomSortDirection = view.getTaskListCustomSortDirection();
+	const customSortDirectionOptions = getTaskListCustomSortDirectionOptions();
+
+	menu.addSeparator();
+
+	if (currentCustomSortProperty) {
+		menu.addItem((item) =>
+			item
+				.setTitle(
+					t('task.sort.customPropertyCurrent', [
+						currentCustomSortProperty,
+						customSortDirectionOptions[currentCustomSortDirection],
+					]),
+				)
+				.setDisabled(true),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle(t('task.sort.customPropertyEdit'))
+				.onClick(() => {
+					runAfterMenuCloses(menu, () => {
+						openTaskListCustomSortModal(view);
+					});
+				}),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle(t('task.sort.customPropertyClear'))
+				.onClick(() => {
+					runAfterMenuCloses(menu, () => {
+						void view
+							.updateTaskListCustomSortProperty('')
+							.catch((error: unknown) => {
+								const message =
+									error instanceof Error
+										? error.message
+										: t('view.notice.updateTaskSortFailed');
+								new Notice(message);
+							});
+					});
+				}),
+		);
+	} else {
+		menu.addItem((item) =>
+			item
+				.setTitle(t('task.sort.customPropertyMenu'))
+				.onClick(() => {
+					runAfterMenuCloses(menu, () => {
+						openTaskListCustomSortModal(view);
+					});
 				}),
 		);
 	}

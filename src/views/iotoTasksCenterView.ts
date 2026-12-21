@@ -20,6 +20,7 @@ import type {
 	ProjectListGroupMode,
 	ProjectListSortMode,
 	TaskLinkBadgeBackgroundMode,
+	TaskListCustomSortDirection,
 	TaskListGroupMode,
 	TaskListSortMode,
 	TaskListTimeFilter,
@@ -279,6 +280,8 @@ export class IOTOTasksCenterView extends ItemView {
 	readonly getProjectListSortMode: () => ProjectListSortMode;
 	readonly getProjectListGroupMode: () => ProjectListGroupMode;
 	readonly getTaskListSortMode: () => TaskListSortMode;
+	readonly getTaskListCustomSortProperty: () => string;
+	readonly getTaskListCustomSortDirection: () => TaskListCustomSortDirection;
 	readonly getTaskListGroupMode: () => TaskListGroupMode;
 	readonly getTaskListTimeFilter: () => TaskListTimeFilter;
 	readonly updateTaskListTimeFilter: (
@@ -306,6 +309,12 @@ export class IOTOTasksCenterView extends ItemView {
 	) => Promise<void>;
 	readonly updateTaskListSortMode: (
 		sortMode: TaskListSortMode,
+	) => Promise<void>;
+	readonly updateTaskListCustomSortProperty: (
+		property: string,
+	) => Promise<void>;
+	readonly updateTaskListCustomSortDirection: (
+		direction: TaskListCustomSortDirection,
 	) => Promise<void>;
 	readonly updateTaskListGroupMode: (
 		groupMode: TaskListGroupMode,
@@ -388,6 +397,12 @@ export class IOTOTasksCenterView extends ItemView {
 		getHiddenTaskFilterTabs: () => string[],
 		getAppearanceStyle: () => TaskViewAppearanceStyle,
 		getTasksCenterAppearanceMode: () => TasksCenterAppearanceMode,
+		getTaskListCustomSortProperty: () => string,
+		getTaskListCustomSortDirection: () => TaskListCustomSortDirection,
+		updateTaskListCustomSortProperty: (property: string) => Promise<void>,
+		updateTaskListCustomSortDirection: (
+			direction: TaskListCustomSortDirection,
+		) => Promise<void>,
 	) {
 		super(leaf);
 		this.navigation = true;
@@ -430,6 +445,12 @@ export class IOTOTasksCenterView extends ItemView {
 		this.getHiddenTaskFilterTabs = getHiddenTaskFilterTabs;
 		this.getAppearanceStyle = getAppearanceStyle;
 		this.getTasksCenterAppearanceMode = getTasksCenterAppearanceMode;
+		this.getTaskListCustomSortProperty = getTaskListCustomSortProperty;
+		this.getTaskListCustomSortDirection = getTaskListCustomSortDirection;
+		this.updateTaskListCustomSortProperty =
+			updateTaskListCustomSortProperty;
+		this.updateTaskListCustomSortDirection =
+			updateTaskListCustomSortDirection;
 	}
 
 	getViewType(): string {
