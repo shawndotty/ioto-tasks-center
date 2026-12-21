@@ -1926,6 +1926,30 @@ button:not(.clickable-icon).ioto-tasks-center__status-checklist-popover-item {
 	width: 100%;
 }
 
+/* 自定义属性排序弹窗：属性名输入 + 方向下拉同一行，中间留 8px；
+   仅在本行内覆盖 __modal-input 的 width: 100%，不影响其它弹窗的单输入框。 */
+.ioto-tasks-center__modal-inline-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.ioto-tasks-center__modal-inline-row .ioto-tasks-center__modal-input {
+	width: auto;
+}
+
+/* 输入框占满剩余宽度，min-width: 0 防止长 placeholder 把下拉顶出弹窗 */
+.ioto-tasks-center__modal-inline-row > input {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+/* 下拉按内容宽度（升序/降序很短），不参与伸缩 */
+.ioto-tasks-center__modal-inline-row > select {
+	flex: 0 0 auto;
+	min-width: 88px;
+}
+
 /* 模板变量弹窗：
    1) 核心 .setting-item 是 align-items: flex-start，变量名会顶在行首而与较高的输入框不共中线 → 行内改为垂直居中；
    2) 核心 .setting-item-info / .setting-item-control 都是 flex: 1 1 auto，两者按内容宽度分摊一行

@@ -52,7 +52,11 @@ export class TaskListCustomSortModal extends Modal {
 		});
 		descriptionEl.addClass('ioto-tasks-center__modal-desc');
 
-		this.propertyInput = new TextComponent(this.contentEl);
+		const rowEl = this.contentEl.createDiv({
+			cls: 'ioto-tasks-center__modal-inline-row',
+		});
+
+		this.propertyInput = new TextComponent(rowEl);
 		this.propertyInput.setPlaceholder(
 			t('modal.taskListCustomSort.placeholder'),
 		);
@@ -67,7 +71,7 @@ export class TaskListCustomSortModal extends Modal {
 			}
 		});
 
-		this.directionSelect = new DropdownComponent(this.contentEl);
+		this.directionSelect = new DropdownComponent(rowEl);
 		const directionOptions = getTaskListCustomSortDirectionOptions();
 		for (const [value, label] of Object.entries(directionOptions)) {
 			this.directionSelect.addOption(value, label);
