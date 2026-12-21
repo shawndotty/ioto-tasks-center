@@ -13,8 +13,13 @@ import {
 	commitBlockRange,
 	type CommitOutcome,
 } from './commit-task-line';
+import {
+	mapRenderedPrefixToSource,
+	offsetOfLineInSectionBody,
+} from './click-caret';
 import { mountEmbeddedEditor } from './embedded-editor';
 import type { EmbeddedEditorHandle } from './embedded-editor';
+import type { EditCaretPoint } from './render-note-types';
 import { queryScrollEl, querySectionEl } from './task-view-helpers';
 import { persistSectionFolds } from './task-view-section-fold';
 import type { TaskViewHost } from './task-view-host';
@@ -35,6 +40,7 @@ import type { TaskViewHost } from './task-view-host';
 export async function beginSectionEdit(
 	view: TaskViewHost,
 	startLine: number,
+	point?: EditCaretPoint | null,
 ): Promise<void> {
 	if (!view.supportsInlineEdit() || !view.file) {
 		new Notice(t('notice.iotoTaskView.inlineEditUnavailable'));
@@ -174,9 +180,70 @@ export async function beginSectionEdit(
 	// 光标落「正文最后一行实内容的行尾」，而不是文档末尾的块间空行；
 	// 长节才真的会滚（scrollIntoView 是 nearest 语义，短节零跳动）。
 	// [[Research-20261020-111245]] §3.3
-	handle.setCursor(sectionBodyCaretOffset(initialValue), {
-		scrollIntoView: true,
-	});
+	// Shift 点击点优先（[[Plan-20261221-214409]] §四 M4）：块级起始行（P1）+ 字符级映射（P2）；
+	// 任何一步失败回退现有「最后实内容行尾」落点。
+	const targetOffset = resolveSectionCaretOffset(
+		initialValue,
+		section.startLine,
+		section.endLine,
+		lines,
+		point,
+	);
+	if (targetOffset !== null) {
+		handle.setCursor(targetOffset, { scrollIntoView: true });
+	} else {
+		handle.setCursor(sectionBodyCaretOffset(initialValue), {
+			scrollIntoView: true,
+		});
+	}
+}
+
+/** 把 Shift 点击点换算为节编辑器内的源码偏移；不可用 / 失败返回 `null`。 */
+function resolveSectionCaretOffset(
+	initialValue: string,
+	sectionStartLine: number,
+	sectionEndLine: number,
+	lines: string[],
+	point?: EditCaretPoint | null,
+): number | null {
+	if (!point || typeof point.srcStartLine !== 'number') {
+		return null;
+	}
+	const srcStartLine = point.srcStartLine;
+	const srcEndLine =
+		typeof point.srcEndLine === 'number' ? point.srcEndLine : srcStartLine;
+	// 行漂移 / 越界：视为失败回退
+	if (
+		srcStartLine < sectionStartLine + 1 ||
+	srcEndLine > sectionEndLine ||
+	srcStartLine > srcEndLine
+	) {
+		return null;
+	}
+	const blockOffset = offsetOfLineInSectionBody(
+		initialValue,
+		sectionStartLine,
+		srcStartLine,
+	);
+	if (blockOffset === null) {
+		return null;
+	}
+	if (
+		typeof point.renderedOffset === 'number' &&
+		typeof point.renderedText === 'string'
+	) {
+		const blockMarkdown = lines.slice(srcStartLine, srcEndLine + 1).join('\n');
+		const within = mapRenderedPrefixToSource(
+			blockMarkdown,
+			point.renderedText,
+			point.renderedOffset,
+		);
+		if (within !== null) {
+			return blockOffset + within;
+		}
+	}
+	// P1 块级回退：块起始行行首
+	return blockOffset;
 }
 
 /** `Esc`：先提交、再落回（与续行同构；Section 无卡片选中态可回填）。 */

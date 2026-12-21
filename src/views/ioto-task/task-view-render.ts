@@ -439,11 +439,11 @@ export function buildEditingController(view: TaskViewHost): TaskNoteEditing {
 		collapseMulti: () => {
 			view.collapseMulti();
 		},
-		beginEdit: (line) => {
-			void view.beginEdit(line);
+		beginEdit: (line, caretOffset, point) => {
+			void view.beginEdit(line, caretOffset, point);
 		},
-		beginContinuationEdit: (line) => {
-			void view.beginContinuationEdit(line);
+		beginContinuationEdit: (line, point) => {
+			void view.beginContinuationEdit(line, point);
 		},
 		insertSibling: (line) => {
 			void view.insertSibling(line);
@@ -521,8 +521,8 @@ export function buildEditingController(view: TaskViewHost): TaskNoteEditing {
 					deleteCards: (lines) => {
 						dispatchDeleteCards(view, lines);
 					},
-					focusZoomEditor: (line: number) => {
-						view.focusZoomEditor(line);
+					focusZoomEditor: (line: number, point) => {
+						view.focusZoomEditor(line, point);
 					},
 					// 「只看本节」：布局层聚焦，可编辑 / 可选中 / 可搜索。
 					toggleSectionZoom: (startLine: number) => {
@@ -536,8 +536,8 @@ export function buildEditingController(view: TaskViewHost): TaskNoteEditing {
 					togglePrimarySection: (startLine: number) => {
 						void view.togglePrimarySection(startLine);
 					},
-					editSection: (startLine: number) => {
-						void view.beginSectionEdit(startLine);
+					editSection: (startLine: number, point) => {
+						void view.beginSectionEdit(startLine, point);
 					},
 					// 标题独立编辑：双击标题 / 点右缘铅笔（不重绘、单行写回）。
 					editSectionTitle: (startLine: number) => {

@@ -10,6 +10,23 @@
  */
 import type { PaneType } from 'obsidian';
 
+/**
+ * Shift 进编辑时捕获的点击落点（在预览 DOM 仍存活时、首个 await 之前算好）。
+ * 见 `click-caret.ts` 与 [[Plan-20261221-214409]] §3.1。
+ */
+export interface EditCaretPoint {
+	/** 相对命中内容块「内容盒」左上角的偏移（px） */
+	dx: number;
+	dy: number;
+	/** Section 正文：命中的 .md 块真实文件行号区间（0 基，含端点） */
+	srcStartLine?: number;
+	srcEndLine?: number;
+	/** Section 正文：点击处在该块渲染文本中的前缀字符数 */
+	renderedOffset?: number;
+	/** Section 正文：点击时该 .md 块的渲染文本快照（字符级映射用） */
+	renderedText?: string;
+}
+
 /** 编辑交互回调（由 `IOTOTaskView` 注入；只读态 `enabled = false`）。 */
 export interface TaskNoteEditing {
 	readonly enabled: boolean;
@@ -47,12 +64,23 @@ export interface TaskNoteEditing {
 	 * 「仅选中、未编辑」的卡也保留（[[Plan-20261006-161121]] §2.2e）。
 	 */
 	readonly keepVisibleLine?: number | null;
-	/** 进入卡片正文内联编辑（同时会提交上一张正在编辑的卡片） */
-	beginEdit(line: number): void;
+	/**
+	 * 进入卡片正文内联编辑（同时会提交上一张正在编辑的卡片）。
+	 * `point` = Shift 手势捕获的点击落点（缺省 = 现有落点）。
+	 */
+	beginEdit(
+		line: number,
+		caretOffset?: number | null,
+		point?: EditCaretPoint | null,
+	): void;
 	/**
 	 * 点续行块：进入该卡续行的就地多行编辑（会先提交正在编辑的标题 / 其它续行）。
+	 * `point` = Shift 手势捕获的点击落点（缺省 = 现有落点）。
 	 */
-	beginContinuationEdit(line: number): void;
+	beginContinuationEdit(
+		line: number,
+		point?: EditCaretPoint | null,
+	): void;
 	/**
 	 * 选择态 `Shift+Enter`：在 `line` 下方插入一张同级空卡片，并进入其编辑态。
 	 * 与编辑态 `Enter` 的「新建同级」同源，只是不拆分当前正文。
@@ -151,7 +179,7 @@ export interface TaskNoteEditing {
 	 * 放大卡点击一律走这里——不走「未选中 → 先选中」两段式，也不回落选中态。
 	 * **缺省 = 放大不可用**（只读 / 不支持内联编辑时不显示放大按钮）。
 	 */
-	focusZoomEditor?(line: number): void;
+	focusZoomEditor?(line: number, point?: EditCaretPoint | null): void;
 	/**
 	 * 当前「只看本节」聚焦的 Section 起始行（getter，读实时值）；未聚焦 `null`。
 	 *
@@ -181,7 +209,7 @@ export interface TaskNoteEditing {
 	 * 参数是该 Section 的 `startLine`（不含 `NoteSection`，保持叶子模块零业务出边）。
 	 * **缺省 = 按钮不渲染**（只读 / 不支持内联编辑时不显示编辑按钮）。
 	 */
-	editSection?(startLine: number): void;
+	editSection?(startLine: number, point?: EditCaretPoint | null): void;
 	/**
 	 * 双击标题 / 点标题右缘铅笔：进入该节标题的单行就地编辑。
 	 * **缺省 = 不可用**（只读 / 不支持内联编辑时不挂事件、不建铅笔）。

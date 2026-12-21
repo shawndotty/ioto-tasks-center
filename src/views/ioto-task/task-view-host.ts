@@ -27,6 +27,7 @@ import type { EmbeddedEditorHandle } from './embedded-editor';
 import type { SectionTitleEditorHandle } from './task-view-section-title-edit';
 import type { EditingKind } from './task-view-editing-state';
 import type {
+	EditCaretPoint,
 	TaskContinuationFold,
 	TaskHierarchyFold,
 	TaskNoteEditing,
@@ -281,11 +282,11 @@ export interface TaskViewHost extends Component {
 
 	// ---- 薄代理方法：聚焦放大 ----
 	toggleZoomCard(line: number): void;
-	enterZoom(line: number): Promise<void>;
+	enterZoom(line: number, point?: EditCaretPoint | null): Promise<void>;
 	exitZoom(): void;
 	restoreZoom(): void;
 	flushZoomEdit(): Promise<void>;
-	focusZoomEditor(line: number): void;
+	focusZoomEditor(line: number, point?: EditCaretPoint | null): void;
 
 	// ---- 薄代理方法：只看本节 ----
 	toggleSectionZoom(startLine: number): void;
@@ -382,7 +383,11 @@ export interface TaskViewHost extends Component {
 	deleteMultiSelected(): Promise<void>;
 
 	// ---- 薄代理方法：内联编辑（标题） ----
-	beginEdit(line: number, caretOffset?: number | null): Promise<void>;
+	beginEdit(
+		line: number,
+		caretOffset?: number | null,
+		point?: EditCaretPoint | null,
+	): Promise<void>;
 	commitEdit(): Promise<void>;
 	destroyActiveEditor(): void;
 	refreshCardActions(line: number): void;
@@ -392,7 +397,10 @@ export interface TaskViewHost extends Component {
 	autosaveEdit(): Promise<void>;
 
 	// ---- 薄代理方法：续行编辑 ----
-	beginContinuationEdit(line: number): Promise<void>;
+	beginContinuationEdit(
+		line: number,
+		point?: EditCaretPoint | null,
+	): Promise<void>;
 	beginNewContinuationEdit(line: number): Promise<void>;
 	onContinuationEnter(cm: EditorView): boolean;
 	onContinuationDeleteEmpty(): boolean;
@@ -402,7 +410,10 @@ export interface TaskViewHost extends Component {
 	autosaveContinuation(): Promise<void>;
 
 	// ---- 薄代理方法：Section 编辑 ----
-	beginSectionEdit(startLine: number): Promise<void>;
+	beginSectionEdit(
+		startLine: number,
+		point?: EditCaretPoint | null,
+	): Promise<void>;
 	commitSectionEdit(): Promise<void>;
 	destroySectionEditor(): void;
 	autosaveSection(): Promise<void>;

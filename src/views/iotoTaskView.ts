@@ -54,6 +54,7 @@ import {
 	type EditingKind,
 } from './ioto-task/task-view-editing-state';
 import type {
+	EditCaretPoint,
 	TaskContinuationFold,
 	TaskHierarchyFold,
 	TaskNoteEditing,
@@ -850,13 +851,13 @@ export class IOTOTaskView extends TextFileView {
 
 	// ---- 聚焦放大 ----
 	toggleZoomCard(line: number): void { toggleZoomCard(this, line); }
-	async enterZoom(line: number): Promise<void> { await enterZoom(this, line); }
+	async enterZoom(line: number, point?: EditCaretPoint | null): Promise<void> { await enterZoom(this, line, point); }
 	applyZoomDom(line: number): void { applyZoomDom(this, line); }
 	exitZoom(): void { exitZoom(this); }
 	restoreZoom(): void { restoreZoom(this); }
 	syncZoomButton(cardEl: HTMLElement | null): void { syncZoomButton(this, cardEl); }
 	async flushZoomEdit(): Promise<void> { await flushZoomEdit(this); }
-	focusZoomEditor(line: number): void { focusZoomEditor(this, line); }
+	focusZoomEditor(line: number, point?: EditCaretPoint | null): void { focusZoomEditor(this, line, point); }
 
 	// ---- 只看本节（Section 级布局聚焦）----
 	toggleSectionZoom(startLine: number): void { toggleSectionZoom(this, startLine); }
@@ -906,8 +907,12 @@ export class IOTOTaskView extends TextFileView {
 	modEnterHost(): ModEnterHost { return modEnterHost(this); }
 
 	// ---- 内联编辑（标题） ----
-	async beginEdit(line: number, caretOffset?: number | null): Promise<void> {
-		await beginEdit(this, line, caretOffset);
+	async beginEdit(
+		line: number,
+		caretOffset?: number | null,
+		point?: EditCaretPoint | null,
+	): Promise<void> {
+		await beginEdit(this, line, caretOffset, point);
 	}
 	expandSectionContaining(line: number): boolean { return expandSectionContaining(this, line); }
 	async commitEdit(): Promise<void> { await commitEdit(this); }
@@ -919,8 +924,11 @@ export class IOTOTaskView extends TextFileView {
 	async autosaveEdit(): Promise<void> { await autosaveEdit(this); }
 
 	// ---- 续行编辑 ----
-	async beginContinuationEdit(line: number): Promise<void> {
-		await beginContinuationEdit(this, line);
+	async beginContinuationEdit(
+		line: number,
+		point?: EditCaretPoint | null,
+	): Promise<void> {
+		await beginContinuationEdit(this, line, point);
 	}
 	async beginNewContinuationEdit(line: number): Promise<void> {
 		await beginNewContinuationEdit(this, line);
@@ -937,8 +945,11 @@ export class IOTOTaskView extends TextFileView {
 	async autosaveContinuation(): Promise<void> { await autosaveContinuation(this); }
 
 	// ---- Section 编辑 ----
-	async beginSectionEdit(startLine: number): Promise<void> {
-		await beginSectionEdit(this, startLine);
+	async beginSectionEdit(
+		startLine: number,
+		point?: EditCaretPoint | null,
+	): Promise<void> {
+		await beginSectionEdit(this, startLine, point);
 	}
 	async commitSectionEdit(): Promise<void> { await commitSectionEdit(this); }
 	destroySectionEditor(): void { destroySectionEditor(this); }

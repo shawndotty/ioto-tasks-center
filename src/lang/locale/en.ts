@@ -1560,6 +1560,12 @@ const en = {
 	'taskLinks.pager.prev': 'Previous page',
 	'taskLinks.pager.next': 'Next page',
 	'taskLinks.pager.label': 'Page {0} / {1} · {2} items',
+	// Shift 进编辑定位光标（[[Plan-20261221-214409]] §四 M5）
+	'shortcutHelp.key.shiftDoubleClick': 'Shift + double-click',
+	'shortcutHelp.action.select.caretEdit':
+		'Enter editing with the caret where you clicked',
+	'shortcutHelp.note.select.caretEdit':
+		'Shift + double-click a card title or section text; Shift + click a continuation or zoomed card',
 } as const;
 
 export default en;

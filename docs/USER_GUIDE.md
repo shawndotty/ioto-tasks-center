@@ -174,6 +174,7 @@ The task view (card layout) can select several cards at once, mainly for bulk de
 
 - **`Cmd` / `Ctrl` + click a card** — add it to / remove it from the selection; clicking it again deselects it
 - **`Shift` + click a card** — select from the anchor to this card (the anchor stays put; keep `Shift`-clicking to stretch or shrink the range; with `Cmd` / `Ctrl` held too, the `Cmd` / `Ctrl` behaviour wins)
+- **`Shift` + edit gesture to place the caret** — `Shift` + double-click a card title, `Shift` + click a continuation or a zoomed card, or `Shift` + double-click section body text → enter editing with the caret where you clicked (Section titles still select all on `Shift` + double-click); without `Shift` nothing changes
 - **Drag on an empty area** — pull a dashed box; every card the box touches is selected (a partial overlap counts). Dragging to the top or bottom edge scrolls automatically
 - **`Esc`** — narrow back to the anchor card (a second `Esc` falls through to the existing "only this section" chain)
 - **`Delete` / `Backspace` or the toolbar delete button** — one shared confirmation dialog, then a **single** write deletes everything selected

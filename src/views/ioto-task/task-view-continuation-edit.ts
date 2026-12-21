@@ -16,6 +16,7 @@ import {
 	commitTaskLineAction,
 	type CommitOutcome,
 } from './commit-task-line';
+import { placeCaretByPoint } from './click-caret';
 import { mountEmbeddedEditor } from './embedded-editor';
 import type { EmbeddedEditorHandle } from './embedded-editor';
 import {
@@ -24,6 +25,7 @@ import {
 } from './continuation-fold';
 import { forgetContinuationFold } from './task-view-continuation-fold';
 import type { TaskViewHost } from './task-view-host';
+import type { EditCaretPoint } from './render-note-types';
 
 /**
  * 点续行块进入就地多行编辑。
@@ -35,6 +37,7 @@ import type { TaskViewHost } from './task-view-host';
 export async function beginContinuationEdit(
 	view: TaskViewHost,
 	line: number,
+	point?: EditCaretPoint | null,
 ): Promise<void> {
 	if (!view.supportsInlineEdit() || !view.file) {
 		new Notice(t('notice.iotoTaskView.inlineEditUnavailable'));
@@ -144,6 +147,10 @@ export async function beginContinuationEdit(
 	view.continuationHandle = handle;
 	view.applySelection(line); // 卡片高亮 + 清掉旧选中
 	handle.focus();
+	// Shift 点击点：挂载 + focus 之后按相对点定位；失败保留挂载默认末尾落点。
+	if (point) {
+		placeCaretByPoint(handle, hostEl, point);
+	}
 }
 
 /**

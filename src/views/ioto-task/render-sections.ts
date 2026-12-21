@@ -32,7 +32,9 @@ import {
 	type CardVisibilityInput,
 } from './task-query-filter';
 import { renderChecklistGroup, renderMarkdownChunk } from './render-checklist-card';
+import { caretOffsetFromPoint, pointFromEvent } from './click-caret';
 import type {
+	EditCaretPoint,
 	TaskCardDrag,
 	TaskContinuationFold,
 	TaskHierarchyFold,
@@ -234,6 +236,13 @@ export function renderSection(options: RenderSectionOptions): void {
 				return;
 			}
 			event.preventDefault();
+			// Shift+双击正文：进节编辑并把光标放到点击处（[[Plan-20261221-214409]] §四 M4）；
+			// 非 Shift 仍走现有「最后实内容行尾」落点。
+			if (event.shiftKey && !event.metaKey && !event.ctrlKey) {
+				const point = captureSectionBodyPoint(target, event);
+				options.editing.editSection?.(section.startLine, point);
+				return;
+			}
 			options.editing.editSection?.(section.startLine);
 		});
 	}
@@ -678,19 +687,70 @@ function renderSectionBody(options: {
 			continue;
 		}
 
+		const chunkStart = lineIndex;
 		const markdownLines: string[] = [];
 		while (lineIndex <= section.endLine && !itemByLine.has(lineIndex)) {
 			markdownLines.push(lines[lineIndex] ?? '');
 			lineIndex += 1;
 		}
+		const chunkEnd = lineIndex - 1;
 		renderMarkdownChunk({
 			app,
 			bodyEl,
 			markdown: markdownLines.join('\n'),
 			sourcePath,
 			component,
+			srcStartLine: chunkStart,
+			srcEndLine: chunkEnd,
 		});
 	}
+}
+
+/**
+ * Section 正文 Shift+双击的落点采集：在预览 DOM 仍存活时同步完成。
+ * 取命中的 `.md` 块（含 `data-src-*` 行号区间与渲染文本快照）与 caret-from-point
+ * 前缀字符数；取不到时返回仅含相对点的 point（后续按块级 / 现有落点回退）。
+ */
+function captureSectionBodyPoint(
+	target: HTMLElement,
+	event: MouseEvent,
+): EditCaretPoint | null {
+	const mdEl = target.closest<HTMLElement>('.ioto-task-view__md');
+	if (!mdEl) {
+		return null;
+	}
+	const parseLine = (raw: string | undefined): number | undefined => {
+		if (raw === undefined) {
+			return undefined;
+		}
+		const value = Number.parseInt(raw, 10);
+		return Number.isFinite(value) ? value : undefined;
+	};
+	const srcStartLine = parseLine(mdEl.dataset.srcStartLine);
+	const srcEndLine = parseLine(mdEl.dataset.srcEndLine);
+	const renderedText = mdEl.textContent ?? '';
+	let renderedOffset: number | undefined;
+	try {
+		const hit = caretOffsetFromPoint(
+			event.clientX,
+			event.clientY,
+			mdEl.ownerDocument,
+		);
+		if (hit && mdEl.contains(hit.node)) {
+			const range = mdEl.ownerDocument.createRange();
+			range.selectNodeContents(mdEl);
+			range.setEnd(hit.node, hit.offset);
+			renderedOffset = range.toString().length;
+		}
+	} catch {
+		/* 取不到 caret 则只走块级 / 现有落点 */
+	}
+	return pointFromEvent(mdEl, event, {
+		srcStartLine,
+		srcEndLine,
+		renderedOffset,
+		renderedText,
+	});
 }
 
 /**

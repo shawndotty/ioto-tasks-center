@@ -229,6 +229,13 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
 				noteKeys: ['shortcutHelp.note.select.multiRange'],
 			},
 			{
+				// Shift+双击 / 进编辑手势：把光标放到点击处（[[Plan-20261221-214409]] §四 M5）
+				chords: [],
+				keyTextKey: 'shortcutHelp.key.shiftDoubleClick',
+				labelKey: 'shortcutHelp.action.select.caretEdit',
+				noteKeys: ['shortcutHelp.note.select.caretEdit'],
+			},
+			{
 				chords: [['Esc']],
 				labelKey: 'shortcutHelp.action.select.exitSectionZoom',
 				noteKeys: ['shortcutHelp.note.select.escZoomOnly'],

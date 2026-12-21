@@ -1,5 +1,7 @@
 import { t } from '../../lang/helpter';
 import { setIcon } from 'obsidian';
+import { placeCaretByPoint } from './click-caret';
+import type { EditCaretPoint } from './render-note-types';
 import type { TaskViewHost } from './task-view-host';
 import { hasLiveEditor, isCardEditing } from './task-view-editing-state';
 import { queryCard } from './task-view-helpers';
@@ -17,7 +19,11 @@ export function toggleZoomCard(view: TaskViewHost, line: number): void {
  * 先把编辑器确保挂到该卡上，再套放大类；放大卡恒为「单卡编辑面」，不再有选中态。
  * 编辑器挂不上（不支持内联编辑 / 目标卡缺失 / 挂载降级）则放弃放大，不留半程状态。
  */
-export async function enterZoom(view: TaskViewHost, line: number): Promise<void> {
+export async function enterZoom(
+	view: TaskViewHost,
+	line: number,
+	point?: EditCaretPoint | null,
+): Promise<void> {
 	// 🔴 放大 ≡ 单卡编辑面：只在「尚无编辑器」或「卡片级编辑」下成立
 	//（`isCardEditing`）。续行 / Section 编辑态下放大语义未定，直接放弃，
 	// 不留「放大但编辑面不是该卡」的半程状态（[[Plan-20261010-070400]] B5）。
@@ -31,7 +37,17 @@ export async function enterZoom(view: TaskViewHost, line: number): Promise<void>
 	// 先置真源：`applySelection` 读到 `zoomLine` 才不会给放大卡补 `.is-selected`
 	view.zoomLine = line;
 	if (view.editingLine !== line || !view.editingHandle) {
-		await view.beginEdit(line);
+		await view.beginEdit(line, null, point);
+	} else if (point && view.editingHandle) {
+		// 已有编辑器：不重挂，直接按相对点把光标放到点击处
+		const cardEl = queryCard(view, line);
+		const hostEl =
+			cardEl?.querySelector<HTMLElement>(
+				'.ioto-task-view__card-editor',
+			) ?? cardEl;
+		if (hostEl) {
+			placeCaretByPoint(view.editingHandle, hostEl, point);
+		}
 	}
 	if (view.editingLine !== line) {
 		// 编辑器挂不上（降级）：宁可退出，也不留「放大但只读」
@@ -194,13 +210,27 @@ export async function flushZoomEdit(view: TaskViewHost): Promise<void> {
  * 放大态点击卡片：把焦点交还内嵌编辑器（方案 A）。
  * 编辑器已在则仅 `focus()`；若因整树重绘瞬时缺位，则幂等重挂（`enterZoom`）。
  */
-export function focusZoomEditor(view: TaskViewHost, line: number): void {
+export function focusZoomEditor(
+	view: TaskViewHost,
+	line: number,
+	point?: EditCaretPoint | null,
+): void {
 	if (view.zoomLine !== line) {
 		return;
 	}
 	if (view.editingLine === line && view.editingHandle) {
 		view.editingHandle.focus();
+		if (point) {
+			const cardEl = queryCard(view, line);
+			const hostEl =
+				cardEl?.querySelector<HTMLElement>(
+					'.ioto-task-view__card-editor',
+				) ?? cardEl;
+			if (hostEl) {
+				placeCaretByPoint(view.editingHandle, hostEl, point);
+			}
+		}
 		return;
 	}
-	void view.enterZoom(line);
+	void view.enterZoom(line, point);
 }

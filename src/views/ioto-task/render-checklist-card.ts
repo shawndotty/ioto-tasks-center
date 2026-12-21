@@ -32,6 +32,7 @@ import {
 	type CardVisibilityContext,
 } from './task-query-filter';
 import { applySearchHighlight } from '../../tasks-center/search-highlight';
+import { pointFromEvent } from './click-caret';
 import {
 	CONTINUATION_COLLAPSED_CLASS,
 	CONTINUATION_SUMMARY_CLASS,
@@ -340,14 +341,34 @@ export function renderChecklistGroup(options: {
 			// 点它进**续行编辑器**，而不是「选中该卡 / 再点进标题编辑」。
 			if (target.closest('.ioto-task-view__card-continuation')) {
 				if (editing.enabled) {
-					editing.beginContinuationEdit(item.line);
+					// Shift+单击：进续写编辑并把光标放到点击处（[[Plan-20261221-214409]] §四 M3）
+					const point = event.shiftKey
+						? pointFromEvent(
+								target.closest<HTMLElement>('.ioto-task-view__md') ??
+									target.closest<HTMLElement>(
+										'.ioto-task-view__card-continuation',
+									) ??
+									cardEl,
+								event,
+							)
+						: null;
+					editing.beginContinuationEdit(item.line, point);
 				}
 				return;
 			}
 			// 方案 A（[[Discuss-20261008-173935]]）：放大态 = 单卡编辑面。点击卡片空白 /
 			// 正文区一律聚焦内嵌编辑器，不走「未选中 → 先选中」两段式、也不回落选中态。
 			if (editing.zoomLine === item.line) {
-				editing.focusZoomEditor?.(item.line);
+				// Shift+单击：聚焦编辑器并把光标放到点击处（[[Plan-20261221-214409]] §四 M3）
+				const point = event.shiftKey
+					? pointFromEvent(
+							target.closest<HTMLElement>(
+								'.ioto-task-view__card-text',
+							) ?? cardEl,
+							event,
+						)
+					: null;
+				editing.focusZoomEditor?.(item.line, point);
 				return;
 			}
 			// ⌘/Ctrl+点击：加入 / 移出多选（[[Plan-20261101-054951]] §四.4a）。
@@ -389,6 +410,44 @@ export function renderChecklistGroup(options: {
 			} else {
 				editing.select(item.line);
 			}
+		});
+
+		// Shift+双击卡片标题区：进标题编辑并把光标放到点击处（[[Plan-20261221-214409]] §3.3）。
+		// 不拦前两次 click（Shift+单击仍先走多选连选）；交互目标与上方 click 同口径排除。
+		cardEl.addEventListener('dblclick', (event) => {
+			if (
+				!event.shiftKey ||
+				event.metaKey ||
+				event.ctrlKey ||
+				!editing.enabled ||
+				editing.zoomLine === item.line
+			) {
+				return;
+			}
+			const target = event.target as HTMLElement | null;
+			if (!target) {
+				return;
+			}
+			if (
+				target.closest(
+					'a, button, input, textarea, select, [contenteditable]',
+				) ||
+				target.closest(
+					'.ioto-task-view__card-checkbox, .ioto-task-view__card-drag-handle, .ioto-task-view__badge, .ioto-task-view__card-action-btn, .ioto-task-view__delete-confirm, .ioto-task-view__card-editor, .ioto-task-view__card-continuation',
+				)
+			) {
+				return;
+			}
+			const textEl = target.closest<HTMLElement>(
+				'.ioto-task-view__card-text',
+			);
+			if (!textEl) {
+				return;
+			}
+			const point = pointFromEvent(textEl, event);
+			event.preventDefault();
+			event.stopPropagation();
+			editing.beginEdit(item.line, null, point);
 		});
 
 		// Shift+点击会先触发原生文本扩选（`user-select` 只在拖拽期被禁）。只挡这一种
@@ -595,13 +654,28 @@ export function renderMarkdownChunk(options: {
 	markdown: string;
 	sourcePath: string;
 	component: Component;
+	/** Section 正文：本块对应的真实文件行号区间（0 基，含端点）；缺省不写属性 */
+	srcStartLine?: number;
+	srcEndLine?: number;
 }): void {
 	const { app, bodyEl, markdown, sourcePath, component } = options;
 	if (markdown.trim().length === 0) {
 		return;
 	}
 
-	const markdownEl = bodyEl.createDiv({ cls: 'ioto-task-view__md markdown-rendered' });
+	const markdownEl = bodyEl.createDiv({
+		cls: 'ioto-task-view__md markdown-rendered',
+		attr: {
+			'data-src-start-line':
+				typeof options.srcStartLine === 'number'
+					? String(options.srcStartLine)
+					: null,
+			'data-src-end-line':
+				typeof options.srcEndLine === 'number'
+					? String(options.srcEndLine)
+					: null,
+		},
+	});
 	void MarkdownRenderer.render(
 		app,
 		markdown,

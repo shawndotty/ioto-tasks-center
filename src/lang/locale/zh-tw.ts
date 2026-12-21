@@ -1239,6 +1239,9 @@ const zhTW = [
 	'上一頁',
 	'下一頁',
 	'第 {0} / {1} 頁 · 共 {2} 筆',
+	'Shift + 雙擊',
+	'進入編輯並把游標放到點擊處',
+	'Shift + 雙擊卡片標題或 Section 正文；Shift + 單擊續寫區或放大態卡片',
 ] as const;
 
 export default zhTW;

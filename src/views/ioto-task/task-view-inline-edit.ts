@@ -10,8 +10,10 @@ import {
 import { applySearchHighlight } from '../../tasks-center/search-highlight';
 import { normalizeQueryTokens } from './task-query-filter';
 import { commitTaskText } from './commit-task-line';
+import { placeCaretByPoint } from './click-caret';
 import { mountEmbeddedEditor } from './embedded-editor';
 import { getSectionStateKey, renderCardActions } from './render-note';
+import type { EditCaretPoint } from './render-note-types';
 import type { TaskViewHost } from './task-view-host';
 import { isCardEditing } from './task-view-editing-state';
 import { persistSectionFolds } from './task-view-section-fold';
@@ -37,6 +39,7 @@ export async function beginEdit(
 	view: TaskViewHost,
 	line: number,
 	caretOffset?: number | null,
+	point?: EditCaretPoint | null,
 ): Promise<void> {
 	if (!view.supportsInlineEdit() || !view.file) {
 		new Notice(t('notice.iotoTaskView.inlineEditUnavailable'));
@@ -160,8 +163,11 @@ export async function beginEdit(
 	// 焦点给编辑器（`applySelection` 刚把焦点放在卡片上）
 	handle.focus();
 	// 模板 `%%Cursor%%`：挂载后默认落末尾，这里覆盖到指定偏移（clamp 在 handle 内）。
+	// Shift 点击点次之（模板偏移优先）；`placeCaretByPoint` 失败则保留挂载默认落点。
 	if (typeof caretOffset === 'number') {
 		handle.setCursor(caretOffset);
+	} else if (point) {
+		placeCaretByPoint(handle, hostEl, point);
 	}
 
 	// 方案 A1（[[Discuss-20261008-164745]] §三）：把「滚入目标卡」推迟到下一帧。

@@ -1239,6 +1239,9 @@ const zhCN = [
 	'上一页',
 	'下一页',
 	'第 {0} / {1} 页 · 共 {2} 条',
+	'Shift + 双击',
+	'进入编辑并把光标放到点击处',
+	'Shift + 双击卡片标题或 Section 正文；Shift + 单击续写区或放大态卡片',
 ] as const;
 
 export default zhCN;
