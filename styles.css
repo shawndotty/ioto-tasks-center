@@ -1677,7 +1677,9 @@ button:not(.clickable-icon).ioto-tasks-center__task-row.is-active {
 
 .ioto-tasks-center__outlink-popover {
 	position: fixed;
-	z-index: 1;
+	/* 必须高于 Obsidian 默认主题的分割线 .workspace-leaf-resize-handle（z-index: 35），
+	   否则在任务列表里悬浮 Badge 打开的面板会被分割线压住。 */
+	z-index: var(--layer-menu, 100);
 	width: 260px;
 	max-width: calc(100vw - 16px);
 	max-height: min(320px, calc(100vh - 16px));
@@ -1744,7 +1746,8 @@ button:not(.clickable-icon).ioto-tasks-center__outlink-popover-item {
 
 .ioto-tasks-center__status-checklist-popover {
 	position: fixed;
-	z-index: 1;
+	/* 同 outlink-popover：需高于分割线（z-index: 35）。 */
+	z-index: var(--layer-menu, 100);
 	width: 260px;
 	max-width: calc(100vw - 16px);
 	max-height: min(320px, calc(100vh - 16px));
