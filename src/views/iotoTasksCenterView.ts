@@ -26,6 +26,7 @@ import type {
 	TaskListTimeFilter,
 	TaskSearchEntryMode,
 	TasksCenterAppearanceMode,
+	CustomTaskFilterTabConfig,
 	TaskViewAppearanceStyle,
 } from '../settings';
 import { t } from '../lang/helpter';
@@ -337,6 +338,7 @@ export class IOTOTasksCenterView extends ItemView {
 	readonly getShowProjectNameInTaskList: () => boolean;
 	/** 任务列表筛选标签的隐藏名单（全局偏好，不进 view state）。 */
 	readonly getHiddenTaskFilterTabs: () => string[];
+	readonly getCustomTaskFilterTabs: () => CustomTaskFilterTabConfig[];
 	/** 跟随哪一档 TaskView 外观（`appearanceStyle` 的只读快照）。 */
 	readonly getAppearanceStyle: () => TaskViewAppearanceStyle;
 	/** 任务中心外观模式（`default` / `follow`）。 */
@@ -344,7 +346,7 @@ export class IOTOTasksCenterView extends ItemView {
 	public readonly taskSearchSession = createTaskSearchSession();
 	public taskFilterCountsCache: {
 		key: string;
-		counts: Record<TaskFilterTab, number>;
+		counts: Record<string, number>;
 	} | null = null;
 
 	constructor(
@@ -403,6 +405,7 @@ export class IOTOTasksCenterView extends ItemView {
 		updateTaskListCustomSortDirection: (
 			direction: TaskListCustomSortDirection,
 		) => Promise<void>,
+		getCustomTaskFilterTabs: () => CustomTaskFilterTabConfig[] = () => [],
 	) {
 		super(leaf);
 		this.navigation = true;
@@ -451,6 +454,7 @@ export class IOTOTasksCenterView extends ItemView {
 			updateTaskListCustomSortProperty;
 		this.updateTaskListCustomSortDirection =
 			updateTaskListCustomSortDirection;
+		this.getCustomTaskFilterTabs = getCustomTaskFilterTabs;
 	}
 
 	getViewType(): string {
@@ -480,15 +484,24 @@ export class IOTOTasksCenterView extends ItemView {
 		this.taskSearchModal = new TaskSearchModal(this.app);
 		this.registerEvent(
 			this.app.metadataCache.on('changed', (file) => {
-				if (!this.getShowTaskOutlinkCounts()) {
-					return;
-				}
-
 				if (!this.tasks.some((task) => task.path === file.path)) {
 					return;
 				}
 
-				this.queueOutlinkBadgeUpdate(file.path);
+				if (this.getShowTaskOutlinkCounts()) {
+					this.queueOutlinkBadgeUpdate(file.path);
+				}
+
+				if (
+					this.getCustomTaskFilterTabs().some((config) =>
+						config.conditions.some(
+							(condition) => condition.fieldType === 'property',
+						),
+					)
+				) {
+					this.taskFilterCountsCache = null;
+					this.render();
+				}
 			}),
 		);
 		this.startResizeObserver();
@@ -875,8 +888,19 @@ export class IOTOTasksCenterView extends ItemView {
 		return applyTaskSearchFn(this, tasks);
 	}
 
-	public getTaskFilterCounts(): Record<TaskFilterTab, number> {
+	public getTaskFilterCounts(): Record<string, number> {
 		return getTaskFilterCountsFn(this);
+	}
+
+	public getCustomTaskFilterProps(task: TaskFileEntry): Record<string, unknown> {
+		const file = this.app.vault.getAbstractFileByPath(task.path);
+		const fm =
+			file instanceof TFile
+				? this.app.metadataCache.getFileCache(file)?.frontmatter
+				: undefined;
+		return fm
+			? { ...task.propertyValues, ...fm }
+			: (task.propertyValues ?? {});
 	}
 
 	/**
@@ -887,7 +911,10 @@ export class IOTOTasksCenterView extends ItemView {
 		key: TaskFilterTab;
 		label: string;
 	}> {
-		return resolveVisibleTaskFilterTabs(this.getHiddenTaskFilterTabs());
+		return resolveVisibleTaskFilterTabs(
+			this.getHiddenTaskFilterTabs(),
+			this.getCustomTaskFilterTabs(),
+		);
 	}
 
 	/**

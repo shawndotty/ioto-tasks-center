@@ -1,15 +1,22 @@
+import type { CustomTaskFilterTabConfig } from '../settings-types';
 import { t } from '../lang/helpter';
 import type { TaskFileEntry } from '../tasks-center/types';
+import {
+	compileCustomTaskFilter,
+	type CustomTaskFilterTabId,
+} from './task-custom-filter';
 
-export type TaskFilterTab =
+export type BuiltinTaskFilterTab =
 	| 'today'
 	| 'incomplete'
 	| 'completed'
 	| 'all'
 	| 'core';
 
+export type TaskFilterTab = BuiltinTaskFilterTab | CustomTaskFilterTabId;
+
 /** tab 的注册顺序：所有可见性计算与回退都只认这一份顺序。 */
-const TASK_FILTER_TAB_ORDER: TaskFilterTab[] = [
+const TASK_FILTER_TAB_ORDER: BuiltinTaskFilterTab[] = [
 	'core',
 	'today',
 	'incomplete',
@@ -19,29 +26,68 @@ const TASK_FILTER_TAB_ORDER: TaskFilterTab[] = [
 
 export interface TaskFilterTabDefinition {
 	id: TaskFilterTab;
-	kind: 'builtin';
+	kind: 'builtin' | 'custom';
 	label: string;
 }
 
 /**
- * tab 注册表。本期全为内置 tab；未来自定义 tab 只需在此追加并放开 `kind`。
+ * tab 注册表：内置 5 项固定在前，自定义 tab 按 `customTabs` 数组顺序跟在后面。
  */
-export function getTaskFilterTabDefinitions(): TaskFilterTabDefinition[] {
-	return TASK_FILTER_TAB_ORDER.map((id) => ({
-		id,
-		kind: 'builtin' as const,
-		label: t(`task.filter.${id}`),
-	}));
+export function getTaskFilterTabDefinitions(
+	customTabs: readonly CustomTaskFilterTabConfig[] = [],
+): TaskFilterTabDefinition[] {
+	return [
+		...TASK_FILTER_TAB_ORDER.map((id) => ({
+			id,
+			kind: 'builtin' as const,
+			label: t(`task.filter.${id}`),
+		})),
+		...customTabs.map((config) => ({
+			id: config.id as TaskFilterTab,
+			kind: 'custom' as const,
+			label: config.label,
+		})),
+	];
 }
 
-export function getTaskFilterTabs(): Array<{
+export function getTaskFilterTabs(
+	customTabs: readonly CustomTaskFilterTabConfig[] = [],
+): Array<{
 	key: TaskFilterTab;
 	label: string;
 }> {
-	return getTaskFilterTabDefinitions().map((definition) => ({
+	return getTaskFilterTabDefinitions(customTabs).map((definition) => ({
 		key: definition.id,
 		label: definition.label,
 	}));
+}
+
+function getOrderedValidTabIds(
+	customTabs: readonly CustomTaskFilterTabConfig[],
+): TaskFilterTab[] {
+	const seen = new Set<TaskFilterTab>();
+	const ordered: TaskFilterTab[] = [];
+	for (const tab of getTaskFilterTabDefinitions(customTabs)) {
+		if (!seen.has(tab.id)) {
+			seen.add(tab.id);
+			ordered.push(tab.id);
+		}
+	}
+	return ordered;
+}
+
+function collectHiddenSet(
+	hiddenIds: readonly string[],
+	validIds: readonly TaskFilterTab[],
+): Set<TaskFilterTab> {
+	const validSet = new Set<TaskFilterTab>(validIds);
+	const hiddenSet = new Set<TaskFilterTab>();
+	for (const item of hiddenIds) {
+		if (typeof item === 'string' && validSet.has(item as TaskFilterTab)) {
+			hiddenSet.add(item as TaskFilterTab);
+		}
+	}
+	return hiddenSet;
 }
 
 /**
@@ -50,9 +96,10 @@ export function getTaskFilterTabs(): Array<{
  */
 export function resolveVisibleTaskFilterTabs(
 	hiddenIds: readonly string[],
+	customTabs: readonly CustomTaskFilterTabConfig[] = [],
 ): Array<{ key: TaskFilterTab; label: string }> {
 	const hiddenSet = new Set<string>(hiddenIds);
-	const allTabs = getTaskFilterTabs();
+	const allTabs = getTaskFilterTabs(customTabs);
 	const visibleTabs = allTabs.filter((tab) => !hiddenSet.has(tab.key));
 	if (visibleTabs.length > 0) {
 		return visibleTabs;
@@ -63,59 +110,55 @@ export function resolveVisibleTaskFilterTabs(
 }
 
 /**
- * 归一化持久化的隐藏名单：非数组 → `[]`，非法项丢弃、去重，
- * 并按注册表顺序输出（与用户勾选顺序无关，便于相等比较）。
- * 覆盖全部 tab 的非法状态整体回落成 `[]`（全显示）。
+ * 归一化持久化的隐藏名单：非数组 → `[]`，非法项（含已删除自定义 id）丢弃、去重，
+ * 并按注册表顺序输出。覆盖全部 tab 的非法状态整体回落成 `[]`（全显示）。
  */
-export function normalizeHiddenTaskFilterTabs(value: unknown): string[] {
+export function normalizeHiddenTaskFilterTabs(
+	value: unknown,
+	customTabs: readonly CustomTaskFilterTabConfig[] = [],
+): string[] {
 	if (!Array.isArray(value)) {
 		return [];
 	}
 
-	const hiddenSet = new Set<TaskFilterTab>();
-	for (const item of value) {
-		if (isTaskFilterTab(item)) {
-			hiddenSet.add(item);
-		}
-	}
-
-	if (hiddenSet.size >= TASK_FILTER_TAB_ORDER.length) {
+	const orderedIds = getOrderedValidTabIds(customTabs);
+	const hiddenSet = collectHiddenSet(value, orderedIds);
+	if (orderedIds.length - hiddenSet.size < 1) {
 		return [];
 	}
 
-	return TASK_FILTER_TAB_ORDER.filter((id) => hiddenSet.has(id));
+	return orderedIds.filter((id) => hiddenSet.has(id));
 }
 
 /**
  * 切换单个 tab 的可见性，返回新的隐藏名单（按注册表顺序）。
- * 关闭最后一个可见 tab 时原样返回，供 updater 判「未变更」而跳过写盘。
+ * 关闭最后一个可见 tab（含只剩自定义 tab）时原样返回规范化后的名单，供 updater 跳过写盘。
  */
 export function setTaskFilterTabVisible(
 	hiddenIds: readonly string[],
 	id: TaskFilterTab,
 	visible: boolean,
+	customTabs: readonly CustomTaskFilterTabConfig[] = [],
 ): string[] {
-	const hiddenSet = new Set<TaskFilterTab>();
-	for (const item of hiddenIds) {
-		if (isTaskFilterTab(item)) {
-			hiddenSet.add(item);
-		}
+	const orderedIds = getOrderedValidTabIds(customTabs);
+	const validSet = new Set<TaskFilterTab>(orderedIds);
+	const beforeSet = collectHiddenSet(hiddenIds, orderedIds);
+
+	if (!validSet.has(id)) {
+		return orderedIds.filter((tabId) => beforeSet.has(tabId));
 	}
 
-	if (!visible && !hiddenSet.has(id)) {
-		const visibleCount = TASK_FILTER_TAB_ORDER.length - hiddenSet.size;
-		if (visibleCount <= 1) {
-			return TASK_FILTER_TAB_ORDER.filter((tabId) => hiddenSet.has(tabId));
-		}
-	}
-
+	const nextSet = new Set(beforeSet);
 	if (visible) {
-		hiddenSet.delete(id);
+		nextSet.delete(id);
 	} else {
-		hiddenSet.add(id);
+		nextSet.add(id);
+		if (orderedIds.length - nextSet.size < 1) {
+			return orderedIds.filter((tabId) => beforeSet.has(tabId));
+		}
 	}
 
-	return TASK_FILTER_TAB_ORDER.filter((tabId) => hiddenSet.has(tabId));
+	return orderedIds.filter((tabId) => nextSet.has(tabId));
 }
 
 /**
@@ -133,7 +176,8 @@ export function resolveActiveTaskFilterTab(
 	return visible[0]?.key ?? 'core';
 }
 
-export function isTaskFilterTab(value: unknown): value is TaskFilterTab {
+/** 仅守卫 5 个内置 tab；自定义 tab 请用 `isCustomTaskFilterTabId`。 */
+export function isTaskFilterTab(value: unknown): value is BuiltinTaskFilterTab {
 	return (
 		value === 'today' ||
 		value === 'incomplete' ||
@@ -146,8 +190,10 @@ export function isTaskFilterTab(value: unknown): value is TaskFilterTab {
 export function getTaskFilterCounts(
 	tasks: TaskFileEntry[],
 	now: Date = new Date(),
-): Record<TaskFilterTab, number> {
-	return {
+	customTabs: readonly CustomTaskFilterTabConfig[] = [],
+	getProps?: (task: TaskFileEntry) => Record<string, unknown> | undefined,
+): Record<string, number> {
+	const counts: Record<string, number> = {
 		today: tasks.filter((task) => matchesTaskFilterTab(task, 'today', now))
 			.length,
 		incomplete: tasks.filter((task) =>
@@ -160,11 +206,18 @@ export function getTaskFilterCounts(
 		core: tasks.filter((task) => matchesTaskFilterTab(task, 'core', now))
 			.length,
 	};
+	for (const config of customTabs) {
+		const matcher = compileCustomTaskFilter(config);
+		counts[config.id] = tasks.filter((task) =>
+			matcher(task, getProps?.(task)),
+		).length;
+	}
+	return counts;
 }
 
 export function matchesTaskFilterTab(
 	task: TaskFileEntry,
-	tab: TaskFilterTab,
+	tab: BuiltinTaskFilterTab,
 	now: Date = new Date(),
 ): boolean {
 	if (tab === 'all') {

@@ -4,6 +4,7 @@ import { createJiti } from 'jiti';
 
 const jiti = createJiti(import.meta.url, { moduleCache: false });
 const {
+	getTaskFilterTabDefinitions,
 	getTaskFilterTabs,
 	getTaskFilterCounts,
 	isTaskCreatedToday,
@@ -33,6 +34,7 @@ function createTask(title, options = {}) {
 			summary: '未识别到复选框任务',
 		},
 		upTaskTitles: options.upTaskTitles ?? [],
+		propertyValues: options.propertyValues ?? {},
 	};
 }
 
@@ -193,4 +195,125 @@ test('激活 tab 不可见时回退到可见列表首项', () => {
 
 	assert.equal(resolveActiveTaskFilterTab('completed', visible), 'today');
 	assert.equal(resolveActiveTaskFilterTab('today', visible), 'today');
+});
+
+const CUSTOM_TABS = [
+	{
+		id: 'custom:c1',
+		label: 'Alpha标签',
+		matchMode: 'all',
+		conditions: [{ id: 'c1', fieldType: 'title', operator: 'contains', value: 'Alpha' }],
+	},
+	{
+		id: 'custom:c2',
+		label: '完成但非星标',
+		matchMode: 'all',
+		conditions: [{ id: 'c2', fieldType: 'status', operator: 'equals', value: 'completed' }],
+	},
+];
+
+test('isTaskFilterTab 只认内置 5 项，自定义 id 不混入', () => {
+	assert.equal(isTaskFilterTab('custom:x'), false);
+	assert.equal(isTaskFilterTab('custom:c1'), false);
+});
+
+test('混合注册表：内置固定在前，自定义按数组顺序跟在后面', () => {
+	const definitions = getTaskFilterTabDefinitions(CUSTOM_TABS);
+	assert.deepEqual(definitions.slice(5).map((d) => d.kind), ['custom', 'custom']);
+	assert.equal(definitions[0].kind, 'builtin');
+	const defs = getTaskFilterTabs(CUSTOM_TABS);
+	assert.deepEqual(defs.map((tab) => tab.key), [
+		'core', 'today', 'incomplete', 'completed', 'all', 'custom:c1', 'custom:c2',
+	]);
+	assert.equal(defs[5].label, 'Alpha标签');
+});
+
+test('混合显隐：可见解析、全隐藏兜底 core', () => {
+	assert.deepEqual(
+		resolveVisibleTaskFilterTabs(['core', 'today'], CUSTOM_TABS).map((tab) => tab.key),
+		['incomplete', 'completed', 'all', 'custom:c1', 'custom:c2'],
+	);
+	assert.deepEqual(
+		resolveVisibleTaskFilterTabs(
+			['core', 'today', 'incomplete', 'completed', 'all'],
+			CUSTOM_TABS,
+		).map((tab) => tab.key),
+		['custom:c1', 'custom:c2'],
+	);
+	assert.deepEqual(
+		resolveVisibleTaskFilterTabs(
+			[...Object.values(['core', 'today', 'incomplete', 'completed', 'all']), 'custom:c1', 'custom:c2'],
+			CUSTOM_TABS,
+		).map((tab) => tab.key),
+		['core'],
+	);
+});
+
+test('混合隐藏名单归一化：保留合法自定义、剔除已删 id、不误判 5 内置全隐藏、全 7 隐藏回落 []', () => {
+	assert.deepEqual(
+		normalizeHiddenTaskFilterTabs(['custom:c1', 'custom:deleted', 'unknown', 'core'], CUSTOM_TABS),
+		['core', 'custom:c1'],
+	);
+	assert.deepEqual(
+		normalizeHiddenTaskFilterTabs(
+			['core', 'today', 'incomplete', 'completed', 'all'],
+			CUSTOM_TABS,
+		),
+		['core', 'today', 'incomplete', 'completed', 'all'],
+	);
+	assert.deepEqual(
+		normalizeHiddenTaskFilterTabs(
+			['core', 'today', 'incomplete', 'completed', 'all', 'custom:c1', 'custom:c2'],
+			CUSTOM_TABS,
+		),
+		[],
+	);
+});
+
+test('setTaskFilterTabVisible：仅剩自定义可见时不可关，隐藏全部内置只留自定义可行', () => {
+	const fiveHidden = ['core', 'today', 'incomplete', 'completed', 'all'];
+	assert.deepEqual(
+		setTaskFilterTabVisible(fiveHidden, 'custom:c2', false, CUSTOM_TABS),
+		[...fiveHidden, 'custom:c2'],
+	);
+	assert.deepEqual(
+		setTaskFilterTabVisible([...fiveHidden, 'custom:c1'], 'custom:c2', false, CUSTOM_TABS),
+		[...fiveHidden, 'custom:c1'],
+	);
+	assert.deepEqual(
+		setTaskFilterTabVisible([...fiveHidden, 'custom:c1'], 'custom:c1', true, CUSTOM_TABS),
+		fiveHidden,
+	);
+});
+
+test('getTaskFilterCounts：自定义 tab 走 custom matcher，不误入 incomplete 分支', () => {
+	const tasks = [
+		createTask('Alpha 已完成', {
+			status: { key: 'completed', label: '已完成', totalTaskCount: 1, completedTaskCount: 1, summary: '' },
+			propertyValues: { tags: 'x' },
+		}),
+		createTask('Alpha 未完成'),
+		createTask('其他'),
+	];
+	const tagTab = {
+		id: 'custom:tags',
+		label: '标签x',
+		matchMode: 'all',
+		conditions: [{ id: 't', fieldType: 'property', operator: 'equals', value: 'x', propertyKey: 'tags' }],
+	};
+	const counts = getTaskFilterCounts(tasks, TODAY, [...CUSTOM_TABS, tagTab], (task) => ({
+		...task.propertyValues,
+	}));
+	assert.equal(counts.all, 3);
+	assert.equal(counts.completed, 1);
+	assert.equal(counts.incomplete, 2);
+	assert.equal(counts['custom:c1'], 2);
+	assert.equal(counts['custom:c2'], 1);
+	assert.equal(counts['custom:tags'], 1);
+});
+
+test('resolveActiveTaskFilterTab 对自定义激活项与删除回退', () => {
+	const visible = resolveVisibleTaskFilterTabs(['core'], CUSTOM_TABS);
+	assert.equal(resolveActiveTaskFilterTab('custom:c1', visible), 'custom:c1');
+	assert.equal(resolveActiveTaskFilterTab('custom:deleted', visible), 'today');
 });

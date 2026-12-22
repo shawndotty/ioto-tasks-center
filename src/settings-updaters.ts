@@ -45,6 +45,8 @@ export {
 	updateOutcomeRootPath,
 	setProjectHidden,
 	updateHiddenTaskFilterTabs,
+	updateCustomTaskFilterTabs,
+	areCustomTaskFilterTabsEqual,
 	updateTaskTemplateConfig,
 	updateDateTaskDateFormat,
 	updateEnabledTaskCreationTypes,

@@ -2,8 +2,6 @@ import type { IOTOTasksCenterView } from '../iotoTasksCenterView';
 import type { TaskFileEntry } from '../../tasks-center/types';
 import {
 	getTaskFilterCounts as getTaskFilterCountsFn,
-	isTaskFilterTab,
-	type TaskFilterTab,
 } from '../task-filter-tabs';
 import {
 	buildTaskSearchStamp,
@@ -122,12 +120,14 @@ export function applyTaskSearch(
 
 export function getTaskFilterCounts(
 	view: IOTOTasksCenterView,
-): Record<TaskFilterTab, number> {
+): Record<string, number> {
 	const timeFilter = view.getTaskListTimeFilter();
+	const customTabs = view.getCustomTaskFilterTabs();
 	const key = [
 		buildTaskSearchStamp(view.tasks),
 		view.taskSearchQuery,
 		timeFilter,
+		JSON.stringify(customTabs),
 	].join('|');
 	if (view.taskFilterCountsCache?.key === key) {
 		return view.taskFilterCountsCache.counts;
@@ -135,6 +135,9 @@ export function getTaskFilterCounts(
 
 	const counts = getTaskFilterCountsFn(
 		filterTasksByTime(view.applyTaskSearch(view.tasks), timeFilter),
+		new Date(),
+		customTabs,
+		(task) => view.getCustomTaskFilterProps(task),
 	);
 	view.taskFilterCountsCache = { key, counts };
 	return counts;
@@ -182,13 +185,13 @@ export function getTaskFilterSwitcherTexts(
 	};
 }
 
-function updateTaskTabCounts(view: IOTOTasksCenterView): void {
+export function updateTaskTabCounts(view: IOTOTasksCenterView): void {
 	const counts = view.getTaskFilterCounts();
 	const tabButtonEls =
 		view.contentEl.querySelectorAll<HTMLElement>(TAB_BUTTON_SELECTOR);
 	for (const tabButtonEl of Array.from(tabButtonEls)) {
 		const tabKey = tabButtonEl.dataset.tabKey;
-		if (!isTaskFilterTab(tabKey)) {
+		if (typeof tabKey !== 'string' || !(tabKey in counts)) {
 			continue;
 		}
 

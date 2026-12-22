@@ -51,9 +51,16 @@ export class Menu {
 	}
 
 	addItem(callback) {
+		const itemClasses = [];
 		const item = {
 			title: '',
 			icon: null,
+			dom: {
+				classes: itemClasses,
+				addClass(cls) {
+					if (!itemClasses.includes(cls)) itemClasses.push(cls);
+				},
+			},
 			isLabel: false,
 			checked: false,
 			disabled: false,

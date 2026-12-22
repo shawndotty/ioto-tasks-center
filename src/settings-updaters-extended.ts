@@ -36,6 +36,10 @@ import {
 	type TaskTemplateConfig,
 } from './tasks-center/task-template-config';
 import { normalizeHiddenTaskFilterTabs } from './views/task-filter-tabs';
+import {
+	normalizeCustomTaskFilterTabs,
+} from './views/task-custom-filter';
+import type { CustomTaskFilterTabConfig } from './settings-types';
 
 /** 两个字符串数组内容是否完全相等（顺序敏感）。 */
 export function areStringArraysEqual(
@@ -181,12 +185,43 @@ export async function updateHiddenTaskFilterTabs(
 	host: SettingsUpdaterHost,
 	hiddenIds: string[],
 ): Promise<void> {
-	const next = normalizeHiddenTaskFilterTabs(hiddenIds);
+	const customTabs = host.settings.customTaskFilterTabs ?? [];
+	const next = normalizeHiddenTaskFilterTabs(hiddenIds, customTabs);
 	if (areStringArraysEqual(host.settings.hiddenTaskFilterTabs, next)) {
 		return;
 	}
 
 	host.settings.hiddenTaskFilterTabs = next;
+	await host.saveSettings();
+	host.applySettingsToOpenViews();
+}
+
+export function areCustomTaskFilterTabsEqual(
+	left: readonly CustomTaskFilterTabConfig[],
+	right: readonly CustomTaskFilterTabConfig[],
+): boolean {
+	return JSON.stringify(left) === JSON.stringify(right);
+}
+
+export async function updateCustomTaskFilterTabs(
+	host: SettingsUpdaterHost,
+	value: unknown,
+): Promise<void> {
+	const next = normalizeCustomTaskFilterTabs(value);
+	const currentCustom = host.settings.customTaskFilterTabs ?? [];
+	const nextHidden = normalizeHiddenTaskFilterTabs(
+		host.settings.hiddenTaskFilterTabs,
+		next,
+	);
+	if (
+		areCustomTaskFilterTabsEqual(currentCustom, next) &&
+		areStringArraysEqual(host.settings.hiddenTaskFilterTabs, nextHidden)
+	) {
+		return;
+	}
+
+	host.settings.customTaskFilterTabs = next;
+	host.settings.hiddenTaskFilterTabs = nextHidden;
 	await host.saveSettings();
 	host.applySettingsToOpenViews();
 }

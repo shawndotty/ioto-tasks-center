@@ -1,6 +1,7 @@
 import type { IOTOTasksCenterView } from '../iotoTasksCenterView';
 import type { TaskFileEntry } from '../../tasks-center/types';
-import { matchesTaskFilterTab } from '../task-filter-tabs';
+import { isTaskFilterTab, matchesTaskFilterTab } from '../task-filter-tabs';
+import { compileCustomTaskFilter } from '../task-custom-filter';
 import { toggleSetMember } from './helpers';
 import { filterTasksByTime } from './task-time-filter';
 import {
@@ -20,8 +21,21 @@ import {
 import { t } from '../../lang/helpter';
 
 export function getTasksForActiveTab(view: IOTOTasksCenterView): TaskFileEntry[] {
+	const active = view.activeTaskFilterTab;
+	if (isTaskFilterTab(active)) {
+		return view.tasks.filter((task) => matchesTaskFilterTab(task, active));
+	}
+
+	const config = view.getCustomTaskFilterTabs().find((item) => item.id === active);
+	if (!config) {
+		return view.tasks;
+	}
+	const matcher = compileCustomTaskFilter(config);
+	const needsProps = config.conditions.some(
+		(condition) => condition.fieldType === 'property',
+	);
 	return view.tasks.filter((task) =>
-		matchesTaskFilterTab(task, view.activeTaskFilterTab),
+		matcher(task, needsProps ? view.getCustomTaskFilterProps(task) : undefined),
 	);
 }
 

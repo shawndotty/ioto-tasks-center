@@ -120,6 +120,24 @@ Version `2.1.1` focuses on task-list workflow improvements:
   - Incomplete
   - Completed
   - All
+- Custom filter tabs:
+  - Manage them in **Settings → Task list → Task list filter tabs**: create, edit, rename, reorder (move up / move down), toggle visibility, or delete (with confirmation; never edits task notes).
+  - Built-in and custom tabs share one visibility budget: at least one tab in total must stay visible (if only one custom tab remains visible, its toggle is disabled). Custom tabs always appear after the 5 built-in tabs in your custom order.
+  - Scope and stacking: a custom tab filters only the tasks of the **currently selected project**, and then combines with the search box and time filter.
+  - Fields and operators:
+    - **Title**: task file name (without `.md`), supports contains / does not contain / equals / does not equal, plus case sensitivity.
+    - **Body text (without properties)**: only the Markdown body after stripping the top YAML frontmatter block; supports contains / does not contain (literal text, not regex).
+    - **Task status**: derived checklist status (`todo` / `in-progress` / `completed` / `empty`), equals / does not equal.
+    - **Priority**: task priority number, equals / does not equal.
+    - **Starred**: whether the task is starred (core), equals yes / no.
+    - **Custom property**: frontmatter key matched case-sensitively; supports all 6 operators including **exists and is not empty** / **does not exist or is empty**. Array values match if **any element** matches; keys are suggested via autocomplete.
+  - Negation semantics: **does not contain** / **does not equal** require the value to exist — tasks missing that property do **not** appear. Use **does not exist or is empty** to find unfilled properties.
+  - Conditions combine with **all (AND)** or **any (OR)** (no nested groups). Deleting, hiding or renaming a tab keeps other open Tasks Center panes in sync and falls back the active tab to the first visible tab.
+  - Three ready-to-use recipes:
+    1. **Title contains X AND task status not equals completed** — finds unfinished tasks with X in the file name.
+    2. **Match any**: **body text contains Y** OR **custom property Z exists and is not empty** — finds notes mentioning Y in the body or carrying property Z.
+    3. **Custom property `Project` contains MyProject AND task status not equals completed** — filters by the `Project` array/scalar property without confusing it with the derived task status.
+  - Tab bar capacity: on wide panes the tab bar scrolls horizontally so the right-side buttons stay reachable; in compact layouts (under 720px or mobile) custom tabs appear in the dropdown switcher menu as "name (count)".
 - In compact layouts (mobile or a narrow pane), the filter tabs collapse into a dropdown switcher that shows the active filter and opens a menu with all filters and their counts
 - In compact layouts a "⋮" button sits to the right of the project switcher and runs the same actions as the desktop right-click menu (edit project spec / archive / batch create tasks)
 - Centered search overlay with a dimmed backdrop, plus focus, clear, and keyboard support

@@ -172,6 +172,61 @@ test('fold button disabled when hierarchy display is off, even with subtasks', (
 	assert.equal(getFoldButton(container).disabled, true);
 });
 
+test('custom filter tab renders with is-custom class, dataset.tabKey and count badge', () => {
+	const container = new FakeElement();
+	renderTaskTabs(
+		createView({
+			activeTaskFilterTab: 'custom:c1',
+			getVisibleTaskFilterTabs: () => [
+				{ key: 'core', label: 'Core' },
+				{ key: 'custom:c1', label: '我的筛选' },
+			],
+			getTaskFilterCounts: () => ({ core: 1, 'custom:c1': 4 }),
+		}),
+		container,
+	);
+
+	const tabList = container.children[0].children[0];
+	const [coreButton, customButton] = tabList.children;
+	assert.equal(coreButton.dataset.tabKey, 'core');
+	assert.ok(!coreButton.cls.includes('is-custom'));
+	assert.equal(customButton.dataset.tabKey, 'custom:c1');
+	assert.ok(customButton.cls.includes('is-custom'));
+	assert.ok(customButton.cls.includes('is-active'));
+	assert.equal(customButton.children[0].text, '我的筛选');
+	assert.equal(customButton.children[1].text, '4');
+});
+
+test('compact switcher menu includes custom tabs with counts and switches on click', () => {
+	globalThis.__iotoMenuInstances?.splice(0, globalThis.__iotoMenuInstances.length);
+	const container = new FakeElement();
+	const view = createView({
+		isCompactLayout: true,
+		activeTaskFilterTab: 'core',
+		getVisibleTaskFilterTabs: () => [
+			{ key: 'core', label: 'Core' },
+			{ key: 'custom:c1', label: '我的筛选' },
+		],
+		getTaskFilterCounts: () => ({ core: 1, 'custom:c1': 4 }),
+		getTaskFilterSwitcherTexts: () => ({
+			label: 'Filter: Core (1)',
+			visible: 'Core (1)',
+		}),
+	});
+	renderTaskTabs(view, container);
+
+	const switcher = container.children[0].children[0];
+	switcher.listeners.click({});
+
+	const menus = globalThis.__iotoMenuInstances ?? [];
+	const menu = menus[menus.length - 1];
+	assert.ok(menu, 'Menu should be instantiated');
+	assert.deepEqual(menu.items.map((item) => item.title), ['Core (1)', '我的筛选 (4)']);
+	menu.items[1].click();
+	assert.equal(view.activeTaskFilterTab, 'custom:c1');
+	assert.equal(view.renderCalls, 1);
+});
+
 function getFoldButton(container) {
 	return container.children[0].children[1].children[1];
 }

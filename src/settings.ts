@@ -13,6 +13,11 @@ import { renderTemplatesSection } from './ui/settings-tab/templates-section';
 
 // 公共 API barrel：保持外部 `from './settings'` 引用不变。
 export type {
+	CustomFilterFieldType,
+	CustomFilterMatchMode,
+	CustomFilterOperator,
+	CustomTaskFilterCondition,
+	CustomTaskFilterTabConfig,
 	IOTOTasksCenterSettings,
 	ProjectListGroupMode,
 	ProjectListSortMode,

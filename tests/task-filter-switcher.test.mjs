@@ -70,3 +70,18 @@ test('退化分支（活动 tab 不在可见集）：可见文本与 aria 同源
 	assert.equal(texts.visible, texts.label);
 	assert.equal(texts.label, 'Filter: Current filter (0)');
 });
+
+test('自定义筛选 tab 激活时切换器显示自定义名称与角标数', () => {
+	const texts = getTaskFilterSwitcherTexts(
+		view({
+			activeTaskFilterTab: 'custom:c1',
+			getVisibleTaskFilterTabs: () => [
+				{ key: 'core', label: 'Core' },
+				{ key: 'custom:c1', label: '自定义筛选' },
+			],
+			getTaskFilterCounts: () => ({ core: 1, 'custom:c1': 6 }),
+		}),
+	);
+	assert.equal(texts.visible, '自定义筛选 (6)');
+	assert.equal(texts.label, 'Filter: 自定义筛选 (6)');
+});

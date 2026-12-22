@@ -2,6 +2,7 @@ import { Menu, setIcon } from 'obsidian';
 
 import type { IOTOTasksCenterView } from '../iotoTasksCenterView';
 import { t } from '../../lang/helpter';
+import { isCustomTaskFilterTabId } from '../task-custom-filter';
 import { markActiveMenuItem } from './helpers';
 import {
 	applyAllSubtaskFold,
@@ -32,6 +33,9 @@ export function renderTaskTabs(
 			});
 			tabButtonEl.type = 'button';
 			tabButtonEl.dataset.tabKey = tab.key;
+			if (isCustomTaskFilterTabId(tab.key)) {
+				tabButtonEl.addClass('is-custom');
+			}
 			tabButtonEl.createSpan({
 				cls: 'ioto-tasks-center__tab-label',
 				text: tab.label,

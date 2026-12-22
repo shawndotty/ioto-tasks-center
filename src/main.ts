@@ -81,6 +81,8 @@ import {
 	normalizeTasksCenterAppearanceMode,
 } from './settings';
 import { normalizeHiddenTaskFilterTabs } from './views/task-filter-tabs';
+import { normalizeCustomTaskFilterTabs } from './views/task-custom-filter';
+import type { CustomTaskFilterTabConfig } from './settings-types';
 import {
 	type BatchTemplateConfig,
 	normalizeBatchTemplateConfig,
@@ -208,6 +210,7 @@ import {
 	removeProjectCategoryOption,
 	setProjectHidden,
 	updateHiddenTaskFilterTabs,
+	updateCustomTaskFilterTabs,
 } from './settings-updaters';
 // 视图路由 / 激活实现
 import {
@@ -316,6 +319,7 @@ export default class IOTOTasksCenter extends Plugin {
 						this.updateTaskListCustomSortProperty(property),
 					(direction) =>
 						this.updateTaskListCustomSortDirection(direction),
+					() => this.settings.customTaskFilterTabs,
 				),
 		);
 		this.registerView(
@@ -1458,8 +1462,12 @@ export default class IOTOTasksCenter extends Plugin {
 		this.settings.projectCategoryOptions = normalizeProjectCategoryOptions(
 			loadedData?.projectCategoryOptions,
 		);
+		this.settings.customTaskFilterTabs = normalizeCustomTaskFilterTabs(
+			loadedData?.customTaskFilterTabs,
+		);
 		this.settings.hiddenTaskFilterTabs = normalizeHiddenTaskFilterTabs(
 			loadedData?.hiddenTaskFilterTabs,
+			this.settings.customTaskFilterTabs,
 		);
 		this.settings.batchTemplateConfig = normalizeBatchTemplateConfig(
 			loadedData?.batchTemplateConfig,
@@ -1713,6 +1721,12 @@ export default class IOTOTasksCenter extends Plugin {
 
 	async updateHiddenTaskFilterTabs(ids: string[]): Promise<void> {
 		await updateHiddenTaskFilterTabs(this, ids);
+	}
+
+	async updateCustomTaskFilterTabs(
+		configs: CustomTaskFilterTabConfig[],
+	): Promise<void> {
+		await updateCustomTaskFilterTabs(this, configs);
 	}
 
 	async updateTaskTemplateConfig(

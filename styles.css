@@ -709,6 +709,17 @@ button:not(.clickable-icon).ioto-tasks-center__tab-settings-button:hover {
 	min-width: 0;
 }
 
+.ioto-tasks-center__tabs.ioto-tasks-center__tabs-list {
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	overflow-y: hidden;
+}
+
+.ioto-tasks-center__tabs-list > .ioto-tasks-center__tab {
+	flex: 0 0 auto;
+	white-space: nowrap;
+}
+
 .ioto-tasks-center__tabs-settings {
 	display: flex;
 	align-items: center;
@@ -2023,6 +2034,46 @@ button:not(.clickable-icon).ioto-tasks-center__status-checklist-popover-item {
 	justify-content: flex-end;
 	gap: 8px;
 	margin-top: 16px;
+}
+
+.ioto-tasks-center__custom-filter-conditions {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-top: 8px;
+}
+
+.ioto-tasks-center__custom-filter-condition {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.ioto-tasks-center__custom-filter-condition > select,
+.ioto-tasks-center__custom-filter-condition > input[type='text'] {
+	flex: 1 1 140px;
+	min-width: 0;
+}
+
+.ioto-tasks-center__custom-filter-case-toggle {
+	flex: 0 0 auto;
+}
+
+.ioto-tasks-center__custom-filter-add-row {
+	margin-top: 10px;
+}
+
+.ioto-tasks-center__custom-filter-preview {
+	margin-top: 12px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.ioto-tasks-center__custom-filter-error {
+	margin-top: 8px;
+	color: var(--text-error);
+	font-size: var(--font-ui-small);
 }
 
 /* 移动任务笔记确认窗：出链勾选区。

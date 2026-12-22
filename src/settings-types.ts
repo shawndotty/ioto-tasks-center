@@ -114,6 +114,40 @@ export const EXPORT_IMAGE_FIXED_WIDTH_MIN = 320;
 export const EXPORT_IMAGE_FIXED_WIDTH_MAX = 2000;
 export const DEFAULT_EXPORT_IMAGE_FIXED_WIDTH = 900;
 
+export type CustomFilterMatchMode = 'all' | 'any';
+
+export type CustomFilterFieldType =
+	| 'title'
+	| 'content'
+	| 'status'
+	| 'priority'
+	| 'starred'
+	| 'property';
+
+export type CustomFilterOperator =
+	| 'contains'
+	| 'notContains'
+	| 'equals'
+	| 'notEquals'
+	| 'exists'
+	| 'notExists';
+
+export interface CustomTaskFilterCondition {
+	id: string;
+	fieldType: CustomFilterFieldType;
+	propertyKey?: string;
+	operator: CustomFilterOperator;
+	value: string;
+	caseSensitive?: boolean;
+}
+
+export interface CustomTaskFilterTabConfig {
+	id: string;
+	label: string;
+	matchMode: CustomFilterMatchMode;
+	conditions: CustomTaskFilterCondition[];
+}
+
 export interface IOTOTasksCenterSettings {
 	tasksRootPath: string;
 	inputRootPath: string;
@@ -147,6 +181,7 @@ export interface IOTOTasksCenterSettings {
 	hiddenProjectNames: string[];
 	/** 任务列表筛选标签中被隐藏的 tab id（默认空数组 = 全部显示）。 */
 	hiddenTaskFilterTabs: string[];
+	customTaskFilterTabs: CustomTaskFilterTabConfig[];
 	projectCategoryOptions: string[];
 	enabledTaskCreationTypes: TaskCreationType[];
 	taskTemplateConfigs: TaskTemplateConfigMap;
@@ -229,6 +264,7 @@ export const DEFAULT_SETTINGS: IOTOTasksCenterSettings = {
 	showTaskOutcomeOutlinkCount: true,
 	hiddenProjectNames: [],
 	hiddenTaskFilterTabs: [],
+	customTaskFilterTabs: [],
 	projectCategoryOptions: [],
 	enabledTaskCreationTypes: [...ENABLED_TASK_CREATION_TYPE_ORDER],
 	taskTemplateConfigs: createDefaultTaskTemplateConfigMap(),

@@ -8,6 +8,7 @@ import type {
 import type { TaskFileEntry } from '../../tasks-center/types';
 import type { TaskFilterTab } from '../task-filter-tabs';
 import { isTaskFilterTab } from '../task-filter-tabs';
+import { isCustomTaskFilterTabId } from '../task-custom-filter';
 import { t } from '../../lang/helpter';
 
 export const COMPACT_LAYOUT_BREAKPOINT = 720;
@@ -110,9 +111,11 @@ export function parseViewState(state: unknown): IOTOTasksCenterViewState {
 			typeof candidate.previewLeafId === 'string'
 				? candidate.previewLeafId
 				: undefined,
-		activeTaskFilterTab: isTaskFilterTab(candidate.activeTaskFilterTab)
-			? candidate.activeTaskFilterTab
-			: undefined,
+		activeTaskFilterTab:
+			isTaskFilterTab(candidate.activeTaskFilterTab) ||
+			isCustomTaskFilterTabId(candidate.activeTaskFilterTab)
+				? candidate.activeTaskFilterTab
+				: undefined,
 		taskListHeaderExpanded:
 			typeof candidate.taskListHeaderExpanded === 'boolean'
 				? candidate.taskListHeaderExpanded
