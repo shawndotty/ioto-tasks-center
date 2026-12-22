@@ -782,13 +782,30 @@ function snapshotMarkBreak(state: SnapshotState): void {
 	}
 }
 
-function walkSnapshotNode(node: CaretSnapshotNode, state: SnapshotState): void {
+function isSnapshotBlockElement(node: CaretSnapshotNode): boolean {
+	const tag = typeof node.tagName === 'string' ? node.tagName.toUpperCase() : '';
+	return (node.nodeType === 1 || tag !== '') && SNAPSHOT_BLOCK_TAGS.has(tag);
+}
+
+function walkSnapshotNode(
+	node: CaretSnapshotNode,
+	state: SnapshotState,
+	skipBlankWhitespace = false,
+): void {
 	const type = node.nodeType;
 	const tag = typeof node.tagName === 'string' ? node.tagName.toUpperCase() : '';
 	const isText = type === 3;
 	const isElement = type === 1 || tag !== '';
 	if (isText) {
 		const text = node.textContent ?? '';
+		if (skipBlankWhitespace && /^\s*$/.test(text)) {
+			if (state.target === node && !state.found) {
+				// 块间空白不产生可见文本：命中此处时前缀固定到前一块末尾
+				state.prefix = state.length;
+				state.found = true;
+			}
+			return;
+		}
 		if (state.target === node && !state.found) {
 			snapshotFlushBreak(state);
 			const offset = Math.max(0, Math.min(state.targetOffset, text.length));
@@ -817,6 +834,11 @@ function walkSnapshotNode(node: CaretSnapshotNode, state: SnapshotState): void {
 		snapshotMarkBreak(state);
 	}
 	const children = node.childNodes;
+	const hasBlockChild = children
+		? Array.prototype.some.call(children, (child: CaretSnapshotNode | null) =>
+				child ? isSnapshotBlockElement(child) : false,
+		  )
+		: false;
 	const isTargetEl =
 		state.target === node && !isText && !state.found && state.target !== null;
 	const targetOffset = state.targetOffset;
@@ -829,7 +851,7 @@ function walkSnapshotNode(node: CaretSnapshotNode, state: SnapshotState): void {
 			}
 			const child = children[i];
 			if (child) {
-				walkSnapshotNode(child, state);
+				walkSnapshotNode(child, state, hasBlockChild);
 			}
 		}
 		if (isTargetEl && !state.found && targetOffset >= children.length) {
@@ -921,6 +943,7 @@ interface RenderedLineLocation {
 	lineEnd: number;
 	blockStart: number;
 	blockEnd: number;
+	visibleEnd: number;
 }
 
 /** 宽松估算一行源码的可见字符数（仅用于回退定位行，不要求与渲染文本逐字一致）。 */
@@ -1073,6 +1096,7 @@ function locateLineForRenderedOffset(
 					lineEnd: line.end,
 					blockStart: block.start,
 					blockEnd: block.end,
+					visibleEnd: endVis,
 				};
 			}
 			visible = endVis;
@@ -1139,7 +1163,36 @@ export function wordAnchorSourceOffset(
 	return last + Math.min(Math.max(within, 0), word.length);
 }
 
-/** 行 / 块级回退：找到渲染前缀所在源码行的行首（跳过块前缀后）偏移。 */
+/** 最后一个非跳过（可见）源码行的定位信息；无可见行返回 `null`。 */
+function lastVisibleLineLocation(
+	sourceMarkdown: string,
+): RenderedLineLocation | null {
+	const lines = splitLineRanges(sourceMarkdown);
+	let last: RenderedLineLocation | null = null;
+	for (let li = 0; li < lines.length; li += 1) {
+		const line = lines[li];
+		if (!line) {
+			continue;
+		}
+		if (line.end <= line.start) {
+			continue;
+		}
+		const block = stripBlockPrefix(sourceMarkdown, line.start, line.end);
+		if (!block || block.skipLine) {
+			continue;
+		}
+		last = {
+			lineStart: line.start,
+			lineEnd: line.end,
+			blockStart: block.start,
+			blockEnd: block.end,
+			visibleEnd: 0,
+		};
+	}
+	return last;
+}
+
+/** 行 / 块级回退：行尾归属本行行尾，越界 clamp 到末行行尾，其余返回行首（跳过块前缀后）。 */
 export function lineStartFallbackOffset(
 	sourceMarkdown: string,
 	renderedText: string,
@@ -1150,7 +1203,19 @@ export function lineStartFallbackOffset(
 		renderedText,
 		renderedOffset,
 	);
-	return location ? location.blockStart : null;
+	if (location) {
+		return renderedOffset === location.visibleEnd
+			? location.blockEnd
+			: location.blockStart;
+	}
+	if (!Number.isFinite(renderedOffset) || !Number.isInteger(renderedOffset)) {
+		return null;
+	}
+	if (renderedOffset < 0) {
+		return null;
+	}
+	const last = lastVisibleLineLocation(sourceMarkdown);
+	return last ? last.blockEnd : null;
 }
 
 /** 统一回退阶梯：字符映射 → 词锚点 → 行首；返回 `{ offset, level }`。 */

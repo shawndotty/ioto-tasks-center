@@ -402,7 +402,7 @@ test('lineStartFallbackOffset：按渲染前缀定位到点击所在源码行行
 		lineStartFallbackOffset('- 项一\n- 项二', '项一项二', 3),
 		7,
 	);
-	assert.equal(lineStartFallbackOffset('abc', 'abc', 9), null);
+	assert.equal(lineStartFallbackOffset('abc', 'abc', 9), 3);
 });
 
 test('resolveCaretOffsetInSource：char → word → line 回退阶梯', () => {
@@ -505,6 +505,158 @@ test('captureClickCaret：写入 sourceOffset，contains 不命中 / 抛错降�
 		{ dx: 10, dy: 5 },
 	);
 	assert.equal(captureClickCaret(null, event), null);
+});
+
+test('快照跳过块容器内的纯空白文本节点（块间空白不产生文本）', () => {
+	const ul = () =>
+		elNode('UL', [
+			textNode('\n'),
+			elNode('LI', [textNode('项一')]),
+			textNode('\n'),
+			elNode('LI', [textNode('项二')]),
+			textNode('\n'),
+		]);
+	assert.equal(renderedTextFromTree(ul()), '项一\n项二');
+	assert.equal(
+		renderedTextFromTree(
+			elNode('DIV', [
+				elNode('P', [textNode('甲')]),
+				textNode('\n'),
+				elNode('P', [textNode('乙')]),
+			]),
+		),
+		'甲\n乙',
+	);
+	assert.equal(
+		renderedTextFromTree(
+			elNode('OL', [
+				textNode('\n'),
+				elNode('LI', [textNode('一')]),
+				textNode('\n'),
+				elNode('LI', [textNode('二')]),
+			]),
+		),
+		'一\n二',
+	);
+	assert.equal(
+		renderedTextFromTree(
+			elNode('UL', [
+				textNode('\n'),
+				elNode('LI', [
+					textNode('父'),
+					textNode('\n'),
+					elNode('UL', [
+						textNode('\n'),
+						elNode('LI', [textNode('子')]),
+						textNode('\n'),
+					]),
+					textNode('\n'),
+				]),
+				textNode('\n'),
+			]),
+		),
+		'父\n子',
+	);
+});
+
+test('行内空白必须保留（仅块容器内块间空白跳过）', () => {
+	assert.equal(
+		renderedTextFromTree(
+			elNode('P', [textNode('a '), elNode('STRONG', [textNode('b')])]),
+		),
+		'a b',
+	);
+	assert.equal(
+		renderedTextFromTree(elNode('P', [textNode('a '), textNode('b')])),
+		'a b',
+	);
+	assert.equal(
+		renderedTextFromTree(
+			elNode('UL', [
+				elNode('LI', [textNode('a '), elNode('STRONG', [textNode('b')])]),
+			]),
+		),
+		'a b',
+	);
+});
+
+test('前缀与快照同源：命中被跳过的块间空白节点收敛到前一块末尾', () => {
+	const t1 = textNode('项一');
+	const t2 = textNode('项二');
+	const blank1 = textNode('\n');
+	const blank2 = textNode('\n');
+	const root = elNode('UL', [
+		blank1,
+		elNode('LI', [t1]),
+		blank2,
+		elNode('LI', [t2]),
+		textNode('\n'),
+	]);
+	const snap = renderedTextFromTree(root);
+	assert.equal(snap, '项一\n项二');
+	const p1 = renderedPrefixFromTree(root, t1, 2);
+	assert.equal(p1, 2);
+	assert.equal(snap.slice(0, p1), '项一');
+	assert.equal(renderedPrefixFromTree(root, t2, 0), 3);
+	assert.equal(renderedPrefixFromTree(root, blank2, 0), 2);
+	assert.equal(renderedPrefixFromTree(root, blank1, 0), 0);
+});
+
+test('本次 Bug 回归：列表项末尾映射到字符级本行行尾', () => {
+	assert.equal(mapRenderedPrefixToSource('- 项一\n- 项二', '项一\n项二', 2), 4);
+	assert.deepEqual(
+		resolveCaretOffsetInSource('- 项一\n- 项二', '项一\n项二', 2),
+		{ offset: 4, level: 'char' },
+	);
+	assert.deepEqual(
+		resolveCaretOffsetInSource('- 项一\n- 项二', '项一\n项二', 5),
+		{ offset: 9, level: 'char' },
+	);
+});
+
+test('P1 行定位边界：行尾归属本行行尾、越界 clamp 到末行行尾', () => {
+	assert.equal(lineStartFallbackOffset('- 项一\n- 项二', '项一\n项二', 2), 4);
+	assert.equal(lineStartFallbackOffset('abc', 'abc', 9), 3);
+	assert.deepEqual(resolveCaretOffsetInSource('abc', 'abc', 9), {
+		offset: 3,
+		level: 'line',
+	});
+	assert.equal(lineStartFallbackOffset('', '', 3), null);
+	assert.equal(lineStartFallbackOffset('abc', 'abc', -1), null);
+	assert.equal(lineStartFallbackOffset('abc', 'abc', 1.5), null);
+});
+
+test('captureClickCaret：列表块间空白假树回归', () => {
+	const text1 = textNode('项一');
+	const contentEl = {
+		nodeType: 1,
+		tagName: 'DIV',
+		childNodes: [
+			elNode('UL', [
+				textNode('\n'),
+				elNode('LI', [text1]),
+				textNode('\n'),
+				elNode('LI', [textNode('项二')]),
+				textNode('\n'),
+			]),
+		],
+		clientLeft: 0,
+		clientTop: 0,
+		ownerDocument: null,
+		getBoundingClientRect: () => ({ left: 0, top: 0 }),
+		contains: (node) => treeContains(contentEl, node),
+	};
+	const doc = {
+		caretRangeFromPoint: () => ({ startContainer: text1, startOffset: 2 }),
+	};
+	const point = captureClickCaret(
+		contentEl,
+		{ clientX: 10, clientY: 5 },
+		{ sourceText: '- 项一\n- 项二', doc },
+	);
+	assert.equal(point?.renderedText, '项一\n项二');
+	assert.equal(point?.renderedOffset, 2);
+	assert.equal(point?.sourceOffset, 4);
 });
 
 test('applyCaretPoint：sourceOffset 优先，否则回退 placeCaretByPoint', () => {
