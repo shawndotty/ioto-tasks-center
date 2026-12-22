@@ -168,7 +168,7 @@ export async function beginEdit(
 	if (typeof caretOffset === 'number') {
 		handle.setCursor(caretOffset);
 	} else if (point) {
-		applyCaretPoint(handle, hostEl, point);
+		applyCaretPoint(handle, hostEl, point, { scrollIntoView: true });
 	}
 
 	// 方案 A1（[[Discuss-20261008-164745]] §三）：把「滚入目标卡」推迟到下一帧。

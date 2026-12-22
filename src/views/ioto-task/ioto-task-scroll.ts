@@ -69,6 +69,25 @@ export function pickAnchorIndex(
 	return null;
 }
 
+/**
+ * 是否应把卡片滚入视口：
+ * - 超高一屏的卡片只要已与视口相交就不滚（避免整卡被对齐到视口顶部）；
+ * - 其余情况沿用「上边越顶或下边越底」判定。
+ */
+export function shouldScrollCardIntoView(
+	cardRect: RectLike,
+	viewRect: RectLike,
+): boolean {
+	const cardHeight = cardRect.bottom - cardRect.top;
+	const viewHeight = viewRect.bottom - viewRect.top;
+	const overlaps =
+		cardRect.bottom > viewRect.top && cardRect.top < viewRect.bottom;
+	if (cardHeight > viewHeight && overlaps) {
+		return false;
+	}
+	return cardRect.top < viewRect.top || cardRect.bottom > viewRect.bottom;
+}
+
 export function captureIotoTaskScroll(
 	container: QueryableContainerLike | null | undefined,
 	fallbackScrollTop = 0,

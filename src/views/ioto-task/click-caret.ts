@@ -113,6 +113,7 @@ export function placeCaretByPoint(
 	handle: EmbeddedEditorHandle | null | undefined,
 	hostEl: Element | null | undefined,
 	point: EditCaretPoint | null | undefined,
+	options?: { scrollIntoView?: boolean },
 ): boolean {
 	if (!handle || !hostEl || !point) {
 		return false;
@@ -135,7 +136,11 @@ export function placeCaretByPoint(
 		if (typeof pos !== 'number') {
 			return false;
 		}
-		handle.setCursor(pos);
+		if (options?.scrollIntoView === undefined) {
+			handle.setCursor(pos);
+		} else {
+			handle.setCursor(pos, { scrollIntoView: options.scrollIntoView });
+		}
 		return true;
 	} catch {
 		return false;
@@ -1418,7 +1423,7 @@ export function applyCaretPoint(
 			}
 			return true;
 		}
-		return placeCaretByPoint(handle, hostEl, point);
+		return placeCaretByPoint(handle, hostEl, point, options);
 	} catch {
 		return false;
 	}

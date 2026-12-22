@@ -691,3 +691,60 @@ test('applyCaretPoint：sourceOffset 优先，否则回退 placeCaretByPoint', (
 	assert.equal(applyCaretPoint(null, hostEl, { dx: 5, dy: 7 }), false);
 	assert.equal(applyCaretPoint(handle, hostEl, null), false);
 });
+
+test('applyCaretPoint：scrollIntoView 选项经逻辑落点与像素兜底透传', () => {
+	let cursor = -1;
+	let options = null;
+	let posAtCoordsCalled = false;
+	const handle = {
+		getEditorView: () => ({
+			posAtCoords: () => {
+				posAtCoordsCalled = true;
+				return 4;
+			},
+		}),
+		setCursor: (offset, opts) => {
+			cursor = offset;
+			options = opts;
+		},
+	};
+	const hostEl = fakeEl({ left: 10, top: 20 });
+	assert.equal(
+		applyCaretPoint(handle, hostEl, { dx: 5, dy: 7, sourceOffset: 9 }, {
+			scrollIntoView: true,
+		}),
+		true,
+	);
+	assert.equal(cursor, 9);
+	assert.equal(posAtCoordsCalled, false);
+	assert.deepEqual(options, { scrollIntoView: true });
+
+	cursor = -1;
+	options = null;
+	assert.equal(
+		applyCaretPoint(handle, hostEl, { dx: 5, dy: 7 }, { scrollIntoView: true }),
+		true,
+	);
+	assert.equal(posAtCoordsCalled, true);
+	assert.equal(cursor, 4);
+	assert.deepEqual(options, { scrollIntoView: true });
+});
+
+test('placeCaretByPoint：scrollIntoView 选项透传给 setCursor', () => {
+	let cursor = -1;
+	let options = null;
+	const handle = {
+		getEditorView: () => ({ posAtCoords: () => 6 }),
+		setCursor: (offset, opts) => {
+			cursor = offset;
+			options = opts;
+		},
+	};
+	const hostEl = fakeEl({ left: 10, top: 20 });
+	assert.equal(
+		placeCaretByPoint(handle, hostEl, { dx: 5, dy: 7 }, { scrollIntoView: true }),
+		true,
+	);
+	assert.equal(cursor, 6);
+	assert.deepEqual(options, { scrollIntoView: true });
+});

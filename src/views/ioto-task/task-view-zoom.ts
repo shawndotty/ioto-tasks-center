@@ -46,7 +46,9 @@ export async function enterZoom(
 				'.ioto-task-view__card-editor',
 			) ?? cardEl;
 		if (hostEl) {
-			applyCaretPoint(view.editingHandle, hostEl, point);
+			applyCaretPoint(view.editingHandle, hostEl, point, {
+				scrollIntoView: true,
+			});
 		}
 	}
 	if (view.editingLine !== line) {
@@ -227,7 +229,9 @@ export function focusZoomEditor(
 					'.ioto-task-view__card-editor',
 				) ?? cardEl;
 			if (hostEl) {
-				applyCaretPoint(view.editingHandle, hostEl, point);
+				applyCaretPoint(view.editingHandle, hostEl, point, {
+					scrollIntoView: true,
+				});
 			}
 		}
 		return;

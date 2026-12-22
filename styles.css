@@ -4172,18 +4172,23 @@ button.ioto-task-view__section-add-btn:not(.clickable-icon) {
    { line-height: var(--line-height-normal) }`（1.5 → 24px），列表行再吃一层
    `.mod-cm6 .HyperMD-list-line.cm-line { padding: var(--list-spacing) }`
    （app.css:13236，本机 0.3em → 4.8px×2），一行下来 33.57px，比只读态高出一截。
-   这里把字号 / 行高 / 列表行距一起收敛到只读态，三种状态（普通 / 选中 / 编辑）
-   的字号与行高完全一致。选择器特指度均高于核心那条（0,4,0 > 0,3,0 / 0,2,0 > 0,1,0），
-   不依赖样式表加载顺序。 */
+   这里把字号 / 行高收敛到只读态（列表行距跟随核心/预览的 `var(--list-spacing)`，
+   与只读态列表行高逐像素对齐，[[Plan-20261222-100809]] §3.3），三种状态（普通 /
+   选中 / 编辑）的字号与行高完全一致。选择器特指度均高于核心那条（0,4,0 > 0,3,0 /
+   0,2,0 > 0,1,0），不依赖样式表加载顺序。 */
 .ioto-task-view__continuation-editor .markdown-source-view {
 	font-size: var(--font-ui-small);
 }
 
 .ioto-task-view__continuation-editor .markdown-source-view.mod-cm6 .cm-scroller {
 	line-height: 1.6;
-	/* 列表行的上下 padding 来自 `var(--list-spacing)`（em 值，随字号变），
-	   置 0 才能与只读态的无行距列表逐像素对齐。 */
-	--list-spacing: 0;
+}
+
+/* 续写编辑器文本行右侧留 2px：与只读 li（list-style-position: inside，标记占首行
+   宽度）的有效换行宽度对齐，否则 51 字长行少折 4 行、220 项整块矮 83px
+   （[[Plan-20261222-100809]] §3.3 实施前门禁实测）。 */
+.ioto-task-view__continuation-editor .markdown-source-view.mod-cm6 .cm-line {
+	padding-right: 2px;
 }
 
 /* 续写区列表「左缩进」与编辑态逐像素对齐（[[Report-20261006-195229]]）。
@@ -6297,7 +6302,6 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 
 .ioto-task-view.is-morandi .ioto-task-view__continuation-editor .markdown-source-view.mod-cm6 .cm-scroller {
 	line-height: var(--ioto-tv-m-line);
-	--list-spacing: 0;
 }
 
 /* 降低动态：关闭过渡 */
@@ -6730,7 +6734,6 @@ body:not(.is-phone) .ioto-project-note-modal {
 
 .ioto-task-view.is-sage .ioto-task-view__continuation-editor .markdown-source-view.mod-cm6 .cm-scroller {
 	line-height: var(--ioto-tv-s-line);
-	--list-spacing: 0;
 }
 
 /* 降低动态：关闭过渡 */
@@ -7159,7 +7162,6 @@ body:not(.is-phone) .ioto-project-note-modal {
 
 .ioto-task-view.is-nebula .ioto-task-view__continuation-editor .markdown-source-view.mod-cm6 .cm-scroller {
 	line-height: var(--ioto-tv-n-line);
-	--list-spacing: 0;
 }
 
 /* 降低动态：关闭过渡 */

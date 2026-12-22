@@ -28,6 +28,109 @@ import type { TaskViewHost } from './task-view-host';
 import type { EditCaretPoint } from './render-note-types';
 
 /**
+ * 光标可见性看守：初始化后的 CM 高度表测量会把行位置再推一次（实测第 2 帧），
+ * 因此连续观察若干帧——光标出视口即用 `scrollIntoView: true` 拉回；
+ * 连续 12 帧稳定在视口内或编辑态已切换即停止。
+ */
+function scheduleCaretVisibilityGuard(
+	view: TaskViewHost,
+	handle: EmbeddedEditorHandle,
+	hostEl: HTMLElement,
+	point: EditCaretPoint,
+	scrollEl: HTMLElement | null,
+): void {
+	if (typeof window === 'undefined' || !window.requestAnimationFrame) {
+		return;
+	}
+	let frames = 0;
+	let stableFrames = 0;
+	const tick = () => {
+		if (view.continuationHandle !== handle) {
+			return;
+		}
+		frames += 1;
+		if (isCaretInViewport(handle, scrollEl)) {
+			stableFrames += 1;
+			if (stableFrames >= 12) {
+				return;
+			}
+		} else {
+			stableFrames = 0;
+			applyCaretPoint(handle, hostEl, point, {
+				scrollIntoView: true,
+			});
+		}
+		if (frames < 90) {
+			window.requestAnimationFrame(tick);
+		}
+	};
+	window.requestAnimationFrame(tick);
+}
+
+/** 光标当前是否完整落在滚动容器视口内（拿不到编辑器 / 坐标时按可见处理）。 */
+function isCaretInViewport(
+	handle: EmbeddedEditorHandle,
+	scrollEl: HTMLElement | null,
+): boolean {
+	if (!scrollEl) {
+		return true;
+	}
+	try {
+		const cm = handle.getEditorView();
+		if (!cm) {
+			return true;
+		}
+		const coords = cm.coordsAtPos(cm.state.selection.main.head);
+		if (!coords) {
+			return true;
+		}
+		const rect = scrollEl.getBoundingClientRect();
+		return coords.top >= rect.top && coords.bottom <= rect.bottom;
+	} catch {
+		return true;
+	}
+}
+
+/**
+ * 让光标屏幕位置对齐到点击处：用 `coordsAtPos` 读当前光标 y，与落点相对
+ * `hostEl` 内容盒的 y 比较，差值回写外滚容器 `scrollTop`（[[Plan-20261222-100809]] §3.1）。
+ */
+function alignCaretToClickPoint(
+	handle: EmbeddedEditorHandle,
+	hostEl: HTMLElement,
+	point: EditCaretPoint,
+	scrollEl: HTMLElement | null,
+): void {
+	if (!scrollEl) {
+		return;
+	}
+	try {
+		const cm = handle.getEditorView();
+		if (!cm) {
+			return;
+		}
+		const head = cm.state.selection.main.head;
+		const coords = cm.coordsAtPos(head);
+		if (!coords) {
+			return;
+		}
+		const rect = hostEl.getBoundingClientRect();
+		const view = hostEl.ownerDocument?.defaultView;
+		const paddingTop = view
+			? Number.parseFloat(view.getComputedStyle(hostEl).paddingTop) || 0
+			: 0;
+		const targetTop =
+			rect.top + hostEl.clientTop + paddingTop + point.dy;
+		const delta = coords.top - targetTop;
+		if (Number.isFinite(delta) && Math.abs(delta) > 1) {
+			scrollEl.scrollTop += delta;
+		}
+	} catch {
+		/* 忽略：对齐失败不影响已有落点与可见性 */
+	}
+}
+
+/**
  * 点续行块进入就地多行编辑。
  *
  * - 与标题编辑器互斥：进入前先提交标题 / 其它续行编辑器；
@@ -88,6 +191,12 @@ export async function beginContinuationEdit(
 		view,
 		continuationFoldKey(dedentLines(originalLines.join('\n'))),
 	);
+	// 记录外滚容器当前位置：挂载编辑器时内容高度变化会触发浏览器滚动锚定，
+	// 把 scrollTop 从点击位置拉回顶部；带落点进入编辑时用于恢复视角。
+	const scrollEl =
+		view.contentEl?.querySelector<HTMLElement>('.ioto-task-view__scroll') ??
+		null;
+	const scrollTopBefore = scrollEl?.scrollTop ?? null;
 	contEl.removeClass(CONTINUATION_COLLAPSED_CLASS);
 	contEl.addClass('is-editing');
 	// 防御：同一个 .card-continuation 只允许存在一个续行宿主（历史空壳先清掉）
@@ -148,9 +257,23 @@ export async function beginContinuationEdit(
 	view.applySelection(line); // 卡片高亮 + 清掉旧选中
 	handle.focus();
 	// Shift 点击点：挂载 + focus 之后应用（逻辑偏移优先、px 兜底）；
+	// 应用后滚入视口（nearest 语义：光标已在视口内零滚动）；
 	// 失败保留挂载默认末尾落点（[[Plan-20261221-220922]] §3.4）。
 	if (point) {
-		applyCaretPoint(handle, hostEl, point);
+		// 先恢复点击时的滚动位置，避免浏览器滚动锚定把视角拉走；
+		// 再应用落点并滚入视口（[[Plan-20261222-100809]] §3.1）。
+		if (scrollEl && scrollTopBefore !== null) {
+			scrollEl.scrollTop = scrollTopBefore;
+		}
+		const applied = applyCaretPoint(handle, hostEl, point);
+		if (applied) {
+			// CM 对未测量行按默认行高估算（列表项带 --list-spacing 时偏低 7.78px/行），
+			// 挂载期直接 scrollIntoView 会按估算高度滚偏；先按点击点对齐一次视角，
+			// 随后逐帧看守（初始化后 1~2 帧内高度表测量仍会把光标推离视口），
+			// 光标出视口时再用 scrollIntoView: true 兜底（nearest）。
+			alignCaretToClickPoint(handle, hostEl, point, scrollEl);
+			scheduleCaretVisibilityGuard(view, handle, hostEl, point, scrollEl);
+		}
 	}
 }
 

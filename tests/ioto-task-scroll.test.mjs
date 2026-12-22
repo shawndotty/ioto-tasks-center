@@ -7,6 +7,7 @@ const {
 	captureIotoTaskScroll,
 	restoreIotoTaskScroll,
 	pickAnchorIndex,
+	shouldScrollCardIntoView,
 } = await jiti.import('../src/views/ioto-task/ioto-task-scroll.ts');
 
 function makeCard(line, top, bottom) {
@@ -207,4 +208,26 @@ test('restoreIotoTaskScroll：skipAnchor 下 rAF 二次纠偏同样跳过', () =
 			globalThis.window = previousWindow;
 		}
 	}
+});
+
+test('shouldScrollCardIntoView：普通卡可见 / 越界判定', () => {
+	const view = { top: 50, bottom: 250 };
+	assert.equal(shouldScrollCardIntoView({ top: 60, bottom: 200 }, view), false);
+	assert.equal(shouldScrollCardIntoView({ top: 10, bottom: 180 }, view), true);
+	assert.equal(shouldScrollCardIntoView({ top: 100, bottom: 300 }, view), true);
+	// 顶边 / 底边恰贴视口边不滚
+	assert.equal(shouldScrollCardIntoView({ top: 50, bottom: 250 }, view), false);
+});
+
+test('shouldScrollCardIntoView：超高卡片与视口相交时不滚', () => {
+	const view = { top: 50, bottom: 250 };
+	assert.equal(shouldScrollCardIntoView({ top: 0, bottom: 600 }, view), false);
+	// 超高卡底边恰等于视口顶：不相交 → 滚
+	assert.equal(
+		shouldScrollCardIntoView({ top: 0, bottom: 50 }, view),
+		true,
+	);
+	// 超高卡完全在视口下方 / 上方 → 滚
+	assert.equal(shouldScrollCardIntoView({ top: 700, bottom: 1400 }, view), true);
+	assert.equal(shouldScrollCardIntoView({ top: -900, bottom: -100 }, view), true);
 });

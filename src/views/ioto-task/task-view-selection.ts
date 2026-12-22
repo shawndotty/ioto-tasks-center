@@ -30,6 +30,7 @@ import {
 	resolveMultiMembers,
 } from './task-view-multi-selection';
 import { isCardInZoomedSection } from './task-view-section-zoom';
+import { shouldScrollCardIntoView } from './ioto-task-scroll';
 import type { ModEnterHost } from './select-mode-scope';
 import { handleCardEditorModEnter } from './task-view-editor-handlers';
 
@@ -657,6 +658,8 @@ export async function beginContinuationOrNew(
  * 视口兜底：结构性变更（回车新建末行 / 删除）后目标卡可能在视口外，
  * `block:'nearest'` 只在确实出视口时才滚动（[[Plan-20261003-094145]] §5.4）。
  * `select` 与 `beginEdit` 共用。
+ * 超高（高于视口）且已与视口相交的卡片直接跳过，避免整卡被对齐到视口顶部
+ *（[[Plan-20261222-100809]] §3.2）。
  */
 export function scrollCardIntoView(view: TaskViewHost, cardEl: HTMLElement): void {
 	const rect = cardEl.getBoundingClientRect();
@@ -664,7 +667,7 @@ export function scrollCardIntoView(view: TaskViewHost, cardEl: HTMLElement): voi
 		'.ioto-task-view__scroll',
 	);
 	const viewRect = scrollEl?.getBoundingClientRect();
-	if (viewRect && (rect.top < viewRect.top || rect.bottom > viewRect.bottom)) {
+	if (viewRect && shouldScrollCardIntoView(rect, viewRect)) {
 		cardEl.scrollIntoView({ block: 'nearest' });
 	}
 }
