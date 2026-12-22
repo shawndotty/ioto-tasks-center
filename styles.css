@@ -4150,6 +4150,18 @@ button.ioto-task-view__section-add-btn:not(.clickable-icon) {
 	display: none;
 }
 
+/* 续写区 Shift 点击双缓冲过渡态：预览保持可见静止，编辑器宿主在隐藏层测量收敛
+   （position:absolute 脱离文档流不改高度；visibility:hidden 仍参与布局与测量，
+   仅不可见、不接收指针）。[[Research-20261222-135937]] §3.1 / [[Plan-20261222-141423]] §3.7 */
+.ioto-task-view__card-continuation.is-aligning
+	> .ioto-task-view__continuation-editor {
+	position: absolute;
+	inset-inline: 0;
+	top: 0;
+	visibility: hidden;
+	pointer-events: none;
+}
+
 .ioto-task-view__continuation-editor {
 	min-height: 1.6em;
 	overflow: hidden;

@@ -31,6 +31,76 @@ import { forgetContinuationFold } from './task-view-continuation-fold';
 import type { TaskViewHost } from './task-view-host';
 import type { EditCaretPoint } from './render-note-types';
 
+/** 正在进行的隐藏期双缓冲过渡（供 teardown 在外部切换 / 销毁时立即清理）。 */
+let activeBufferedTransition: {
+	handle: EmbeddedEditorHandle;
+	cancel: () => void;
+} | null = null;
+
+/**
+ * 过渡期实例级 `scrollTop` 访问器锁（[[Report-20261222-135937]] §2.1 /
+ * [[Plan-20261222-141423]] §3.3）：在 `scrollEl` 实例上遮蔽原型访问器，getter 恒返回
+ * `lockedTop`、setter 吞掉写入，阻断 CM 挂载 / 测量期的 `scrollIntoView` 写外层滚动；
+ * `unlock()` 幂等还原。另保留原型读写器，供收敛环校验并恢复原生滚动 / 锚定偏移。
+ */
+function installScrollTopLock(
+	scrollEl: HTMLElement,
+	lockedTop: number,
+): {
+	unlock: () => void;
+	restoreReal: () => void;
+} | null {
+	try {
+		const proto = Object.getOwnPropertyDescriptor(
+			Element.prototype,
+			'scrollTop',
+		);
+		if (!proto || typeof proto.get !== 'function' || !proto.configurable) {
+			return null;
+		}
+		const realGet = proto.get.bind(scrollEl);
+		const realSet =
+			typeof proto.set === 'function' ? proto.set.bind(scrollEl) : null;
+		Object.defineProperty(scrollEl, 'scrollTop', {
+			configurable: true,
+			get: () => lockedTop,
+			set: () => {
+				/* 过渡期吞掉写入：预览保持静止 */
+			},
+		});
+		let unlocked = false;
+		return {
+			unlock: () => {
+				if (unlocked) {
+					return;
+				}
+				unlocked = true;
+				try {
+					delete (scrollEl as unknown as { scrollTop?: number })
+						.scrollTop;
+				} catch {
+					/* ignore */
+				}
+			},
+			restoreReal: () => {
+				try {
+					const real = Number(realGet());
+					if (
+						Number.isFinite(real) &&
+						Math.abs(real - lockedTop) > 0.5
+					) {
+						realSet?.(lockedTop);
+					}
+				} catch {
+					/* ignore */
+				}
+			},
+		};
+	} catch {
+		return null;
+	}
+}
+
 /**
  * 光标可见性看守（兜底链）：初始化后的 CM 高度表测量会把行位置再推一次（实测第 2 帧），
  * 因此连续观察若干帧——光标出视口即用 `scrollIntoView: true` 拉回；
@@ -364,7 +434,27 @@ export async function beginContinuationEdit(
 		null;
 	const scrollTopBefore = scrollEl?.scrollTop ?? null;
 	contEl.removeClass(CONTINUATION_COLLAPSED_CLASS);
-	contEl.addClass('is-editing');
+	// 双缓冲分派（[[Research-20261222-135937]] §3.1 / [[Plan-20261222-141423]] §3.1）：
+	// 仅当有落点 + 有限 blockTop + 滚动容器且实例级 scrollTop 锁可安装时，走
+	// 「预览静止 + 编辑器隐藏挂载测量 + 同帧原子切换」；其余情况保持旧链路原样。
+	const wantBuffered = Boolean(
+		point &&
+			typeof point.blockTop === 'number' &&
+			Number.isFinite(point.blockTop) &&
+			scrollEl &&
+			scrollTopBefore !== null,
+	);
+	const scrollLock =
+		wantBuffered && scrollEl && scrollTopBefore !== null
+			? installScrollTopLock(scrollEl, scrollTopBefore)
+			: null;
+	const useBuffered = Boolean(scrollLock);
+	if (useBuffered) {
+		// 阶段 A：只读预览继续可见并占据原文档流高度（不加 is-editing，不触发夹紧）
+		contEl.addClass('is-aligning');
+	} else {
+		contEl.addClass('is-editing');
+	}
 	// 防御：同一个 .card-continuation 只允许存在一个续行宿主（历史空壳先清掉）
 	contEl
 		.querySelectorAll(':scope > .ioto-task-view__continuation-editor')
@@ -372,7 +462,42 @@ export async function beginContinuationEdit(
 	const hostEl = contEl.createDiv({
 		cls: 'ioto-task-view__continuation-editor',
 	});
+	if (useBuffered) {
+		hostEl.addClass('is-aligning');
+	}
 	view.continuationHostEl = hostEl;
+
+	// 过渡期用户抢跑监听（wheel / pointerdown / keydown）：立即按当前最佳结果完成切换
+	// （[[Plan-20261222-141423]] §3.4）。挂载 await 期间只置标志，挂载后立刻完成。
+	const bufferedDoc = contEl.ownerDocument;
+	let bufferedRushed = false;
+	let stopBufferedInputWatch: (() => void) | null = null;
+	let completeBuffered: (() => void) | null = null;
+	if (useBuffered) {
+		const onRush = (): void => {
+			bufferedRushed = true;
+			if (completeBuffered) {
+				completeBuffered();
+			}
+		};
+		bufferedDoc.addEventListener('wheel', onRush, {
+			capture: true,
+			passive: true,
+		});
+		bufferedDoc.addEventListener('pointerdown', onRush, {
+			capture: true,
+			passive: true,
+		});
+		bufferedDoc.addEventListener('keydown', onRush, {
+			capture: true,
+			passive: true,
+		});
+		stopBufferedInputWatch = (): void => {
+			bufferedDoc.removeEventListener('wheel', onRush, true);
+			bufferedDoc.removeEventListener('pointerdown', onRush, true);
+			bufferedDoc.removeEventListener('keydown', onRush, true);
+		};
+	}
 
 	const handle = await mountEmbeddedEditor({
 		app: view.app,
@@ -408,10 +533,24 @@ export async function beginContinuationEdit(
 		},
 	});
 	if (!handle) {
+		stopBufferedInputWatch?.();
+		scrollLock?.unlock();
 		contEl.removeClass('is-editing');
+		contEl.removeClass('is-aligning');
 		hostEl.remove();
 		view.continuationHostEl = null;
 		new Notice(t('notice.iotoTaskView.inlineEditUnavailable'));
+		return;
+	}
+	// 挂载 await 期间宿主被外部拆除（切走 / 销毁 / 重绘）：清理并退出，不写视图状态
+	if (!hostEl.isConnected) {
+		stopBufferedInputWatch?.();
+		scrollLock?.unlock();
+		try {
+			handle.destroy();
+		} catch {
+			/* ignore */
+		}
 		return;
 	}
 
@@ -420,57 +559,322 @@ export async function beginContinuationEdit(
 	view.continuationEndLine = end - 1;
 	view.continuationOriginalLines = originalLines;
 	view.continuationHandle = handle;
-	view.applySelection(line); // 卡片高亮 + 清掉旧选中
-	handle.focus();
-	// Shift 点击点：挂载 + focus 之后应用（逻辑偏移优先、px 兜底）；
-	// 有 blockTop 时走逐帧块顶边收敛环，否则保持旧「对齐一次 + 可见性看守」；
-	// 失败保留挂载默认末尾落点（[[Plan-20261221-220922]] §3.4、[[Plan-20261222-132149]] §3.2）。
-	if (point) {
-		// 先恢复点击时的滚动位置，避免浏览器滚动锚定把视角拉走；
-		// 再应用落点并收敛到点击位置（[[Plan-20261222-100809]] §3.1）。
-		if (scrollEl && scrollTopBefore !== null) {
-			scrollEl.scrollTop = scrollTopBefore;
-		}
-		const applied = applyCaretPoint(handle, hostEl, point);
-		if (applied) {
-			const blockTop = point.blockTop;
-			let initialHead: number | null = null;
-			if (
-				typeof blockTop === 'number' &&
-				Number.isFinite(blockTop) &&
-				scrollEl
-			) {
-				try {
-					initialHead =
-						handle.getEditorView()?.state.selection.main.head ?? null;
-				} catch {
-					initialHead = null;
+
+	if (
+		!useBuffered ||
+		!point ||
+		!scrollEl ||
+		scrollTopBefore === null ||
+		!scrollLock
+	) {
+		// 旧链路（无落点 / 无有限 blockTop / 无滚动容器 / 锁不可用）：原样保留。
+		view.applySelection(line); // 卡片高亮 + 清掉旧选中
+		handle.focus();
+		// Shift 点击点：挂载 + focus 之后应用（逻辑偏移优先、px 兜底）；
+		// 有 blockTop 时走逐帧块顶边收敛环，否则保持旧「对齐一次 + 可见性看守」；
+		// 失败保留挂载默认末尾落点（[[Plan-20261221-220922]] §3.4、[[Plan-20261222-132149]] §3.2）。
+		if (point) {
+			// 先恢复点击时的滚动位置，避免浏览器滚动锚定把视角拉走；
+			// 再应用落点并收敛到点击位置（[[Plan-20261222-100809]] §3.1）。
+			if (scrollEl && scrollTopBefore !== null) {
+				scrollEl.scrollTop = scrollTopBefore;
+			}
+			const applied = applyCaretPoint(handle, hostEl, point);
+			if (applied) {
+				const blockTop = point.blockTop;
+				let initialHead: number | null = null;
+				if (
+					typeof blockTop === 'number' &&
+					Number.isFinite(blockTop) &&
+					scrollEl
+				) {
+					try {
+						initialHead =
+							handle.getEditorView()?.state.selection.main.head ??
+							null;
+					} catch {
+						initialHead = null;
+					}
+				}
+				if (
+					typeof initialHead === 'number' &&
+					Number.isFinite(initialHead) &&
+					scrollEl
+				) {
+					scheduleCaretBlockAlign(
+						view,
+						handle,
+						hostEl,
+						point,
+						scrollEl,
+						initialHead,
+						scrollTopBefore ?? scrollEl.scrollTop,
+					);
+				} else {
+					// 无 blockTop / 无滚动容器 / 取不到选区：保持旧兜底链路。
+					// CM 对未测量行按默认行高估算（列表项带 --list-spacing 时偏低 7.78px/行），
+					// 挂载期直接 scrollIntoView 会按估算高度滚偏；先按点击点对齐一次视角，
+					// 随后逐帧看守（光标出视口时用 scrollIntoView: true 兜底）。
+					alignCaretToClickPoint(handle, hostEl, point, scrollEl);
+					scheduleCaretVisibilityGuard(
+						view,
+						handle,
+						hostEl,
+						point,
+						scrollEl,
+					);
 				}
 			}
+		}
+		return;
+	}
+
+	// ── 双缓冲阶段 B/C（[[Research-20261222-135937]] §3.1 /
+	// [[Plan-20261222-141423]] §3.2）────────────────────────────────────
+	// 阶段 A 已把预览保持可见定格、宿主绝对定位 + visibility:hidden 挂载在隐藏层。
+	// 阶段 B：隐藏期只测量收敛，不写外层 scrollEl.scrollTop；
+	// 阶段 C：稳定后同一同步任务内一次性原子切换为对齐好的编辑态。
+	const bufferedPoint = point;
+	const bufferedScrollTopBefore = scrollTopBefore;
+	const lock = scrollLock;
+	let stopped = false;
+	let rafId = 0;
+	let frames = 0;
+	let stableFrames = 0;
+	let prevFingerprint = '';
+	let prevDelta: number | null = null;
+	let bestDelta: number | null = null;
+	// 隐藏期宿主纵向偏移（px）：绝对定位 + 纵向平移让 CM 的窗口 / 滚动容器可见带
+	// 覆盖点击行，否则隐藏宿主内容高度仍停在默认估算、底部落在窗口外时 CM 会直接
+	// 跳过测量（`inWindow` 门禁），高度表永远不更新。该偏移只作用于不可见的过渡层，
+	// 计算 delta 时减掉它即还原真实位置。
+	let shift = 0;
+	const setShift = (next: number): void => {
+		if (!Number.isFinite(next) || Math.abs(next - shift) <= 0.01) {
+			return;
+		}
+		shift = next;
+		hostEl.setCssProps({ top: `${shift}px` });
+	};
+
+	const clearAligning = (): void => {
+		contEl.removeClass('is-aligning');
+		hostEl.removeClass('is-aligning');
+	};
+	const stopTransition = (): void => {
+		if (stopped) {
+			return;
+		}
+		stopped = true;
+		if (rafId) {
+			window.cancelAnimationFrame(rafId);
+			rafId = 0;
+		}
+		stopBufferedInputWatch?.();
+		stopBufferedInputWatch = null;
+		completeBuffered = null;
+		if (activeBufferedTransition?.handle === handle) {
+			activeBufferedTransition = null;
+		}
+	};
+	/** 阶段 C：同帧原子切换（纯同步，中间不得 await / 让出任务）。 */
+	const finishWith = (delta: number): void => {
+		if (stopped) {
+			return;
+		}
+		stopTransition();
+		lock.unlock();
+		clearAligning();
+		hostEl.setCssProps({ top: '' });
+		contEl.addClass('is-editing');
+		// 同一同步任务内完成：先应用选中态与聚焦（两者可能触发浏览器 / CM 自身滚动），
+		// 最后写最终滚动位置，保证对齐值不被覆盖；浏览器尚未绘制，用户只见对齐后的编辑态。
+		view.applySelection(line);
+		handle.focus();
+		scrollEl.scrollTop = bufferedScrollTopBefore + delta;
+	};
+	const degradeToLegacy = (): void => {
+		if (stopped) {
+			return;
+		}
+		stopTransition();
+		lock.unlock();
+		clearAligning();
+		hostEl.setCssProps({ top: '' });
+		contEl.addClass('is-editing');
+		view.applySelection(line);
+		handle.focus();
+		scrollEl.scrollTop = bufferedScrollTopBefore;
+		alignCaretToClickPoint(handle, hostEl, bufferedPoint, scrollEl);
+		scheduleCaretVisibilityGuard(
+			view,
+			handle,
+			hostEl,
+			bufferedPoint,
+			scrollEl,
+		);
+	};
+
+	// 隐藏层应用落点（不带 scrollIntoView，不改 scrollTop）
+	if (!applyCaretPoint(handle, hostEl, bufferedPoint)) {
+		degradeToLegacy();
+		return;
+	}
+	// targetTop 启动时锁死（同 scheduleCaretBlockAlign 公式，滚动容器内容坐标为基准）
+	let targetTop = Number.NaN;
+	try {
+		const scrollRect = scrollEl.getBoundingClientRect();
+		const win0 = bufferedDoc.defaultView;
+		const scrollPaddingTop = win0
+			? Number.parseFloat(win0.getComputedStyle(scrollEl).paddingTop) || 0
+			: 0;
+		const scrollContentTop =
+			scrollRect.top + scrollEl.clientTop + scrollPaddingTop;
+		targetTop =
+			caretAlignTargetTop(scrollContentTop, bufferedPoint.blockTop as number) -
+			bufferedScrollTopBefore;
+	} catch {
+		targetTop = Number.NaN;
+	}
+	let initialHead: number | null = null;
+	try {
+		initialHead = handle.getEditorView()?.state.selection.main.head ?? null;
+	} catch {
+		initialHead = null;
+	}
+	if (
+		!Number.isFinite(targetTop) ||
+		typeof initialHead !== 'number' ||
+		!Number.isFinite(initialHead) ||
+		typeof window === 'undefined' ||
+		!window.requestAnimationFrame
+	) {
+		degradeToLegacy();
+		return;
+	}
+
+	/** 单步测量（不写外层 scrollTop）：ok / degrade / stale（已切换或选区变化）。 */
+	const measureStep = (): 'ok' | 'degrade' | 'stale' => {
+		try {
+			lock.restoreReal();
+			const cm = handle.getEditorView();
+			if (!cm) {
+				return 'degrade';
+			}
+			const head = cm.state.selection.main.head;
+			if (head !== initialHead) {
+				// 选区被外部改动：按当前最佳结果立即完成切换
+				finishWith(bestDelta ?? 0);
+				return 'stale';
+			}
+			const block = cm.lineBlockAt(head);
+			if (!block) {
+				return 'degrade';
+			}
+			const lineShifted = cm.documentTop + block.top;
+			// 还原到未被纵向平移前的屏幕位置：lineShifted - shift
+			const delta = computeBlockAlignDelta(lineShifted - shift, targetTop);
+			if (delta === null) {
+				return 'degrade';
+			}
+			bestDelta = delta;
+			// 把点击行保持在目标屏幕 y 附近（shift = -delta），确保 CM 渲染并测量
+			// 点击行周边的真实行高；下一帧 delta 随高度表刷新继续修正。
+			setShift(-delta);
+			const fingerprint = `${scrollEl.scrollHeight}|${hostEl.getBoundingClientRect().height}|${block.top}`;
 			if (
-				typeof initialHead === 'number' &&
-				Number.isFinite(initialHead) &&
-				scrollEl
+				prevDelta !== null &&
+				Math.abs(delta - prevDelta) <= 1 &&
+				fingerprint === prevFingerprint
 			) {
-				scheduleCaretBlockAlign(
-					view,
-					handle,
-					hostEl,
-					point,
-					scrollEl,
-					initialHead,
-					scrollTopBefore ?? scrollEl.scrollTop,
-				);
+				stableFrames += 1;
 			} else {
-				// 无 blockTop / 无滚动容器 / 取不到选区：保持旧兜底链路。
-				// CM 对未测量行按默认行高估算（列表项带 --list-spacing 时偏低 7.78px/行），
-				// 挂载期直接 scrollIntoView 会按估算高度滚偏；先按点击点对齐一次视角，
-				// 随后逐帧看守（光标出视口时用 scrollIntoView: true 兜底）。
-				alignCaretToClickPoint(handle, hostEl, point, scrollEl);
-				scheduleCaretVisibilityGuard(view, handle, hostEl, point, scrollEl);
+				stableFrames = 0;
+			}
+			prevDelta = delta;
+			prevFingerprint = fingerprint;
+			return 'ok';
+		} catch {
+			return 'degrade';
+		}
+	};
+
+	activeBufferedTransition = {
+		handle,
+		cancel: () => {
+			stopTransition();
+			lock.unlock();
+			clearAligning();
+			hostEl.setCssProps({ top: '' });
+		},
+	};
+
+	completeBuffered = (): void => {
+		if (stopped) {
+			return;
+		}
+		if (bestDelta === null) {
+			const result = measureStep();
+			if (result === 'degrade') {
+				degradeToLegacy();
+				return;
+			}
+			if (result === 'stale' || stopped) {
+				return;
 			}
 		}
+		if (bestDelta !== null) {
+			finishWith(bestDelta);
+		}
+	};
+
+	const firstResult = measureStep();
+	if (firstResult === 'degrade') {
+		degradeToLegacy();
+		return;
 	}
+	if (firstResult === 'stale' || stopped) {
+		return;
+	}
+	// 挂载 await 期间用户已操作：立即按当前最佳结果完成切换
+	if (bufferedRushed) {
+		completeBuffered();
+		return;
+	}
+
+	const tick = (): void => {
+		rafId = 0;
+		if (stopped) {
+			return;
+		}
+		if (view.continuationHandle !== handle) {
+			// 外部已切换 / 退出编辑：只清理锁、类、监听与 rAF，不再写视图状态
+			stopTransition();
+			lock.unlock();
+			clearAligning();
+			hostEl.setCssProps({ top: '' });
+			hostEl.remove();
+			return;
+		}
+		frames += 1;
+		const result = measureStep();
+		if (result === 'degrade') {
+			degradeToLegacy();
+			return;
+		}
+		if (result === 'stale' || stopped) {
+			return;
+		}
+		// CM 对长文档的测量是分多轮、延迟 ~50ms+ 触发的（实测隐藏期稳定若干帧后
+		// 仍会再测一轮把高度表撑大；6 帧阈值实测会提前切换、误差 44~101px），
+		// 故连续稳定帧数取 12（约 160ms）再切换。
+		if (stableFrames >= 12 || frames >= 30) {
+			finishWith(bestDelta ?? 0);
+			return;
+		}
+		rafId = window.requestAnimationFrame(tick);
+	};
+	rafId = window.requestAnimationFrame(tick);
 }
 
 /**
@@ -795,6 +1199,11 @@ function teardownContinuationEditorDom(
 	draftContainerEl: HTMLElement | null,
 ): void {
 	if (handle) {
+		// 隐藏期双缓冲过渡中被打断（切走 / 销毁 / 重绘）：先清锁、类、监听与 rAF，
+		// 避免残留的访问器锁吞掉后续滚动写入（[[Plan-20261222-141423]] §3.6）。
+		if (activeBufferedTransition?.handle === handle) {
+			activeBufferedTransition.cancel();
+		}
 		try {
 			handle.destroy();
 		} catch {
@@ -805,9 +1214,11 @@ function teardownContinuationEditorDom(
 	view.continuationHostEl?.remove();
 	view.continuationHostEl = null;
 	if (line !== null) {
-		view.queryCard(line)
-			?.querySelector('.ioto-task-view__card-continuation')
-			?.removeClass('is-editing');
+		const contEl = view
+			.queryCard(line)
+			?.querySelector<HTMLElement>('.ioto-task-view__card-continuation');
+		contEl?.removeClass('is-editing');
+		contEl?.removeClass('is-aligning');
 	}
 	// 新建草稿时临时建的空续行容器：一并回收，绝不留空壳
 	if (draftContainerEl) {
