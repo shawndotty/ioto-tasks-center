@@ -72,6 +72,92 @@ function measureContentBox(el: Element): CaretBoxMetrics | null {
 	}
 }
 
+/** 点击落点可对齐到的预览块候选（对齐用，见 [[Research-20261222-131418]] §3.1）。 */
+export const CARET_BLOCK_SELECTOR =
+	'li, p, h1, h2, h3, h4, h5, h6, blockquote, pre, table, hr';
+
+/** 任务视图外滚容器选择器：blockTop 基准优先取它的内容顶。 */
+const CARET_SCROLL_SELECTOR = '.ioto-task-view__scroll';
+
+function findCaretScrollContainer(el: Element | null | undefined): Element | null {
+	if (!el) {
+		return null;
+	}
+	try {
+		const candidate = el as Partial<Element>;
+		if (typeof candidate.closest !== 'function') {
+			return null;
+		}
+		return candidate.closest(CARET_SCROLL_SELECTOR);
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * 从事件目标向上找命中的最近预览块：
+ * - target 必须能调用 closest；找不到返回 null；
+ * - 结果必须严格位于 contentEl 内部（block !== contentEl 且 contentEl.contains(block)），
+ *   避免把内容盒外的祖先块当成落点块。
+ */
+export function nearestCaretBlock(
+	target: EventTarget | null | undefined,
+	contentEl: Element | null | undefined,
+): Element | null {
+	if (!target || !contentEl) {
+		return null;
+	}
+	try {
+		const candidate = target as Partial<Element>;
+		if (typeof candidate.closest !== 'function') {
+			return null;
+		}
+		const block = candidate.closest(CARET_BLOCK_SELECTOR);
+		if (!block || block === contentEl) {
+			return null;
+		}
+		if (typeof contentEl.contains !== 'function' || !contentEl.contains(block)) {
+			return null;
+		}
+		return block;
+	} catch {
+		return null;
+	}
+}
+
+/** 纯几何：块顶边相对内容盒内容顶的 y 偏移；非有限返回 null。 */
+export function blockTopFromRect(
+	blockRect: { top: number } | null | undefined,
+	box: CaretBoxMetrics | null | undefined,
+): number | null {
+	if (!blockRect || !box) {
+		return null;
+	}
+	const contentTop = box.top + box.clientTop + box.paddingTop;
+	const blockTop = blockRect.top - contentTop;
+	if (!Number.isFinite(blockTop)) {
+		return null;
+	}
+	return blockTop;
+}
+
+/** 主机内容盒内容顶 + blockTop = 目标屏幕顶边。 */
+export function caretAlignTargetTop(contentTop: number, blockTop: number): number {
+	return contentTop + blockTop;
+}
+
+/** delta = lineScreenTop - targetTop；任一非有限返回 null（调用方停止收敛）。 */
+export function computeBlockAlignDelta(
+	lineScreenTop: number,
+	targetTop: number,
+): number | null {
+	if (!Number.isFinite(lineScreenTop) || !Number.isFinite(targetTop)) {
+		return null;
+	}
+	const delta = lineScreenTop - targetTop;
+	return Number.isFinite(delta) ? delta : null;
+}
+
 /**
  * 在预览 DOM 仍存活时捕获点击落点：相对命中内容块**内容盒**左上角的 `{dx, dy}`，
  * `extra` 原样并入（Section 正文的源码行号区间 / 渲染前缀字符数等）。
@@ -98,7 +184,35 @@ export function pointFromEvent(
 		if (!rel) {
 			return null;
 		}
-		return { ...rel, ...(extra ?? {}) };
+		const point: EditCaretPoint = { ...rel, ...(extra ?? {}) };
+		const block = nearestCaretBlock(event.target, el);
+		if (block) {
+			try {
+				let blockRectTop = block.getBoundingClientRect().top;
+				let basisBox: CaretBoxMetrics | null = box;
+				// 几何门禁（[[Plan-20261222-132149]] §3.2）：优先以任务视图外滚容器为基准，
+				// 把块顶边换算成滚动内容坐标；找不到容器时退回命中内容块内容盒。
+				const scrollEl = findCaretScrollContainer(el);
+				if (scrollEl) {
+					const scrollBox = measureContentBox(scrollEl);
+					if (scrollBox) {
+						const scrollTop =
+							typeof (scrollEl as HTMLElement).scrollTop === 'number'
+								? (scrollEl as HTMLElement).scrollTop
+								: 0;
+						basisBox = scrollBox;
+						blockRectTop += scrollTop;
+					}
+				}
+				const blockTop = blockTopFromRect({ top: blockRectTop }, basisBox);
+				if (blockTop !== null) {
+					point.blockTop = blockTop;
+				}
+			} catch {
+				/* 拿不到块几何：省略 blockTop，走旧对齐链路 */
+			}
+		}
+		return point;
 	} catch {
 		return null;
 	}

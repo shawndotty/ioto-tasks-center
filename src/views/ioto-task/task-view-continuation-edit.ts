@@ -16,7 +16,11 @@ import {
 	commitTaskLineAction,
 	type CommitOutcome,
 } from './commit-task-line';
-import { applyCaretPoint } from './click-caret';
+import {
+	applyCaretPoint,
+	caretAlignTargetTop,
+	computeBlockAlignDelta,
+} from './click-caret';
 import { mountEmbeddedEditor } from './embedded-editor';
 import type { EmbeddedEditorHandle } from './embedded-editor';
 import {
@@ -28,9 +32,10 @@ import type { TaskViewHost } from './task-view-host';
 import type { EditCaretPoint } from './render-note-types';
 
 /**
- * 光标可见性看守：初始化后的 CM 高度表测量会把行位置再推一次（实测第 2 帧），
+ * 光标可见性看守（兜底链）：初始化后的 CM 高度表测量会把行位置再推一次（实测第 2 帧），
  * 因此连续观察若干帧——光标出视口即用 `scrollIntoView: true` 拉回；
  * 连续 12 帧稳定在视口内或编辑态已切换即停止。
+ * 仅在无 `blockTop` 或块顶边收敛环异常时启动。
  */
 function scheduleCaretVisibilityGuard(
 	view: TaskViewHost,
@@ -92,8 +97,9 @@ function isCaretInViewport(
 }
 
 /**
- * 让光标屏幕位置对齐到点击处：用 `coordsAtPos` 读当前光标 y，与落点相对
+ * 让光标屏幕位置对齐到点击处（兜底对齐）：用 `coordsAtPos` 读当前光标 y，与落点相对
  * `hostEl` 内容盒的 y 比较，差值回写外滚容器 `scrollTop`（[[Plan-20261222-100809]] §3.1）。
+ * 仅在无 `blockTop` 或块顶边收敛环异常时使用。
  */
 function alignCaretToClickPoint(
 	handle: EmbeddedEditorHandle,
@@ -128,6 +134,166 @@ function alignCaretToClickPoint(
 	} catch {
 		/* 忽略：对齐失败不影响已有落点与可见性 */
 	}
+}
+
+/**
+ * 块顶边收敛对齐环（[[Research-20261222-131418]] §3.1 / [[Plan-20261222-132149]] §3.2）：
+ * 进入编辑后 CM 的异步测量会把高度表撑大并同步改写外层 `scrollTop`，一次性对齐会被覆盖。
+ * 因此逐帧比较 `cm.documentTop + cm.lineBlockAt(head).top` 与「host 内容盒内容顶 +
+ * point.blockTop」，偏差 >1px 即修正 `scrollTop`；连续 12 帧稳定 / 90 帧上限 /
+ * 用户操作（wheel / pointerdown / keydown）或选区变化 / 切走编辑态即停。
+ * 任一步异常或 `delta === null` 时退出收敛环并退回旧对齐 + 可见性看守。
+ */
+function scheduleCaretBlockAlign(
+	view: TaskViewHost,
+	handle: EmbeddedEditorHandle,
+	hostEl: HTMLElement,
+	point: EditCaretPoint,
+	scrollEl: HTMLElement,
+	initialHead: number,
+	scrollTopBefore: number,
+): void {
+	if (typeof window === 'undefined' || !window.requestAnimationFrame) {
+		return;
+	}
+	const blockTop = point.blockTop;
+	if (typeof blockTop !== 'number' || !Number.isFinite(blockTop)) {
+		alignCaretToClickPoint(handle, hostEl, point, scrollEl);
+		scheduleCaretVisibilityGuard(view, handle, hostEl, point, scrollEl);
+		return;
+	}
+	const doc = hostEl.ownerDocument;
+	if (!doc) {
+		alignCaretToClickPoint(handle, hostEl, point, scrollEl);
+		scheduleCaretVisibilityGuard(view, handle, hostEl, point, scrollEl);
+		return;
+	}
+	// 目标屏幕顶边在启动时锁死：以 `.ioto-task-view__scroll` 滚动内容坐标为基准
+	// （blockTop 与滚动容器同基准），减去点击前 scrollTop 即点击块的原预览屏幕 y。
+	// 几何门禁实测：卡片位置在预览 / 编辑态间偶发 1px 差，故不依赖 host 内容盒原点；
+	// 且目标必须锁死——若每帧用当前 host rect.top 重算，delta 会变成滚动不变量并跑飞。
+	let targetTop = Number.NaN;
+	try {
+		const scrollRect = scrollEl.getBoundingClientRect();
+		const win0 = doc.defaultView;
+		const scrollPaddingTop = win0
+			? Number.parseFloat(win0.getComputedStyle(scrollEl).paddingTop) || 0
+			: 0;
+		// 滚动容器内容可视顶边在屏幕上的固定 y（不随自身 scrollTop 移动）。
+		const scrollContentTop =
+			scrollRect.top + scrollEl.clientTop + scrollPaddingTop;
+		targetTop =
+			caretAlignTargetTop(scrollContentTop, blockTop) - scrollTopBefore;
+	} catch {
+		targetTop = Number.NaN;
+	}
+	if (!Number.isFinite(targetTop)) {
+		alignCaretToClickPoint(handle, hostEl, point, scrollEl);
+		scheduleCaretVisibilityGuard(view, handle, hostEl, point, scrollEl);
+		return;
+	}
+	let frames = 0;
+	let stableFrames = 0;
+	let rafId = 0;
+	let stopped = false;
+	const stop = (): void => {
+		if (stopped) {
+			return;
+		}
+		stopped = true;
+		if (rafId) {
+			window.cancelAnimationFrame(rafId);
+			rafId = 0;
+		}
+		doc.removeEventListener('wheel', onUserInput, true);
+		doc.removeEventListener('pointerdown', onUserInput, true);
+		doc.removeEventListener('keydown', onUserInput, true);
+	};
+	const onUserInput = (): void => {
+		stop();
+	};
+	/** 异常 / 无法计算时退回旧链路一次，保证光标可见。 */
+	const degrade = (): void => {
+		stop();
+		alignCaretToClickPoint(handle, hostEl, point, scrollEl);
+		scheduleCaretVisibilityGuard(view, handle, hostEl, point, scrollEl);
+	};
+	/**
+	 * 单步对齐读取与修正。返回 `false` 表示应降级到旧兜底；
+	 * 选区变化 / 收敛完成时自行 `stop()`，返回 `true`。
+	 */
+	const alignStep = (): boolean => {
+		try {
+			const cm = handle.getEditorView();
+			if (!cm) {
+				return false;
+			}
+			const head = cm.state.selection.main.head;
+			if (head !== initialHead) {
+				stop();
+				return true;
+			}
+			const block = cm.lineBlockAt(head);
+			if (!block) {
+				return false;
+			}
+			const lineScreenTop = cm.documentTop + block.top;
+			const delta = computeBlockAlignDelta(lineScreenTop, targetTop);
+			if (delta === null) {
+				return false;
+			}
+			if (Math.abs(delta) > 1) {
+				scrollEl.scrollTop += delta;
+				stableFrames = 0;
+			} else {
+				stableFrames += 1;
+				if (stableFrames >= 12) {
+					stop();
+				}
+			}
+			return true;
+		} catch {
+			return false;
+		}
+	};
+	const tick = (): void => {
+		rafId = 0;
+		if (stopped) {
+			return;
+		}
+		if (view.continuationHandle !== handle) {
+			stop();
+			return;
+		}
+		frames += 1;
+		if (!alignStep()) {
+			degrade();
+			return;
+		}
+		if (stopped) {
+			return;
+		}
+		if (frames >= 90) {
+			stop();
+			return;
+		}
+		rafId = window.requestAnimationFrame(tick);
+	};
+	doc.addEventListener('wheel', onUserInput, { capture: true, passive: true });
+	doc.addEventListener('pointerdown', onUserInput, {
+		capture: true,
+		passive: true,
+	});
+	doc.addEventListener('keydown', onUserInput, { capture: true, passive: true });
+	// 首帧前同步对齐一次（与旧 alignCaretToClickPoint 同位），降低首帧跳动
+	if (!alignStep()) {
+		degrade();
+		return;
+	}
+	if (stopped) {
+		return;
+	}
+	rafId = window.requestAnimationFrame(tick);
 }
 
 /**
@@ -257,22 +423,52 @@ export async function beginContinuationEdit(
 	view.applySelection(line); // 卡片高亮 + 清掉旧选中
 	handle.focus();
 	// Shift 点击点：挂载 + focus 之后应用（逻辑偏移优先、px 兜底）；
-	// 应用后滚入视口（nearest 语义：光标已在视口内零滚动）；
-	// 失败保留挂载默认末尾落点（[[Plan-20261221-220922]] §3.4）。
+	// 有 blockTop 时走逐帧块顶边收敛环，否则保持旧「对齐一次 + 可见性看守」；
+	// 失败保留挂载默认末尾落点（[[Plan-20261221-220922]] §3.4、[[Plan-20261222-132149]] §3.2）。
 	if (point) {
 		// 先恢复点击时的滚动位置，避免浏览器滚动锚定把视角拉走；
-		// 再应用落点并滚入视口（[[Plan-20261222-100809]] §3.1）。
+		// 再应用落点并收敛到点击位置（[[Plan-20261222-100809]] §3.1）。
 		if (scrollEl && scrollTopBefore !== null) {
 			scrollEl.scrollTop = scrollTopBefore;
 		}
 		const applied = applyCaretPoint(handle, hostEl, point);
 		if (applied) {
-			// CM 对未测量行按默认行高估算（列表项带 --list-spacing 时偏低 7.78px/行），
-			// 挂载期直接 scrollIntoView 会按估算高度滚偏；先按点击点对齐一次视角，
-			// 随后逐帧看守（初始化后 1~2 帧内高度表测量仍会把光标推离视口），
-			// 光标出视口时再用 scrollIntoView: true 兜底（nearest）。
-			alignCaretToClickPoint(handle, hostEl, point, scrollEl);
-			scheduleCaretVisibilityGuard(view, handle, hostEl, point, scrollEl);
+			const blockTop = point.blockTop;
+			let initialHead: number | null = null;
+			if (
+				typeof blockTop === 'number' &&
+				Number.isFinite(blockTop) &&
+				scrollEl
+			) {
+				try {
+					initialHead =
+						handle.getEditorView()?.state.selection.main.head ?? null;
+				} catch {
+					initialHead = null;
+				}
+			}
+			if (
+				typeof initialHead === 'number' &&
+				Number.isFinite(initialHead) &&
+				scrollEl
+			) {
+				scheduleCaretBlockAlign(
+					view,
+					handle,
+					hostEl,
+					point,
+					scrollEl,
+					initialHead,
+					scrollTopBefore ?? scrollEl.scrollTop,
+				);
+			} else {
+				// 无 blockTop / 无滚动容器 / 取不到选区：保持旧兜底链路。
+				// CM 对未测量行按默认行高估算（列表项带 --list-spacing 时偏低 7.78px/行），
+				// 挂载期直接 scrollIntoView 会按估算高度滚偏；先按点击点对齐一次视角，
+				// 随后逐帧看守（光标出视口时用 scrollIntoView: true 兜底）。
+				alignCaretToClickPoint(handle, hostEl, point, scrollEl);
+				scheduleCaretVisibilityGuard(view, handle, hostEl, point, scrollEl);
+			}
 		}
 	}
 }

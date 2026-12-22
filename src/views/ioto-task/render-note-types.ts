@@ -25,6 +25,15 @@ export interface EditCaretPoint {
 	/** 兜底：相对命中内容块「内容盒」左上角的偏移（px） */
 	dx: number;
 	dy: number;
+	/**
+	 * 点击命中的最近预览块（li/p/h1..h6/blockquote/pre/table/hr）顶边相对
+	 * 命中内容块「内容盒」左上角的 y 偏移（px）；与 dx/dy 同基准。
+	 * 若内容块位于 `.ioto-task-view__scroll` 内，则基准改取滚动容器内容顶
+	 * （含 scrollTop，即滚动内容文档坐标），避免卡片位置在预览/编辑态间
+	 * 发生 1px 级变动时误差传导到对齐目标（[[Plan-20261222-132149]] §3.2 几何门禁）。
+	 * 用于进入编辑后把该块顶边钉回预览位置（[[Research-20261222-131418]] §3.1）。
+	 */
+	blockTop?: number;
 	/** Section 正文：命中的 .md 块真实文件行号区间（0 基，含端点） */
 	srcStartLine?: number;
 	srcEndLine?: number;

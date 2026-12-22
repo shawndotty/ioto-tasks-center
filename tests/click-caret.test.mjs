@@ -8,8 +8,13 @@ import { createJiti } from 'jiti';
 const jiti = createJiti(import.meta.url, { moduleCache: false });
 const {
 	applyCaretPoint,
+	blockTopFromRect,
 	captureClickCaret,
+	CARET_BLOCK_SELECTOR,
+	caretAlignTargetTop,
 	caretOffsetFromPoint,
+	computeBlockAlignDelta,
+	nearestCaretBlock,
 	lineStartFallbackOffset,
 	mapRenderedPrefixToSource,
 	offsetOfLineInSectionBody,
@@ -747,4 +752,210 @@ test('placeCaretByPoint：scrollIntoView 选项透传给 setCursor', () => {
 	);
 	assert.equal(cursor, 6);
 	assert.deepEqual(options, { scrollIntoView: true });
+});
+
+// ---------------------------------------------------------------------------
+// 块顶边落点 blockTop 与对齐算术（[[Plan-20261222-132149]] §3.4）
+// ---------------------------------------------------------------------------
+
+test('nearestCaretBlock：向上找最近块且必须严格在 contentEl 内部', () => {
+	const block = { tagName: 'LI' };
+	const contentEl = {
+		contains: (node) => node === block,
+	};
+	const target = {
+		closest: (selector) => {
+			assert.equal(selector, CARET_BLOCK_SELECTOR);
+			return block;
+		},
+	};
+	assert.equal(nearestCaretBlock(target, contentEl), block);
+});
+
+test('nearestCaretBlock：无匹配 / 非元素 / 块等于内容盒 / 不在内容盒内 / 抛错返回 null', () => {
+	const contentEl = { contains: () => true };
+	assert.equal(
+		nearestCaretBlock({ closest: () => null }, contentEl),
+		null,
+	);
+	assert.equal(nearestCaretBlock(null, contentEl), null);
+	assert.equal(nearestCaretBlock({}, contentEl), null);
+	assert.equal(
+		nearestCaretBlock({ closest: () => contentEl }, contentEl),
+		null,
+	);
+	const outside = { tagName: 'P' };
+	assert.equal(
+		nearestCaretBlock(
+			{ closest: () => outside },
+			{ contains: () => false },
+		),
+		null,
+	);
+	assert.equal(
+		nearestCaretBlock(
+			{
+				closest: () => {
+					throw new Error('boom');
+				},
+			},
+			contentEl,
+		),
+		null,
+	);
+});
+
+test('blockTopFromRect：块顶相对内容盒内容顶偏移', () => {
+	assert.equal(blockTopFromRect({ top: 88 }, box), 30);
+	assert.equal(blockTopFromRect(null, box), null);
+	assert.equal(blockTopFromRect({ top: 88 }, null), null);
+	assert.equal(blockTopFromRect({ top: Number.NaN }, box), null);
+});
+
+test('pointFromEvent：命中块祖先时写入 blockTop 且 dx/dy 不变', () => {
+	const block = {
+		getBoundingClientRect: () => ({ top: 63 }),
+	};
+	const el = {
+		clientLeft: 2,
+		clientTop: 3,
+		ownerDocument: {
+			defaultView: {
+				getComputedStyle: () => ({
+					paddingLeft: '10px',
+					paddingTop: '5px',
+				}),
+			},
+		},
+		getBoundingClientRect: () => ({
+			left: 100,
+			top: 50,
+			...box,
+		}),
+		contains: (node) => node === block,
+	};
+	const event = {
+		clientX: 120,
+		clientY: 70,
+		target: { closest: () => block },
+	};
+	const point = pointFromEvent(el, event);
+	assert.deepEqual(point, { dx: 8, dy: 12, blockTop: 5 });
+});
+
+test('pointFromEvent：无块祖先时不写入 blockTop 键', () => {
+	const el = fakeEl({ left: 10, top: 20 });
+	const event = {
+		clientX: 15,
+		clientY: 27,
+		target: { closest: () => null },
+	};
+	const point = pointFromEvent(el, event);
+	assert.equal(Object.prototype.hasOwnProperty.call(point, 'blockTop'), false);
+	assert.deepEqual(point, { dx: 5, dy: 7 });
+});
+
+test('captureClickCaret：命中源码偏移时同时保留 blockTop', () => {
+	const text1 = textNode('项一');
+	const block = { tagName: 'LI', getBoundingClientRect: () => ({ top: 30 }) };
+	const contentEl = {
+		nodeType: 1,
+		tagName: 'DIV',
+		childNodes: [
+			elNode('UL', [
+				textNode('\n'),
+				elNode('LI', [text1]),
+				textNode('\n'),
+			]),
+		],
+		clientLeft: 0,
+		clientTop: 0,
+		ownerDocument: null,
+		getBoundingClientRect: () => ({ left: 0, top: 10 }),
+		contains: (node) => treeContains(contentEl, node) || node === block,
+	};
+	const doc = {
+		caretRangeFromPoint: () => ({ startContainer: text1, startOffset: 2 }),
+	};
+	const point = captureClickCaret(
+		contentEl,
+		{ clientX: 10, clientY: 25, target: { closest: () => block } },
+		{ sourceText: '- 项一', doc },
+	);
+	assert.equal(point?.sourceOffset, 4);
+	assert.equal(point?.blockTop, 20);
+});
+
+test('captureClickCaret：降级返回 base 时仍保留 blockTop', () => {
+	const block = { tagName: 'LI', getBoundingClientRect: () => ({ top: 30 }) };
+	const contentEl = {
+		nodeType: 1,
+		tagName: 'DIV',
+		childNodes: [],
+		clientLeft: 0,
+		clientTop: 0,
+		ownerDocument: null,
+		getBoundingClientRect: () => ({ left: 0, top: 10 }),
+		contains: (node) => node === block,
+	};
+	const doc = {
+		caretRangeFromPoint: () => null,
+	};
+	const point = captureClickCaret(
+		contentEl,
+		{ clientX: 10, clientY: 25, target: { closest: () => block } },
+		{ sourceText: '- 项一', doc },
+	);
+	assert.equal(point?.sourceOffset, undefined);
+	assert.equal(point?.blockTop, 20);
+});
+
+test('caretAlignTargetTop / computeBlockAlignDelta：算术与非有限输入', () => {
+	assert.equal(caretAlignTargetTop(200, 30), 230);
+	assert.equal(computeBlockAlignDelta(260, 230), 30);
+	assert.equal(computeBlockAlignDelta(230, 230), 0);
+	assert.equal(computeBlockAlignDelta(Number.NaN, 230), null);
+	assert.equal(computeBlockAlignDelta(260, Number.NaN), null);
+	assert.equal(
+		computeBlockAlignDelta(260, Number.POSITIVE_INFINITY),
+		null,
+	);
+});
+
+test('pointFromEvent：存在外滚容器时 blockTop 以滚动内容坐标为基准', () => {
+	const doc = {
+		defaultView: {
+			getComputedStyle: (node) => ({
+				paddingLeft: '0px',
+				paddingTop: node.__padTop ?? '0px',
+			}),
+		},
+	};
+	const block = { getBoundingClientRect: () => ({ top: 250 }) };
+	const scrollEl = {
+		__padTop: '4px',
+		clientLeft: 0,
+		clientTop: 2,
+		scrollTop: 300,
+		ownerDocument: doc,
+		getBoundingClientRect: () => ({ left: 0, top: 100 }),
+	};
+	const el = {
+		clientLeft: 0,
+		clientTop: 0,
+		ownerDocument: doc,
+		getBoundingClientRect: () => ({ left: 0, top: 20 }),
+		contains: () => true,
+		closest: (selector) => {
+			assert.equal(selector, '.ioto-task-view__scroll');
+			return scrollEl;
+		},
+	};
+	const event = {
+		clientX: 10,
+		clientY: 25,
+		target: { closest: () => block },
+	};
+	const point = pointFromEvent(el, event);
+	assert.equal(point.blockTop, 250 + 300 - (100 + 2 + 4));
 });
