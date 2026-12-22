@@ -1,7 +1,9 @@
 /**
- * 文件浏览器文件右键 → 基于文件链接创建任务 / 使用条目模板（[[Plan-20261218-143811]] §4.2）。
+ * 文件浏览器文件右键 / 笔记视图标题栏 `⋯` → 基于文件链接创建任务 / 使用条目模板
+ * （[[Plan-20261218-143811]] §4.2、[[Plan-20261222-094639]] §3.1）。
  *
- * - 只认 `file-explorer-context-menu` 来源且目标为 `TFile`（文件夹交给独立子任务）。
+ * - 来源放行 `file-explorer-context-menu` 与 `more-options`，且目标为 `TFile`
+ *   （文件夹交给独立子任务）。
  * - 目标解析为「激活任务笔记 → 任务中心 / 优先级矩阵 openedTaskPath → 单打开任务视图 /
  *   选择器」，全程不读不写绑定属性，零副作用。
  * - 文本内核复用 `linked-task-actions.ts` 的共享实现，不新增平行逻辑。
@@ -31,6 +33,13 @@ import type { EntryTemplateConfig } from './task-entry-template';
 import { isTaskSwitchTargetFile } from './task-note-menu';
 
 export const FILE_EXPLORER_MENU_SOURCE = 'file-explorer-context-menu';
+/** 笔记视图标题栏 `⋯`（更多选项）触发的 file-menu 来源。 */
+export const NOTE_VIEW_MORE_OPTIONS_SOURCE = 'more-options';
+/** 当前放行来源：文件浏览器右键 + 笔记视图标题栏 `⋯`。 */
+export const FILE_LINK_MENU_SOURCES: ReadonlySet<string> = new Set([
+	FILE_EXPLORER_MENU_SOURCE,
+	NOTE_VIEW_MORE_OPTIONS_SOURCE,
+]);
 
 // 与 views/iotoTasksCenterView.ts、views/quadrant/constants.ts 的视图类型同值。
 const TASKS_CENTER_VIEW_TYPE = 'IOTOTasksCenter';
@@ -59,7 +68,7 @@ interface ActiveLeafLike {
 	view?: ActiveLeafViewLike | null;
 }
 
-/** 菜单来源门控：仅文件浏览器右键 / 长按的文件返回该文件。 */
+/** 菜单来源门控：文件浏览器右键 / 长按或笔记视图标题栏 `⋯` 的文件返回该文件。 */
 export function resolveFileLinkMenuFile(
 	file: TAbstractFile,
 	source: string,
@@ -67,13 +76,13 @@ export function resolveFileLinkMenuFile(
 	if (!(file instanceof TFile)) {
 		return null;
 	}
-	if (source !== FILE_EXPLORER_MENU_SOURCE) {
+	if (!FILE_LINK_MENU_SOURCES.has(source)) {
 		return null;
 	}
 	return file;
 }
 
-/** 向文件浏览器右键菜单追加两项：先创建任务、后使用条目模板。 */
+/** 向文件链接菜单追加两项：先创建任务、后使用条目模板。 */
 export function appendFileLinkMenuItems(
 	menu: Menu,
 	options: { onRun: (commandId: FileLinkCommandId) => void },

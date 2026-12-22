@@ -105,7 +105,10 @@ import {
 	type NoteLinkCommandContext,
 	type NoteLinkCommandId,
 } from './tasks-center/note-link-actions';
-import { appendLinkedTaskEditorMenuItems } from './tasks-center/editor-context-menu';
+import {
+	appendEditorFileLinkMenuItems,
+	appendLinkedTaskEditorMenuItems,
+} from './tasks-center/editor-context-menu';
 import {
 	appendFileLinkMenuItems,
 	executeFileLinkCommand,
@@ -1319,6 +1322,21 @@ export default class IOTOTasksCenter extends Plugin {
 				if (!file) {
 					return;
 				}
+				// 文件链接两项先追加：默认 "" section 内按添加顺序排列，天然位于下方
+				// 选区 / 标题 / 区块三组之上（[[Plan-20261222-094639]] §3.3）。
+				appendEditorFileLinkMenuItems(menu, {
+					file,
+					tasksRootPath: this.settings.tasksRootPath,
+					onRun: (commandId) => {
+						this.runFileLinkCommand(commandId, {
+							app: this.app,
+							sourceFile: file,
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						});
+					},
+				});
 				appendLinkedTaskEditorMenuItems(menu, {
 					app: this.app,
 					file,
@@ -2218,8 +2236,9 @@ export default class IOTOTasksCenter extends Plugin {
 			});
 	}
 
-	// 文件浏览器右键 / 移动端长按单个文件：基于文件链接创建任务或使用条目模板。
-	// 只认 `file-explorer-context-menu` 来源；文件夹与多选右键不在本入口范围内。
+	// 文件浏览器右键 / 移动端长按单个文件，以及笔记视图标题栏 `⋯`（`more-options`）：
+	// 基于文件链接创建任务或使用条目模板。仅放行 `file-explorer-context-menu` 与
+	// `more-options` 来源；文件夹与多选右键不在本入口范围内。
 	private registerFileLinkMenuEvent(): void {
 		this.registerEvent(
 			this.app.workspace.on('file-menu', (menu, file, source) => {

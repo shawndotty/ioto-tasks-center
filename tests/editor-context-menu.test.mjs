@@ -13,6 +13,7 @@ const jiti = createJiti(import.meta.url, {
 const { TFile, Menu } = await jiti.import('./stubs/obsidian.mjs');
 const { t } = await jiti.import('../src/lang/helpter.ts');
 const {
+	appendEditorFileLinkMenuItems,
 	appendLinkedTaskEditorMenuItems,
 	appendSelectionMenuItems,
 	resolveEditorMenuTarget,
@@ -356,6 +357,172 @@ test('构建阶段只读：不触发任何写盘或编辑器修改', () => {
 	});
 	assert.equal(menu.items.length, 2);
 	assert.equal(noSelectionMenu.items.length, 2);
+	assert.equal(calls.processFrontMatter.length, 0);
+	assert.equal(calls.vaultProcess.length, 0);
+	assert.equal(editor.state.replaceCalls.length, 0);
+});
+
+// ---------------------------------------------------------------------------
+// 编辑器右键文件链接两项（[[Plan-20261222-094639]] §3.2 / M2）
+// ---------------------------------------------------------------------------
+
+test('appendEditorFileLinkMenuItems：非任务 md 追加两项、文案图标与命令 ID', () => {
+	const menu = new Menu();
+	const commandIds = [];
+	appendEditorFileLinkMenuItems(menu, {
+		file: new TFile('1-输入/源笔记.md'),
+		tasksRootPath: '3-任务',
+		onRun: (commandId) => commandIds.push(commandId),
+	});
+	assert.equal(menu.items.length, 2);
+	assert.equal(menu.items[0].title, t('fileLink.menu.createTask'));
+	assert.equal(menu.items[1].title, t('fileLink.menu.useEntryTemplate'));
+	assert.equal(menu.items[0].icon, 'list-plus');
+	assert.equal(menu.items[1].icon, 'file-text');
+	menu.items[0].click();
+	menu.items[1].click();
+	assert.deepEqual(commandIds, [
+		'itc-create-task-from-file-link',
+		'itc-insert-entry-template-from-file-link',
+	]);
+});
+
+test('appendEditorFileLinkMenuItems：任务笔记 / _project.md / 非 md / null 不追加', () => {
+	for (const file of [
+		new TFile('3-任务/项目A/任务-甲.md'),
+		new TFile('3-任务/项目A/_project.md'),
+		new TFile('1-输入/附件.pdf'),
+		null,
+	]) {
+		const menu = new Menu();
+		const commandIds = [];
+		appendEditorFileLinkMenuItems(menu, {
+			file,
+			tasksRootPath: '3-任务',
+			onRun: (commandId) => commandIds.push(commandId),
+		});
+		assert.equal(menu.items.length, 0, file?.path ?? 'null');
+		assert.deepEqual(commandIds, []);
+	}
+});
+
+function appendBoth(menu, editor, file = new TFile('1-输入/源笔记.md')) {
+	const { app } = makeApp(headingCache);
+	const fileLinkIds = [];
+	const selectionIds = [];
+	const noteLinkIds = [];
+	appendEditorFileLinkMenuItems(menu, {
+		file,
+		tasksRootPath: '3-任务',
+		onRun: (commandId) => fileLinkIds.push(commandId),
+	});
+	appendLinkedTaskEditorMenuItems(menu, {
+		app,
+		file,
+		editor,
+		tasksRootPath: '3-任务',
+		handlers: {
+			onRunSelection: (commandId) => selectionIds.push(commandId),
+			onRunNoteLink: (commandId) => noteLinkIds.push(commandId),
+		},
+	});
+	return { fileLinkIds, selectionIds, noteLinkIds };
+}
+
+test('编辑器右键顺序：有选区时文件链接两项在选区两项之上', () => {
+	const menu = new Menu();
+	appendBoth(
+		menu,
+		makeEditor({
+			lines: ['## 标题', '', '段落'],
+			cursorLine: 0,
+			selection: '选中文本',
+		}),
+	);
+	assert.deepEqual(
+		menu.items.map((item) => item.title),
+		[
+			t('fileLink.menu.createTask'),
+			t('fileLink.menu.useEntryTemplate'),
+			t('linkedTask.menu.createTask'),
+			t('linkedTask.menu.useEntryTemplate'),
+		],
+	);
+});
+
+test('编辑器右键顺序：无选区标题行 / 段落时文件链接两项分别在其他两项之前', () => {
+	const headingMenu = new Menu();
+	const headingResult = appendBoth(
+		headingMenu,
+		makeEditor({
+			lines: ['## 标题', '', '段落'],
+			cursorLine: 0,
+			selection: '',
+		}),
+	);
+	assert.deepEqual(
+		headingMenu.items.map((item) => item.title),
+		[
+			t('fileLink.menu.createTask'),
+			t('fileLink.menu.useEntryTemplate'),
+			t('noteLink.menu.createTaskFromHeading'),
+			t('noteLink.menu.useEntryTemplateFromHeading'),
+		],
+	);
+	assert.equal(headingResult.fileLinkIds.length, 0);
+
+	const blockMenu = new Menu();
+	appendBoth(
+		blockMenu,
+		makeEditor({
+			lines: ['## 标题', '', '段落'],
+			cursorLine: 2,
+			selection: '',
+		}),
+	);
+	assert.deepEqual(
+		blockMenu.items.map((item) => item.title),
+		[
+			t('fileLink.menu.createTask'),
+			t('fileLink.menu.useEntryTemplate'),
+			t('noteLink.menu.createTaskFromBlock'),
+			t('noteLink.menu.useEntryTemplateFromBlock'),
+		],
+	);
+});
+
+test('编辑器右键：空行仅文件链接两项仍存在，任务笔记上两项皆无', () => {
+	const emptyLineMenu = new Menu();
+	appendBoth(
+		emptyLineMenu,
+		makeEditor({
+			lines: ['## 标题', ''],
+			cursorLine: 1,
+			selection: '',
+		}),
+	);
+	assert.equal(emptyLineMenu.items.length, 2);
+	assert.equal(emptyLineMenu.items[0].title, t('fileLink.menu.createTask'));
+
+	const taskMenu = new Menu();
+	appendBoth(
+		taskMenu,
+		makeEditor({ selection: '选中文本' }),
+		new TFile('3-任务/项目A/任务-甲.md'),
+	);
+	assert.equal(taskMenu.items.length, 0);
+});
+
+test('appendEditorFileLinkMenuItems：构建阶段只读，不写盘不改编辑器', () => {
+	const { calls } = makeApp(headingCache);
+	const editor = makeEditor({ selection: '选中文本' });
+	const menu = new Menu();
+	appendEditorFileLinkMenuItems(menu, {
+		file: new TFile('1-输入/源笔记.md'),
+		tasksRootPath: '3-任务',
+		onRun: () => {},
+	});
+	assert.equal(menu.items.length, 2);
 	assert.equal(calls.processFrontMatter.length, 0);
 	assert.equal(calls.vaultProcess.length, 0);
 	assert.equal(editor.state.replaceCalls.length, 0);

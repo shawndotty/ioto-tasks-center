@@ -14,6 +14,8 @@ const { TFile, TFolder, Menu } = await jiti.import('./stubs/obsidian.mjs');
 const { t } = await jiti.import('../src/lang/helpter.ts');
 const {
 	FILE_EXPLORER_MENU_SOURCE,
+	FILE_LINK_MENU_SOURCES,
+	NOTE_VIEW_MORE_OPTIONS_SOURCE,
 	appendFileLinkMenuItems,
 	executeFileLinkCommand,
 	resolveActiveTaskNoteFile,
@@ -203,10 +205,29 @@ test('resolveFileLinkMenuFile：文件 + 文件浏览器来源返回该文件', 
 	);
 });
 
+test('resolveFileLinkMenuFile：笔记视图标题栏 more-options 来源返回该文件', () => {
+	const file = new TFile('1-输入/源笔记.md');
+	assert.equal(
+		resolveFileLinkMenuFile(file, NOTE_VIEW_MORE_OPTIONS_SOURCE),
+		file,
+	);
+	assert.equal(resolveFileLinkMenuFile(file, 'more-options'), file);
+});
+
+test('FILE_LINK_MENU_SOURCES：含两个放行来源且不含 tab-header', () => {
+	assert.equal(FILE_LINK_MENU_SOURCES.has('file-explorer-context-menu'), true);
+	assert.equal(FILE_LINK_MENU_SOURCES.has('more-options'), true);
+	assert.equal(FILE_LINK_MENU_SOURCES.has('tab-header'), false);
+});
+
 test('resolveFileLinkMenuFile：文件夹返回 null（留给兄弟子任务）', () => {
 	const folder = new TFolder('1-输入/sub');
 	assert.equal(
 		resolveFileLinkMenuFile(folder, FILE_EXPLORER_MENU_SOURCE),
+		null,
+	);
+	assert.equal(
+		resolveFileLinkMenuFile(folder, NOTE_VIEW_MORE_OPTIONS_SOURCE),
 		null,
 	);
 });
@@ -215,7 +236,7 @@ test('resolveFileLinkMenuFile：其他来源一律返回 null', () => {
 	const file = new TFile('1-输入/源笔记.md');
 	for (const source of [
 		'tab-header',
-		'more-options',
+		'sidebar-context-menu',
 		'link-context-menu',
 		'graph-context-menu',
 		'canvas-menu',

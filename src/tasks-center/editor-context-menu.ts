@@ -10,6 +10,10 @@ import type { App, Editor, Menu, TFile } from 'obsidian';
 
 import { t } from '../lang/helpter';
 import {
+	appendFileLinkMenuItems,
+	type FileLinkCommandId,
+} from './file-link-actions';
+import {
 	canBindLinkedTaskFile,
 	extractActiveSelection,
 } from './linked-task-actions';
@@ -79,6 +83,23 @@ export function appendSelectionMenuItems(
 				),
 			),
 	);
+}
+
+export interface EditorFileLinkMenuOptions {
+	file: TFile | null;
+	tasksRootPath: string;
+	onRun: (commandId: FileLinkCommandId) => void;
+}
+
+/** 编辑器右键文件链接两项：仅非任务 Markdown 笔记追加，复用文件浏览器菜单构建。 */
+export function appendEditorFileLinkMenuItems(
+	menu: Menu,
+	options: EditorFileLinkMenuOptions,
+): void {
+	if (!canBindLinkedTaskFile(options.file, options.tasksRootPath)) {
+		return;
+	}
+	appendFileLinkMenuItems(menu, { onRun: options.onRun });
 }
 
 /** 编辑器右键菜单统一编排：按目标类型追加选区项或标题 / 区块项。 */
