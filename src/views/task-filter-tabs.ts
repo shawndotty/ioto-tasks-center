@@ -3,6 +3,7 @@ import { t } from '../lang/helpter';
 import type { TaskFileEntry } from '../tasks-center/types';
 import {
 	compileCustomTaskFilter,
+	isCustomTaskFilterTabId,
 	type CustomTaskFilterTabId,
 } from './task-custom-filter';
 
@@ -258,4 +259,38 @@ function isIncompleteTaskStatus(
 	statusKey: TaskFileEntry['status']['key'],
 ): boolean {
 	return statusKey === 'todo' || statusKey === 'in-progress';
+}
+
+export function reorderCustomTaskFilterTabs(
+	customTabs: readonly CustomTaskFilterTabConfig[],
+	draggedId: string,
+	targetId: string,
+	position: 'before' | 'after',
+): CustomTaskFilterTabConfig[] {
+	if (draggedId === targetId || !isCustomTaskFilterTabId(draggedId)) {
+		return customTabs as CustomTaskFilterTabConfig[];
+	}
+	const dragged = customTabs.find((config) => config.id === draggedId);
+	const targetIdxInOriginal = customTabs.findIndex(
+		(config) => config.id === targetId,
+	);
+	if (!dragged || targetIdxInOriginal < 0) {
+		return customTabs as CustomTaskFilterTabConfig[];
+	}
+
+	const rest = customTabs.filter((config) => config.id !== draggedId);
+	const idx = rest.findIndex((config) => config.id === targetId);
+	if (idx < 0) {
+		return customTabs as CustomTaskFilterTabConfig[];
+	}
+	const insertAt = position === 'before' ? idx : idx + 1;
+	return [...rest.slice(0, insertAt), dragged, ...rest.slice(insertAt)];
+}
+
+export function getCustomTabDropPosition(
+	clientX: number,
+	rectLeft: number,
+	rectWidth: number,
+): 'before' | 'after' {
+	return clientX < rectLeft + rectWidth / 2 ? 'before' : 'after';
 }

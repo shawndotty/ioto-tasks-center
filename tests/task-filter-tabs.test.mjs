@@ -14,6 +14,8 @@ const {
 	resolveActiveTaskFilterTab,
 	resolveVisibleTaskFilterTabs,
 	setTaskFilterTabVisible,
+	reorderCustomTaskFilterTabs,
+	getCustomTabDropPosition,
 } = await jiti.import('../src/views/task-filter-tabs.ts');
 
 function createTask(title, options = {}) {
@@ -316,4 +318,81 @@ test('resolveActiveTaskFilterTab 对自定义激活项与删除回退', () => {
 	const visible = resolveVisibleTaskFilterTabs(['core'], CUSTOM_TABS);
 	assert.equal(resolveActiveTaskFilterTab('custom:c1', visible), 'custom:c1');
 	assert.equal(resolveActiveTaskFilterTab('custom:deleted', visible), 'today');
+});
+
+test('reorderCustomTaskFilterTabs：向前插、向后插与相邻幂等', () => {
+	const a = { id: 'custom:a', label: 'A' };
+	const b = { id: 'custom:b', label: 'B' };
+	const c = { id: 'custom:c', label: 'C' };
+	const list = [a, b, c];
+
+	const forward = reorderCustomTaskFilterTabs(list, 'custom:c', 'custom:a', 'before');
+	assert.deepEqual(forward.map((item) => item.id), ['custom:c', 'custom:a', 'custom:b']);
+	assert.equal(forward[0], c, '复用原对象引用');
+
+	const backward = reorderCustomTaskFilterTabs(list, 'custom:a', 'custom:c', 'after');
+	assert.deepEqual(backward.map((item) => item.id), ['custom:b', 'custom:c', 'custom:a']);
+
+	const noop = reorderCustomTaskFilterTabs(list, 'custom:a', 'custom:b', 'before');
+	assert.deepEqual(noop.map((item) => item.id), ['custom:a', 'custom:b', 'custom:c']);
+	assert.deepEqual(list.map((item) => item.id), ['custom:a', 'custom:b', 'custom:c'], '原数组不被修改');
+});
+
+test('reorderCustomTaskFilterTabs：非法输入守卫全部返回原内容且不修改入参', () => {
+	const list = [{ id: 'custom:a', label: 'A' }];
+	const cases = [
+		['custom:a', 'custom:a', 'before'],
+		['core', 'custom:a', 'before'],
+		['custom:a', 'today', 'after'],
+		['custom:missing', 'custom:a', 'before'],
+		['custom:a', 'custom:missing', 'after'],
+		['custom:a', 'core', 'before'],
+	];
+	for (const [draggedId, targetId, pos] of cases) {
+		const result = reorderCustomTaskFilterTabs(list, draggedId, targetId, pos);
+		assert.deepEqual(result, list);
+	}
+	assert.deepEqual(list.map((item) => item.id), ['custom:a']);
+});
+
+test('重排后的数组传入 normalizeHiddenTaskFilterTabs 不丢隐藏项，updater 对顺序变化写盘一次', async () => {
+	const hidden = normalizeHiddenTaskFilterTabs(
+		['custom:b'],
+		[
+			{ id: 'custom:c', label: 'C' },
+			{ id: 'custom:a', label: 'A' },
+			{ id: 'custom:b', label: 'B' },
+		],
+	);
+	assert.deepEqual(hidden, ['custom:b']);
+
+	const updaterJiti = createJiti(import.meta.url, { moduleCache: false, alias: { obsidian: new URL('./stubs/obsidian.mjs', import.meta.url).pathname } });
+	const { updateCustomTaskFilterTabs } = await updaterJiti.import('../src/settings-updaters.ts');
+	const { DEFAULT_SETTINGS } = await updaterJiti.import('../src/settings-types.ts');
+	const makeCfg = (id) => ({
+		id,
+		label: id,
+		matchMode: 'all',
+		conditions: [{ id: `${id}-0`, fieldType: 'title', operator: 'contains', value: 'a' }],
+	});
+	const a = makeCfg('custom:a');
+	const b = makeCfg('custom:b');
+	const host = {
+		settings: { ...DEFAULT_SETTINGS, customTaskFilterTabs: [a, b], hiddenTaskFilterTabs: [] },
+		saveCalls: 0,
+		async saveSettings() { this.saveCalls += 1; },
+		applySettingsToOpenViews() {},
+	};
+	const reordered = reorderCustomTaskFilterTabs(host.settings.customTaskFilterTabs, 'custom:b', 'custom:a', 'before');
+	assert.equal(JSON.stringify(reordered) === JSON.stringify(host.settings.customTaskFilterTabs), false);
+	await updateCustomTaskFilterTabs(host, reordered);
+	assert.equal(host.saveCalls, 1);
+	await updateCustomTaskFilterTabs(host, reorderCustomTaskFilterTabs(host.settings.customTaskFilterTabs, 'custom:b', 'custom:a', 'before'));
+	assert.equal(host.saveCalls, 1, '原位不动时 updater 跳过写盘');
+});
+
+test('getCustomTabDropPosition：中线左侧为 before，中线及右侧为 after', () => {
+	assert.equal(getCustomTabDropPosition(59, 0, 120), 'before');
+	assert.equal(getCustomTabDropPosition(60, 0, 120), 'after');
+	assert.equal(getCustomTabDropPosition(90, 0, 120), 'after');
 });

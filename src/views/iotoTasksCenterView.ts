@@ -339,6 +339,10 @@ export class IOTOTasksCenterView extends ItemView {
 	/** 任务列表筛选标签的隐藏名单（全局偏好，不进 view state）。 */
 	readonly getHiddenTaskFilterTabs: () => string[];
 	readonly getCustomTaskFilterTabs: () => CustomTaskFilterTabConfig[];
+	readonly updateHiddenTaskFilterTabs: (ids: string[]) => Promise<void>;
+	readonly updateCustomTaskFilterTabs: (
+		configs: CustomTaskFilterTabConfig[],
+	) => Promise<void>;
 	/** 跟随哪一档 TaskView 外观（`appearanceStyle` 的只读快照）。 */
 	readonly getAppearanceStyle: () => TaskViewAppearanceStyle;
 	/** 任务中心外观模式（`default` / `follow`）。 */
@@ -406,6 +410,12 @@ export class IOTOTasksCenterView extends ItemView {
 			direction: TaskListCustomSortDirection,
 		) => Promise<void>,
 		getCustomTaskFilterTabs: () => CustomTaskFilterTabConfig[] = () => [],
+		updateHiddenTaskFilterTabs: (
+			ids: string[],
+		) => Promise<void> = async () => {},
+		updateCustomTaskFilterTabs: (
+			configs: CustomTaskFilterTabConfig[],
+		) => Promise<void> = async () => {},
 	) {
 		super(leaf);
 		this.navigation = true;
@@ -455,6 +465,8 @@ export class IOTOTasksCenterView extends ItemView {
 		this.updateTaskListCustomSortDirection =
 			updateTaskListCustomSortDirection;
 		this.getCustomTaskFilterTabs = getCustomTaskFilterTabs;
+		this.updateHiddenTaskFilterTabs = updateHiddenTaskFilterTabs;
+		this.updateCustomTaskFilterTabs = updateCustomTaskFilterTabs;
 	}
 
 	getViewType(): string {

@@ -1621,6 +1621,10 @@ const en = {
 	'modal.taskCustomFilter.errorPropertyKey': 'Enter a property key for each custom property condition.',
 	'modal.taskCustomFilter.errorValueRequired': 'Enter a comparison value for each condition (or remove that row).',
 	'modal.taskCustomFilter.errorInvalidValue': 'Invalid value: check status, priority number or starred option.',
+	'view.taskFilterTabMenu.edit': 'Edit filter tab',
+	'view.taskFilterTabMenu.hide': 'Hide filter tab',
+	'view.taskFilterTabMenu.moveLeft': 'Move left',
+	'view.taskFilterTabMenu.moveRight': 'Move right',
 } as const;
 
 export default en;

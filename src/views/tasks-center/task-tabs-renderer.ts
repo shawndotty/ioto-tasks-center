@@ -9,6 +9,11 @@ import {
 	getAllSubtaskFoldState,
 } from './all-subtask-fold';
 import { buildDirectChildTasksForCurrentProject } from './task-list-queries';
+import { showTaskFilterTabContextMenu } from './task-tab-context-menu';
+import {
+	bindCustomTaskTabDrag,
+	shouldSuppressTaskTabClick,
+} from './task-tab-drag';
 
 export function renderTaskTabs(
 	view: IOTOTasksCenterView,
@@ -35,6 +40,7 @@ export function renderTaskTabs(
 			tabButtonEl.dataset.tabKey = tab.key;
 			if (isCustomTaskFilterTabId(tab.key)) {
 				tabButtonEl.addClass('is-custom');
+				bindCustomTaskTabDrag(view, tabButtonEl, tabListEl, tab.key);
 			}
 			tabButtonEl.createSpan({
 				cls: 'ioto-tasks-center__tab-label',
@@ -50,12 +56,21 @@ export function renderTaskTabs(
 			}
 
 			tabButtonEl.addEventListener('click', () => {
+				if (shouldSuppressTaskTabClick()) {
+					return;
+				}
 				if (tab.key === view.activeTaskFilterTab) {
 					return;
 				}
 
 				view.activeTaskFilterTab = tab.key;
 				view.render();
+			});
+
+			tabButtonEl.addEventListener('contextmenu', (event: MouseEvent) => {
+				event.preventDefault();
+				event.stopPropagation();
+				showTaskFilterTabContextMenu(view, event, tab);
 			});
 		}
 	}

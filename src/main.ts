@@ -320,6 +320,8 @@ export default class IOTOTasksCenter extends Plugin {
 					(direction) =>
 						this.updateTaskListCustomSortDirection(direction),
 					() => this.settings.customTaskFilterTabs,
+					(ids) => this.updateHiddenTaskFilterTabs(ids),
+					(configs) => this.updateCustomTaskFilterTabs(configs),
 				),
 		);
 		this.registerView(

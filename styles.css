@@ -720,6 +720,18 @@ button:not(.clickable-icon).ioto-tasks-center__tab-settings-button:hover {
 	white-space: nowrap;
 }
 
+.ioto-tasks-center__tab.is-custom.is-dragging {
+	opacity: 0.45;
+}
+
+.ioto-tasks-center__tab.is-custom.is-drop-before {
+	box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+
+.ioto-tasks-center__tab.is-custom.is-drop-after {
+	box-shadow: inset -2px 0 0 var(--interactive-accent);
+}
+
 .ioto-tasks-center__tabs-settings {
 	display: flex;
 	align-items: center;

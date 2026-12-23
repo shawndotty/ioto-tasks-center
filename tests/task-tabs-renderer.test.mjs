@@ -286,6 +286,7 @@ class FakeElement {
 		this.listeners = {};
 		this.dataset = {};
 		this.attributes = {};
+		this.scrollLeft = 0;
 	}
 
 	createDiv(options = {}) {
@@ -324,11 +325,45 @@ class FakeElement {
 		this.cls = classes.join(' ');
 	}
 
+	removeClass(cls) {
+		this.toggleClass(cls, false);
+	}
+
 	setAttribute(name, value) {
 		this.attributes[name] = value;
+	}
+
+	getBoundingClientRect() {
+		return this._rect ?? { left: 0, right: 120, width: 120, top: 0, bottom: 30, height: 30 };
 	}
 
 	addEventListener(type, listener) {
 		this.listeners[type] = listener;
 	}
 }
+
+test('non-compact tab buttons bind contextmenu and preventDefault, compact switcher does not', () => {
+	globalThis.__iotoMenuInstances?.splice(0, globalThis.__iotoMenuInstances.length);
+	const container = new FakeElement();
+	renderTaskTabs(
+		createView({
+			getVisibleTaskFilterTabs: () => [{ key: 'core', label: 'Core' }],
+			getCustomTaskFilterTabs: () => [],
+			getHiddenTaskFilterTabs: () => [],
+		}),
+		container,
+	);
+	const tabButton = container.children[0].children[0].children[0];
+	assert.equal(typeof tabButton.listeners.contextmenu, 'function');
+	let prevented = false;
+	tabButton.listeners.contextmenu({ preventDefault() { prevented = true; }, stopPropagation() {} });
+	assert.equal(prevented, true);
+	assert.equal((globalThis.__iotoMenuInstances ?? []).length, 1);
+
+	globalThis.__iotoMenuInstances?.splice(0, globalThis.__iotoMenuInstances.length);
+	const compactContainer = new FakeElement();
+	renderTaskTabs(createView({ isCompactLayout: true }), compactContainer);
+	const switcher = compactContainer.children[0].children[0];
+	assert.equal(switcher.listeners.contextmenu, undefined);
+	assert.equal((globalThis.__iotoMenuInstances ?? []).length, 0);
+});
