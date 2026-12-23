@@ -197,12 +197,12 @@ test('删除项按 canDelete 置灰', () => {
 	);
 });
 
-test('无 setSubmenu 且无优先级：标题项禁用 + 平铺 7 档', () => {
+test('无 setSubmenu 且无优先级：标题项禁用 + 平铺 8 档', () => {
 	const menu = createFakeMenu({ withoutSubmenu: true });
 	buildNoteContextMenu(menu, baseOptions({ priority: null }));
 
 	const entries = entriesOf(menu);
-	assert.equal(entries.length, 24);
+	assert.equal(entries.length, 25);
 	assert.equal(menu.items.filter((entry) => entry.separator).length, 5);
 	assert.deepEqual(
 		entries.map((entry) => entry.title),
@@ -230,18 +230,19 @@ test('无 setSubmenu 且无优先级：标题项禁用 + 平铺 7 档', () => {
 			'Morandi (low-glare)',
 			'Sage (fresh green)',
 			'Nebula (night indigo)',
+			'DeepSeek (Horizon Blue)',
 			'Delete current task note',
 		],
 	);
 	assert.equal(entries[1].item.disabled, true);
 });
 
-test('无 setSubmenu 且已设优先级：平铺取消项与 7 档', () => {
+test('无 setSubmenu 且已设优先级：平铺取消项与 8 档', () => {
 	const menu = createFakeMenu({ withoutSubmenu: true });
 	buildNoteContextMenu(menu, baseOptions({ priority: 2 }));
 
 	const entries = entriesOf(menu);
-	assert.equal(entries.length, 25);
+	assert.equal(entries.length, 26);
 	assert.equal(menu.items.filter((entry) => entry.separator).length, 6);
 	assert.deepEqual(
 		entries.map((entry) => entry.title),
@@ -270,6 +271,7 @@ test('无 setSubmenu 且已设优先级：平铺取消项与 7 档', () => {
 			'Morandi (low-glare)',
 			'Sage (fresh green)',
 			'Nebula (night indigo)',
+			'DeepSeek (Horizon Blue)',
 			'Delete current task note',
 		],
 	);
@@ -619,7 +621,7 @@ test('N8 canMoveToProject=false：移动项置灰而非隐藏，删除仍居末�
 
 // ---- 主题组（4 条，[[Plan-20261104-130657]] §5.4） ----
 
-test('T1 主题子菜单：7 档顺序与设置页一致，当前档带 (current) 后缀', () => {
+test('T1 主题子菜单：8 档顺序与设置页一致，当前档带 (current) 后缀', () => {
 	const menu = createFakeMenu();
 	buildNoteContextMenu(menu, baseOptions({ appearanceStyle: 'morandi' }));
 
@@ -636,6 +638,7 @@ test('T1 主题子菜单：7 档顺序与设置页一致，当前档带 (current
 		'Morandi (low-glare) (current)',
 		'Sage (fresh green)',
 		'Nebula (night indigo)',
+		'DeepSeek (Horizon Blue)',
 	]);
 });
 
@@ -654,13 +657,14 @@ test('T2 点击主题档位：回调收到对应值恰好一次（延迟执行�
 	entryByTitle(submenu, 'Morandi (low-glare)').item.click();
 	entryByTitle(submenu, 'Sage (fresh green)').item.click();
 	entryByTitle(submenu, 'Nebula (night indigo)').item.click();
+	entryByTitle(submenu, 'DeepSeek (Horizon Blue)').item.click();
 	entryByTitle(submenu, 'Glass (current)').item.click();
 	assert.deepEqual(received, []);
 	await wait(80);
-	assert.deepEqual(received, ['morandi', 'sage', 'nebula', 'glass']);
+	assert.deepEqual(received, ['morandi', 'sage', 'nebula', 'deepseek', 'glass']);
 });
 
-test('T3 无 setSubmenu：父项禁用 + 7 档就地平铺，删除仍居末位', () => {
+test('T3 无 setSubmenu：父项禁用 + 8 档就地平铺，删除仍居末位', () => {
 	const menu = createFakeMenu({ withoutSubmenu: true });
 	buildNoteContextMenu(menu, baseOptions());
 
@@ -671,7 +675,7 @@ test('T3 无 setSubmenu：父项禁用 + 7 档就地平铺，删除仍居末位'
 		true,
 	);
 	assert.equal(rawTitles[themeIndex - 1], '---');
-	assert.deepEqual(rawTitles.slice(themeIndex + 1, themeIndex + 8), [
+	assert.deepEqual(rawTitles.slice(themeIndex + 1, themeIndex + 9), [
 		'Glass (current)',
 		'Modern',
 		'Simple',
@@ -679,12 +683,13 @@ test('T3 无 setSubmenu：父项禁用 + 7 档就地平铺，删除仍居末位'
 		'Morandi (low-glare)',
 		'Sage (fresh green)',
 		'Nebula (night indigo)',
+		'DeepSeek (Horizon Blue)',
 	]);
-	assert.equal(rawTitles[themeIndex + 8], '---');
+	assert.equal(rawTitles[themeIndex + 9], '---');
 	assert.equal(rawTitles[rawTitles.length - 1], 'Delete current task note');
 });
 
-test('T4 无条件性：全部门禁关闭 + 导出中 → 主题组与 7 档仍在且可点', () => {
+test('T4 无条件性：全部门禁关闭 + 导出中 → 主题组与 8 档仍在且可点', () => {
 	const menu = createFakeMenu();
 	buildNoteContextMenu(
 		menu,
@@ -701,7 +706,7 @@ test('T4 无条件性：全部门禁关闭 + 导出中 → 主题组与 7 档仍
 	const themeEntry = entryByTitle(menu, 'Task view & priority matrix theme: Glass');
 	assert.equal(themeEntry.item.disabled, false);
 	const styles = entriesOf(themeEntry.item.submenu);
-	assert.equal(styles.length, 7);
+	assert.equal(styles.length, 8);
 	for (const entry of styles) {
 		assert.equal(entry.item.disabled, false, entry.title);
 	}

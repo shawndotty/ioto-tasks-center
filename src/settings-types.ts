@@ -70,6 +70,7 @@ export type TaskLinkBadgeBackgroundMode = 'multicolor' | 'monochrome';
  * - `morandi`：莫兰迪（护眼）（自带低饱和暖色板 + 宽行高 / 大字距 / 无眩光，无障碍优先）
  * - `sage`：鼠尾草（清绿）（自带低饱和绿色板 + 白卡发丝线 + 深绿主操作色，浅/暗双模式）
  * - `nebula`：星云（夜幕蓝）（自带深靛蓝 / 淡薰衣草靛双色板 + 悬浮面板 + 紫蓝环境光晕 + 反相胶囊，暗色原生 / 浅色派生）
+ * - `deepseek`：探索蓝（DeepSeek 主页雾蓝渐变 + 磨砂面板 + 实白卡片 + 药丸控件，附极夜深蓝暗色适配）
  */
 export type TaskViewAppearanceStyle =
 	| 'glass'
@@ -78,7 +79,8 @@ export type TaskViewAppearanceStyle =
 	| 'card'
 	| 'morandi'
 	| 'sage'
-	| 'nebula';
+	| 'nebula'
+	| 'deepseek';
 
 /**
  * 任务中心外观模式（[[Plan-20261116-183314]] §3.2）：
@@ -212,7 +214,7 @@ export interface IOTOTasksCenterSettings {
 	 * 跨视图路径，本项只管「任务视图内部的链接往哪开」（[[Plan-20261025-103944]] §5 坑 7）。
 	 */
 	taskFileLinkView: TaskFileLinkViewMode;
-	/** IOTOTask 视图外观风格（glass / modern / simple / card / morandi / sage / nebula）。 */
+	/** IOTOTask 视图外观风格（glass / modern / simple / card / morandi / sage / nebula / deepseek）。 */
 	appearanceStyle: TaskViewAppearanceStyle;
 	/** 任务中心外观模式：`default` 保持现状；`follow` 跟随 `appearanceStyle`。 */
 	tasksCenterAppearanceMode: TasksCenterAppearanceMode;

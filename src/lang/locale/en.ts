@@ -535,7 +535,7 @@ const en = {
 		'Show a question-mark button in the bottom-left corner of the IOTO task view on desktop. Click it to open the built-in task view shortcuts; the command palette command stays available either way.',
 	'settings.appearanceStyle.name': 'Task view & priority matrix appearance',
 	'settings.appearanceStyle.desc':
-		'Choose the visual style of the IOTOTask view: Glass (dark aurora + glassmorphism, default), Modern (borderless layered surfaces with large radii and soft shadows), Simple (white surface + tinted header band + hairline separators + pill buttons), Card (classic flat cards), Morandi (built-in low-saturation warm palette + generous line height, an accessibility-first look easier on dry eyes / astigmatism), or Sage (built-in fresh-green palette: pale sage canvas + near-white hairline cards + deep green accent, a calm focus theme for light & dark modes), or Nebula (night-indigo palette: deep indigo canvas + floating panels + violet/blue ambient glow + electric-blue accent + inverted pill toggles, dark-native with a light derivative). Also applies to the priority matrix view.',
+		'Choose the visual style of the IOTOTask view: Glass (dark aurora + glassmorphism, default), Modern (borderless layered surfaces with large radii and soft shadows), Simple (white surface + tinted header band + hairline separators + pill buttons), Card (classic flat cards), Morandi (built-in low-saturation warm palette + generous line height, an accessibility-first look easier on dry eyes / astigmatism), or Sage (built-in fresh-green palette: pale sage canvas + near-white hairline cards + deep green accent, a calm focus theme for light & dark modes), or Nebula (night-indigo palette: deep indigo canvas + floating panels + violet/blue ambient glow + electric-blue accent + inverted pill toggles, dark-native with a light derivative), or DeepSeek (Horizon Blue: mist-blue ambient canvas + frosted panels + solid white task rows + pill controls, with a midnight-blue dark adaptation). Also applies to the priority matrix view.',
 	'settings.appearanceStyle.glass': 'Glass',
 	'settings.appearanceStyle.modern': 'Modern',
 	'settings.appearanceStyle.simple': 'Simple',
@@ -543,6 +543,7 @@ const en = {
 	'settings.appearanceStyle.morandi': 'Morandi (low-glare)',
 	'settings.appearanceStyle.sage': 'Sage (fresh green)',
 	'settings.appearanceStyle.nebula': 'Nebula (night indigo)',
+	'settings.appearanceStyle.deepseek': 'DeepSeek (Horizon Blue)',
 	'settings.tasksCenterAppearance.name': 'Tasks center appearance',
 	'settings.tasksCenterAppearance.desc':
 		'Whether the tasks center follows the "Task view & priority matrix appearance" above. When set to Follow, switching the appearance in the task view or priority matrix updates the tasks center immediately; "Card (classic)" looks the same as the tasks center default.',

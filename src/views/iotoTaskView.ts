@@ -740,7 +740,7 @@ export class IOTOTaskView extends TextFileView {
 	async onOpen(): Promise<void> {
 		this.contentEl.empty();
 		this.contentEl.addClass('ioto-task-view');
-		// 按设置挂 / 去外观风格类（玻璃 `.is-glass` / 现代 `.is-modern` / 简洁 `.is-simple` / 莫兰迪 `.is-morandi` / 鼠尾草 `.is-sage` / 星云 `.is-nebula`），
+		// 按设置挂 / 去外观风格类（玻璃 `.is-glass` / 现代 `.is-modern` / 简洁 `.is-simple` / 莫兰迪 `.is-morandi` / 鼠尾草 `.is-sage` / 星云 `.is-nebula` / 探索蓝 `.is-deepseek`），
 		// 保证打开即应用当前外观（[[Plan-20261003-215547]] §7.1、[[Plan-20261005-200436]]、[[Plan-20261007-063658]]）。
 		this.applyAppearanceStyle();
 		// 紧随外观：类挂在 contentEl，首次 renderNote 之前就位，不会闪一下

@@ -7327,6 +7327,396 @@ body:not(.is-phone) .ioto-project-note-modal {
 }
 
 /* ============================================================
+   IOTOTask 视图 · DeepSeek 探索蓝风格（`.is-deepseek`）
+   浅色：雾蓝流场画布 + 磨砂面板 + 实白任务行 + 药丸控件 + 探索蓝点睛；
+   深色：极夜深蓝画布 + 明度阶梯面板 + 亮品牌蓝 + 深墨字强调（--text-on-accent 禁改白）。
+   ============================================================ */
+:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+	--background-primary: #FFFFFF;
+	--background-secondary: #EEF3FB;
+	--background-secondary-alt: #F3F7FC;
+	--background-modifier-hover: #E4ECF8;
+	--background-modifier-border: rgba(9, 45, 78, .10);
+	--text-normal: #1E232C;
+	--text-muted: #4A5568;
+	--text-faint: #5E6B7E;
+	--text-on-accent: #FFFFFF;
+	--interactive-accent: #3A65C2;
+	--interactive-accent-hover: #2E56B5;
+	--text-selection: color-mix(in srgb, #4D6BFE 20%, transparent);
+
+	--ioto-tv-d-canvas: #EEF3FB;
+	--ioto-tv-d-panel-bg: rgba(255, 255, 255, .72);
+	--ioto-tv-d-band: #F3F7FC;
+	--ioto-tv-d-row: #FFFFFF;
+	--ioto-tv-d-row-hover: #F4F8FE;
+	--ioto-tv-d-row-done: #F6F9FD;
+	--ioto-tv-d-border: rgba(9, 45, 78, .08);
+	--ioto-tv-d-hairline: #E2EAF5;
+	--ioto-tv-d-border-strong: #B4C3DC;
+	--ioto-tv-d-title: #152443;
+	--ioto-tv-d-placeholder: #8691A1;
+	--ioto-tv-d-brand: #4D6BFE;
+	--ioto-tv-d-pill-bg: rgba(65, 118, 230, .12);
+	--ioto-tv-d-pill-border: rgba(65, 118, 230, .30);
+	--ioto-tv-d-pill-ink: #3157B8;
+	--ioto-tv-d-panel-border: rgba(9, 45, 78, .10);
+	--ioto-tv-d-shadow: 0 1px 2px rgba(9, 45, 78, .04), 0 10px 26px rgba(9, 45, 78, .05);
+	--ioto-tv-d-motion: 200ms ease;
+	--ioto-tv-d-input-bg: rgba(255, 255, 255, .8);
+	--ioto-tv-d-toggle-bg: rgba(255, 255, 255, .7);
+	--ioto-tv-d-pill-hover-bg: rgba(65, 118, 230, .18);
+	--ioto-tv-d-card-selected-bg: color-mix(in srgb, var(--ioto-tv-d-brand) 7%, var(--ioto-tv-d-row));
+	--ioto-tv-d-edit-ring: rgba(77, 107, 254, .14);
+	--ioto-tv-d-card-hover-border: rgba(65, 118, 230, .25);
+	--ioto-tv-d-pq-hover-shadow: 0 4px 14px rgba(9, 45, 78, .06);
+
+	--ioto-tv-d-ink-model: #3B6786;
+	--ioto-tv-d-ink-agent: #2F6B52;
+	--ioto-tv-d-ink-depends: #8A6414;
+	--ioto-tv-d-ink-turns: #4B5F7A;
+	--ioto-tv-d-ink-fanout: #8A4B6B;
+	--ioto-tv-d-ink-repeat: #7C5A3A;
+	--ioto-tv-d-ink-lite: #4E6B3A;
+	--ioto-tv-d-ink-pin: #964E62;
+
+	--ioto-tv-radius: 16px;
+	--ioto-tv-radius-inner: 12px;
+	--ioto-tv-radius-row: 12px;
+	--ioto-tv-radius-pill: 999px;
+	--ioto-tv-pad-x: 14px;
+	--ioto-tv-pad-y: 10px;
+	--ioto-tv-gap: 6px;
+	--ioto-tv-section-gap: 16px;
+	--ioto-tv-title-size: 1.06em;
+	--ioto-tv-indent: 1.9em;
+	--ioto-tv-done-opacity: 0.64;
+	/* 44 - (body padding-inline 12 + 行描边 1) = 31，与 sage 同一对齐几何 */
+	--ioto-tv-card-text-start: 31px;
+	--ioto-tv-card-row-min: 18px;
+	--ioto-tv-d-line: 1.6;
+	--ioto-tv-d-track: 0.005em;
+
+	--ioto-tv-surface: #FFFFFF;
+	--ioto-tv-hairline: var(--ioto-tv-d-hairline);
+	--ioto-tv-line: var(--ioto-tv-d-panel-border);
+	--ioto-tv-motion: var(--ioto-tv-d-motion);
+	--ioto-tv-header: var(--ioto-tv-d-band);
+
+	/* 实底 background-color 供导出解析；雾蓝 radial + linear 纯装饰 */
+	background-color: var(--background-secondary);
+	background-image:
+		radial-gradient(90% 55% at 50% -10%, rgba(156, 193, 231, .55), transparent 70%),
+		radial-gradient(65% 45% at 88% 12%, rgba(77, 107, 254, .11), transparent 65%),
+		radial-gradient(60% 50% at 8% 85%, rgba(115, 163, 210, .14), transparent 70%),
+		linear-gradient(180deg, rgba(156, 193, 231, .30) 0%, rgba(250, 250, 250, 0) 320px);
+}
+
+/* 夺回被核心 .workspace-leaf-content .view-content (0,3,0) 盖掉的画布底色；
+   只写 background-color，避免 shorthand 抹掉根块上的 background-image */
+.workspace-leaf-content .view-content:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+	background-color: var(--background-secondary);
+}
+
+.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+	--background-primary: #121929;
+	--background-secondary: #0A0F1A;
+	--background-secondary-alt: #172033;
+	--background-modifier-hover: #1B253B;
+	--background-modifier-border: #24314A;
+	--text-normal: #E8ECF4;
+	--text-muted: #A3AEC2;
+	--text-faint: #7D8AA3;
+	--text-on-accent: #0A1020;
+	--interactive-accent: #6799FE;
+	--interactive-accent-hover: #82AAFF;
+	--text-selection: color-mix(in srgb, #6799FE 28%, transparent);
+
+	--ioto-tv-d-canvas: #0A0F1A;
+	--ioto-tv-d-panel-bg: rgba(20, 28, 44, .78);
+	--ioto-tv-d-band: #172033;
+	--ioto-tv-d-row: #121929;
+	--ioto-tv-d-row-hover: #182238;
+	--ioto-tv-d-row-done: #0F1624;
+	--ioto-tv-d-border: #24314A;
+	--ioto-tv-d-hairline: #1C263B;
+	--ioto-tv-d-border-strong: #3B4B6E;
+	--ioto-tv-d-title: #DCE6FA;
+	--ioto-tv-d-placeholder: hsla(0, 0%, 100%, .3);
+	--ioto-tv-d-brand: #6799FE;
+	--ioto-tv-d-pill-bg: rgba(103, 153, 254, .14);
+	--ioto-tv-d-pill-border: rgba(103, 153, 254, .32);
+	--ioto-tv-d-pill-ink: #9DBCFF;
+	--ioto-tv-d-panel-border: rgba(255, 255, 255, .09);
+	--ioto-tv-d-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 2px 8px rgba(0, 0, 0, .25);
+	--ioto-tv-d-input-bg: rgba(255, 255, 255, .06);
+	--ioto-tv-d-toggle-bg: rgba(255, 255, 255, .05);
+	--ioto-tv-d-pill-hover-bg: rgba(103, 153, 254, .2);
+	--ioto-tv-d-card-selected-bg: color-mix(in srgb, var(--ioto-tv-d-brand) 16%, var(--ioto-tv-d-row));
+	--ioto-tv-d-edit-ring: rgba(103, 153, 254, .22);
+	--ioto-tv-d-card-hover-border: rgba(103, 153, 254, .4);
+	--ioto-tv-d-pq-hover-shadow: 0 4px 14px rgba(0, 0, 0, .28);
+	--ioto-tv-surface: #121929;
+
+	--ioto-tv-d-ink-model: #8FC2E8;
+	--ioto-tv-d-ink-agent: #7CD6AC;
+	--ioto-tv-d-ink-depends: #E3C26E;
+	--ioto-tv-d-ink-turns: #9CB8DE;
+	--ioto-tv-d-ink-fanout: #E59BBD;
+	--ioto-tv-d-ink-repeat: #D9AE82;
+	--ioto-tv-d-ink-lite: #A8CF8E;
+	--ioto-tv-d-ink-pin: #F096A8;
+
+	background-image:
+		radial-gradient(100% 55% at 50% -10%, rgba(77, 107, 254, .20), transparent 70%),
+		radial-gradient(65% 45% at 88% 15%, rgba(115, 163, 210, .10), transparent 65%);
+}
+
+.ioto-task-view.is-deepseek .ioto-task-view__scroll { gap: var(--ioto-tv-section-gap); }
+.ioto-task-view.is-deepseek .ioto-task-view__toolbar,
+.ioto-task-view.is-deepseek .ioto-task-view__searchbar {
+	border-bottom: 1px solid var(--ioto-tv-d-hairline);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__section {
+	background: var(--ioto-tv-d-panel-bg);
+	border: 1px solid var(--ioto-tv-d-panel-border);
+	border-radius: var(--ioto-tv-radius);
+	box-shadow: var(--ioto-tv-d-shadow);
+	overflow: clip;
+	backdrop-filter: blur(12px) saturate(120%);
+	-webkit-backdrop-filter: blur(12px) saturate(120%);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__section-header {
+	padding: var(--ioto-tv-pad-y) var(--ioto-tv-pad-x);
+	background: var(--ioto-tv-d-band);
+	border-bottom: 1px solid var(--ioto-tv-d-hairline);
+	border-start-start-radius: var(--ioto-tv-radius);
+	border-start-end-radius: var(--ioto-tv-radius);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__section-title {
+	color: var(--ioto-tv-d-title);
+	font-size: var(--ioto-tv-title-size);
+	font-weight: 500;
+	letter-spacing: .01em;
+}
+.ioto-task-view.is-deepseek .ioto-task-view__section-body {
+	padding: var(--ioto-tv-pad-y) 12px;
+	gap: var(--ioto-tv-gap);
+}
+
+.ioto-task-view.is-deepseek .ioto-task-view__card {
+	padding: var(--ioto-tv-pad-y) var(--ioto-tv-pad-x);
+	padding-inline-start: var(--ioto-tv-card-pad-start, var(--ioto-tv-card-text-start));
+	background: var(--ioto-tv-d-row);
+	border: 1px solid var(--ioto-tv-d-border);
+	border-inline-start-width: 1px;
+	border-inline-start-color: var(--ioto-tv-d-border);
+	border-radius: var(--ioto-tv-radius-row);
+	box-shadow: none;
+	transition: background-color var(--ioto-tv-d-motion), border-color var(--ioto-tv-d-motion);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__card:hover {
+	background: var(--ioto-tv-d-row-hover);
+	border-color: var(--ioto-tv-d-card-hover-border);
+	transform: none;
+	box-shadow: none;
+}
+.ioto-task-view.is-deepseek .ioto-task-view__card.is-selected {
+	border-inline-start-width: 1px;
+	background: var(--ioto-tv-d-card-selected-bg);
+	border-color: var(--ioto-tv-d-pill-border);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__card.is-selected:focus-visible {
+	outline: 2px solid var(--ioto-tv-d-brand);
+	outline-offset: 2px;
+}
+.ioto-task-view.is-deepseek .ioto-task-view__card.is-editing {
+	border-inline-start-width: 1px;
+	background: var(--ioto-tv-d-row);
+	border-color: var(--ioto-tv-d-pill-border);
+	box-shadow: 0 0 0 3px var(--ioto-tv-d-edit-ring);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__card[data-task="x"],
+.ioto-task-view.is-deepseek .ioto-task-view__card[data-task="X"] {
+	background: var(--ioto-tv-d-row-done);
+	border-inline-start-color: var(--ioto-tv-d-border);
+	color: var(--text-muted);
+	opacity: var(--ioto-tv-done-opacity);
+}
+
+.ioto-task-view.is-deepseek .ioto-task-view__card-checkbox {
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	font-size: 12px;
+	border: 1.5px solid var(--ioto-tv-d-border-strong);
+	border-radius: 6px;
+	background: var(--ioto-tv-d-row);
+	color: var(--text-muted);
+	transition: border-color var(--ioto-tv-d-motion), background-color var(--ioto-tv-d-motion), color var(--ioto-tv-d-motion);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__card-checkbox:hover {
+	border-color: var(--interactive-accent);
+	color: var(--text-normal);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__card[data-task="x"] .ioto-task-view__card-checkbox,
+.ioto-task-view.is-deepseek .ioto-task-view__card[data-task="X"] .ioto-task-view__card-checkbox {
+	border-color: var(--interactive-accent);
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__card-editor .cm-editor,
+.ioto-task-view.is-deepseek .ioto-task-view__continuation-editor .cm-editor { background: transparent; }
+.ioto-task-view.is-deepseek .ioto-task-view__card-editor .cm-cursor,
+.ioto-task-view.is-deepseek .ioto-task-view__continuation-editor .cm-cursor { border-color: var(--interactive-accent); }
+
+.ioto-task-view.is-deepseek .ioto-task-view__search-input {
+	background: var(--ioto-tv-d-input-bg);
+	border: 1px solid var(--ioto-tv-d-panel-border);
+	border-radius: var(--ioto-tv-radius-pill);
+	padding: 4px 12px;
+}
+.ioto-task-view.is-deepseek .ioto-task-view__search-input::placeholder {
+	color: var(--ioto-tv-d-placeholder);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__toggle,
+.ioto-task-view.is-deepseek .ioto-task-view__action,
+.ioto-task-view.is-deepseek .ioto-task-view__search-btn {
+	background: var(--ioto-tv-d-toggle-bg);
+	border: 1px solid var(--ioto-tv-d-panel-border);
+	border-radius: var(--ioto-tv-radius-pill);
+	color: var(--text-muted);
+	height: auto;
+	transition: background-color var(--ioto-tv-d-motion), color var(--ioto-tv-d-motion), border-color var(--ioto-tv-d-motion);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__toggle:hover,
+.ioto-task-view.is-deepseek .ioto-task-view__action:hover,
+.ioto-task-view.is-deepseek .ioto-task-view__search-btn:hover {
+	background: var(--ioto-tv-d-row-hover);
+	border-color: var(--ioto-tv-d-pill-border);
+	color: var(--interactive-accent);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__toggle[aria-pressed="true"] {
+	background: var(--ioto-tv-d-pill-bg);
+	border-color: var(--ioto-tv-d-pill-border);
+	color: var(--ioto-tv-d-pill-ink);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__toggle[aria-pressed="true"]:hover {
+	background: var(--ioto-tv-d-pill-hover-bg);
+	border-color: var(--ioto-tv-d-pill-border);
+	color: var(--ioto-tv-d-pill-ink);
+	box-shadow: none;
+}
+.ioto-task-view.is-deepseek .ioto-task-view__empty { color: var(--text-faint); }
+
+.ioto-task-view.is-deepseek .ioto-task-view__badge {
+	--ink: var(--text-muted);
+	padding: 2px 10px;
+	border-radius: var(--ioto-tv-radius-pill);
+	background: color-mix(in srgb, var(--ink) 12%, transparent);
+	color: var(--ink);
+	transition: background-color var(--ioto-tv-d-motion), color var(--ioto-tv-d-motion);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__badge[data-kind="model"]   { --ink: var(--ioto-tv-d-ink-model); }
+.ioto-task-view.is-deepseek .ioto-task-view__badge[data-kind="agent"]   { --ink: var(--ioto-tv-d-ink-agent); }
+.ioto-task-view.is-deepseek .ioto-task-view__badge[data-kind="depends"] { --ink: var(--ioto-tv-d-ink-depends); }
+.ioto-task-view.is-deepseek .ioto-task-view__badge[data-kind="turns"]   { --ink: var(--ioto-tv-d-ink-turns); }
+.ioto-task-view.is-deepseek .ioto-task-view__badge[data-kind="fanout"]  { --ink: var(--ioto-tv-d-ink-fanout); }
+.ioto-task-view.is-deepseek .ioto-task-view__badge[data-kind="repeat"]  { --ink: var(--ioto-tv-d-ink-repeat); }
+.ioto-task-view.is-deepseek .ioto-task-view__badge[data-kind="lite"]    { --ink: var(--ioto-tv-d-ink-lite); }
+.ioto-task-view.is-deepseek .ioto-task-view__badge[data-kind="pin"]     { --ink: var(--ioto-tv-d-ink-pin); }
+
+.ioto-task-view.is-deepseek .ioto-task-view__card-action-btn {
+	border-radius: var(--ioto-tv-radius-row);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__card-action-btn:hover {
+	background: color-mix(in srgb, var(--text-normal) 6%, transparent);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__delete-confirm-btn {
+	border-radius: var(--ioto-tv-radius-row);
+}
+
+.ioto-task-view.is-deepseek .ioto-task-view__card-text {
+	line-height: var(--ioto-tv-d-line);
+	letter-spacing: var(--ioto-tv-d-track);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__card-drag-handle {
+	line-height: var(--ioto-tv-d-line);
+	letter-spacing: var(--ioto-tv-d-track);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__card-editor .markdown-source-view.mod-cm6 .cm-scroller {
+	line-height: var(--ioto-tv-d-line);
+	letter-spacing: var(--ioto-tv-d-track);
+	--list-spacing: 0;
+}
+.ioto-task-view.is-deepseek .ioto-task-view__md {
+	line-height: var(--ioto-tv-d-line);
+	letter-spacing: var(--ioto-tv-d-track);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__card-continuation {
+	line-height: var(--ioto-tv-d-line);
+	letter-spacing: var(--ioto-tv-d-track);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__continuation-editor .markdown-source-view.mod-cm6 .cm-scroller {
+	line-height: var(--ioto-tv-d-line);
+	letter-spacing: var(--ioto-tv-d-track);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ioto-task-view.is-deepseek .ioto-task-view__card,
+	.ioto-task-view.is-deepseek .ioto-task-view__card-checkbox,
+	.ioto-task-view.is-deepseek .ioto-task-view__badge,
+	.ioto-task-view.is-deepseek .ioto-task-view__toggle,
+	.ioto-task-view.is-deepseek .ioto-task-view__action,
+	.ioto-task-view.is-deepseek .ioto-task-view__search-btn {
+		transition: none;
+	}
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+		--ioto-tv-d-panel-bg: #F6F9FD;
+	}
+	.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+		--ioto-tv-d-panel-bg: #131C2E;
+	}
+	.ioto-task-view.is-deepseek .ioto-task-view__section {
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+	}
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+		--ioto-tv-d-panel-bg: #F6F9FD;
+	}
+	.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+		--ioto-tv-d-panel-bg: #131C2E;
+	}
+	.ioto-task-view.is-deepseek .ioto-task-view__section {
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+	}
+}
+
+@media (prefers-contrast: more) {
+	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+		--ioto-tv-d-panel-border: rgba(9, 45, 78, .35);
+		--ioto-tv-d-border: rgba(9, 45, 78, .25);
+	}
+	.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+		--ioto-tv-d-panel-border: rgba(255, 255, 255, .3);
+		--ioto-tv-d-border: rgba(255, 255, 255, .22);
+	}
+}
+
+.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+	--ioto-tv-section-gap: 12px;
+	--ioto-tv-radius: 12px;
+	--ioto-tv-pad-x: 12px;
+}
+
+/* ============================================================
    IOTOTask 视图 · 移动端布局修复（[[Research-20261007-105032]] / [[Plan-20261007-111215]]）
    - 问题二（键盘）：核心把 .view-content 的 padding-bottom 撑成键盘高度 → 内容盒被压成 0。
      解法 2-A：手机端把 padding 归零，与核心 markdown / backlink / outgoing-link 视图同套路。
@@ -7334,7 +7724,7 @@ body:not(.is-phone) .ioto-project-note-modal {
      滚动容器、从不上报。解法 1-B：给滚动容器预留 --view-bottom-spacing 底部留白（静态兜底）。
    - 观感补偿：归零后把核心原本提供的 12px 内边距补回工具栏 / 滚动区两侧，保持原观感。
    - 4-A：卡片内嵌编辑器不吃主视图顶距（[[Research-20261007-113833]] / [[Plan-20261007-115120]]）。
-   ⚠️ 必须写在 glass/modern/simple/morandi/sage/nebula 六个皮肤段之后（源顺序赢同特异度规则）。
+   ⚠️ 必须写在 glass/modern/simple/morandi/sage/nebula/deepseek 七个皮肤段之后（源顺序赢同特异度规则）。
    ============================================================ */
 
 /* 2-A：键盘弹出不再撑爆内容盒（实测 __body 0px → 241px）
@@ -9259,6 +9649,35 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 	--ioto-pq-motion: var(--ioto-tv-motion);
 }
 
+/* deepseek：探索蓝令牌映射（浅雾蓝磨砂 + 实白卡 + 淡蓝胶囊；暗色自动切极夜深蓝） */
+.ioto-pq-view.is-deepseek {
+	--ioto-pq-frame-gap: 14px;
+	--ioto-pq-pad: 16px;
+	--ioto-pq-pad-bottom: 16px;
+	--ioto-pq-body-gap: 12px;
+	--ioto-pq-grid-gap: 14px;
+	--ioto-pq-panel: var(--ioto-tv-d-panel-bg);
+	--ioto-pq-panel-border: 1px solid var(--ioto-tv-d-panel-border);
+	--ioto-pq-panel-radius: var(--ioto-tv-radius);
+	--ioto-pq-panel-shadow: var(--ioto-tv-d-shadow);
+	--ioto-pq-separator: 1px solid var(--ioto-tv-d-hairline);
+	--ioto-pq-card: var(--ioto-tv-d-row);
+	--ioto-pq-card-border: 1px solid var(--ioto-tv-d-border);
+	--ioto-pq-card-radius: var(--ioto-tv-radius-row);
+	--ioto-pq-card-hover-border: var(--ioto-tv-d-pill-border);
+	--ioto-pq-card-hover-shadow: var(--ioto-tv-d-pq-hover-shadow);
+	--ioto-pq-chip-bg: var(--ioto-tv-d-pill-bg);
+	--ioto-pq-chip-border: 1px solid var(--ioto-tv-d-pill-border);
+	--ioto-pq-chip-radius: 999px;
+	--ioto-pq-motion: var(--ioto-tv-d-motion);
+}
+
+.ioto-pq-view.is-deepseek .ioto-pq-quadrant,
+.ioto-pq-view.is-deepseek .ioto-pq-sidebar {
+	backdrop-filter: blur(12px) saturate(120%);
+	-webkit-backdrop-filter: blur(12px) saturate(120%);
+}
+
 /* morandi 自带的 --text-faint 在暖白 / 深灰底上达不到 AA，计数与弱文字提到 muted 一档 */
 .ioto-pq-view.is-morandi .ioto-pq-quadrant__count,
 .ioto-pq-view.is-morandi .ioto-pq-sidebar__count,
@@ -9283,6 +9702,12 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 		-webkit-backdrop-filter: none;
 		backdrop-filter: none;
 	}
+
+	.ioto-pq-view.is-deepseek .ioto-pq-quadrant,
+	.ioto-pq-view.is-deepseek .ioto-pq-sidebar {
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -9294,6 +9719,16 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 
 	.ioto-pq-view.is-glass .ioto-pq-quadrant,
 	.ioto-pq-view.is-glass .ioto-pq-sidebar {
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
+
+	.ioto-pq-view.is-deepseek {
+		--ioto-pq-panel: var(--ioto-tv-d-band);
+	}
+
+	.ioto-pq-view.is-deepseek .ioto-pq-quadrant,
+	.ioto-pq-view.is-deepseek .ioto-pq-sidebar {
 		-webkit-backdrop-filter: none;
 		backdrop-filter: none;
 	}
@@ -9334,6 +9769,14 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 .is-phone .ioto-pq-view.is-morandi,
 .is-phone .ioto-pq-view.is-sage,
 .is-phone .ioto-pq-view.is-nebula {
+	--ioto-pq-frame-gap: 10px;
+	--ioto-pq-pad: 12px;
+	--ioto-pq-pad-bottom: 12px;
+	--ioto-pq-body-gap: 10px;
+	--ioto-pq-grid-gap: 10px;
+}
+
+.is-phone .ioto-pq-view.is-deepseek {
 	--ioto-pq-frame-gap: 10px;
 	--ioto-pq-pad: 12px;
 	--ioto-pq-pad-bottom: 12px;
@@ -9533,7 +9976,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
    任务中心 · 跟随 TaskView 外观（[[Plan-20261116-183314]]）
    - 默认档（`tasksCenterAppearanceMode=default`）不挂任何 `is-*` 类，
      下面别名块的默认值逐项等于改造前的字面量 → 逐像素一致。
-   - 跟随档由 JS 在视图根挂 `is-glass / is-modern / is-simple / is-morandi / is-sage / is-nebula`
+   - 跟随档由 JS 在视图根挂 `is-glass / is-modern / is-simple / is-morandi / is-sage / is-nebula / is-deepseek`
      （`card` 不挂类）。第 1 层已把 18 处外观根块选择器扩为
      `:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view)`，
      于是 `--ioto-tv-*` / 核心变量 / Aurora 层在这里白拿。
@@ -9857,6 +10300,41 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 	--ioto-tc-row-motion: 180ms;
 }
 
+/* ---------- deepseek ---------- */
+.ioto-tasks-center-view.is-deepseek {
+	--ioto-tc-pane-bg: var(--ioto-tv-d-band);
+	--ioto-tc-pane-border: 1px solid var(--ioto-tv-d-panel-border);
+	--ioto-tc-pane-radius: var(--ioto-tv-radius);
+
+	--ioto-tc-list-bg: transparent;
+
+	--ioto-tc-row-bg: var(--ioto-tv-d-row);
+	--ioto-tc-row-border: 1px solid var(--ioto-tv-d-border);
+	--ioto-tc-row-radius: var(--ioto-tv-radius-row);
+	--ioto-tc-row-pad-y: 12px;
+
+	--ioto-tc-group-bg: var(--ioto-tv-d-band);
+	--ioto-tc-group-btn-bg: var(--ioto-tv-d-band);
+
+	--ioto-tc-project-bg: var(--ioto-tv-d-row);
+	--ioto-tc-project-border: 1px solid var(--ioto-tv-d-border);
+	--ioto-tc-project-radius: var(--ioto-tv-radius-row);
+
+	--ioto-tc-batch-bg: var(--ioto-tv-d-row);
+	--ioto-tc-batch-border: 1px solid var(--ioto-tv-d-panel-border);
+
+	--ioto-tc-button-bg: var(--interactive-accent);
+	--ioto-tc-button-border: 1px solid var(--background-modifier-border);
+	--ioto-tc-button-color: var(--text-on-accent);
+
+	--ioto-tc-tab-bg: var(--ioto-tv-d-row);
+	--ioto-tc-tab-border: 1px solid var(--ioto-tv-d-border);
+
+	--ioto-tc-line-height: var(--ioto-tv-d-line);
+	--ioto-tc-letter-spacing: var(--ioto-tv-d-track);
+	--ioto-tc-row-motion: 200ms;
+}
+
 /* ---------- 无障碍兜底（不改第 1 层原规则） ---------- */
 @supports not (
 	(backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
@@ -9881,15 +10359,15 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage, .is-nebula) {
+	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage, .is-nebula, .is-deepseek) {
 		--ioto-tc-row-motion: 0ms;
 	}
 
-	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage, .is-nebula)
+	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage, .is-nebula, .is-deepseek)
 		.ioto-tasks-center__task-row,
-	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage, .is-nebula)
+	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage, .is-nebula, .is-deepseek)
 		.ioto-tasks-center__project-item,
-	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage, .is-nebula)
+	.ioto-tasks-center-view:is(.is-glass, .is-modern, .is-simple, .is-morandi, .is-sage, .is-nebula, .is-deepseek)
 		.ioto-tasks-center__tab {
 		transition: none;
 	}
