@@ -18,6 +18,7 @@ import {
 	parseSections,
 } from '../../tasks-center/note-structure';
 import { findMatchRanges } from '../../tasks-center/search-highlight';
+import { maskCommentsInText } from '../../tasks-center/note-sections';
 
 /** 折叠态类名（挂在 `.card-continuation` 上；导出摘的就是它）。 */
 export const CONTINUATION_COLLAPSED_CLASS = 'is-continuation-collapsed';
@@ -98,8 +99,9 @@ export function shouldForceExpand(input: {
 	}
 	// 与过滤 / 高亮同源：`isCardVisible` 判定「卡可见」用的就是它。
 	// 多词口径 = 词粒度 OR：任一词命中续行 → 强制展开（单词场景与旧整串语义等价）。
+	const visibleContinuation = maskCommentsInText(continuation);
 	return queryTokens.some(
-		(token) => findMatchRanges(continuation, token).length > 0,
+		(token) => findMatchRanges(visibleContinuation, token).length > 0,
 	);
 }
 

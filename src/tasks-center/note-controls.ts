@@ -6,6 +6,8 @@
  * 由 `tests/task-controls.test.mjs` 经 barrel 间接锁定。
  */
 
+import { stripCommentContentFromLine } from './note-sections';
+
 /** 条目控制项类别（v1 锁定集合，见 [[Plan-20261003-162429]] §二）。 */
 export type ControlKind =
 	| 'depends' // #ioto/depends/N 或 depends：[[…]]
@@ -108,6 +110,15 @@ interface ScannedControl {
  */
 function scanControls(core: string): ScannedControl[] {
 	const hits: ScannedControl[] = [];
+	// 注释与行内代码里的控制样文本只是文本：不剥离、不进 controls（D2）
+	const scannedLine = stripCommentContentFromLine(core, {
+		inObsidianComment: false,
+		inHtmlComment: false,
+	});
+	const excluded = [
+		...scannedLine.commentRanges,
+		...scannedLine.codeRanges,
+	];
 
 	for (const scanner of CONTROL_SCANNERS) {
 		scanner.pattern.lastIndex = 0;
@@ -137,6 +148,13 @@ function scanControls(core: string): ScannedControl[] {
 		if (hit.start < lastEnd) {
 			continue;
 		}
+		if (
+			excluded.some(
+				(range) => hit.start < range.end && hit.end > range.start,
+			)
+		) {
+			continue;
+		}
 		accepted.push(hit);
 		lastEnd = hit.end;
 	}
@@ -147,6 +165,7 @@ function scanControls(core: string): ScannedControl[] {
 /**
  * 把一条任务正文拆成「展示正文 + 控制项集合」。
  *
+ * 展示正文保留注释原文与行内代码原文，只剥离注释/行内代码之外的控制项。
  * 用哨兵标记被剥离的控制项区间，再把「哨兵两侧的空白」收敛成单个空格，
  * 这样只会吃掉接缝处的空白，正文内部的多空格保持不变。
  * 哨兵选私有使用区字符（非控制字符，且正文里不会出现）。

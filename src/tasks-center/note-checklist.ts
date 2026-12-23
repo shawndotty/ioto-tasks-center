@@ -26,7 +26,7 @@ export interface NoteChecklistItem {
 	marker: string;
 	/** checkbox 之后的原文（未 trim），供上层计算字符偏移 */
 	rawText: string;
-	/** 展示用正文：去前缀、两侧 trim、并剥离本行所有控制项 */
+	/** 展示用正文：保留注释原文，剥离注释/行内代码之外的控制项并两侧 trim */
 	text: string;
 	/** 缩进层级（0 基）：每 2 空格或 1 个 Tab 记 1 级 */
 	indentLevel: number;
@@ -151,15 +151,9 @@ function collectChecklistItems(
 
 	for (let index = 0; index < lines.length; index += 1) {
 		const originalLine = lines[index] ?? '';
-		const scanned = stripCommentContentFromLine(originalLine, {
-			inObsidianComment,
-			inHtmlComment,
-		});
-		inObsidianComment = scanned.nextInObsidianComment;
-		inHtmlComment = scanned.nextInHtmlComment;
-		const sanitized = scanned.sanitized;
 
-		const fenceMatch = sanitized.match(FENCE_PATTERN);
+		// 围栏判定先于注释扫描，且匹配 originalLine（注释不遮蔽围栏边界）
+		const fenceMatch = originalLine.match(FENCE_PATTERN);
 		if (fenceMatch) {
 			const marker = fenceMatch[1] ?? '';
 			const char = marker[0] ?? '';
@@ -177,21 +171,32 @@ function collectChecklistItems(
 			continue;
 		}
 
+		const scanned = stripCommentContentFromLine(originalLine, {
+			inObsidianComment,
+			inHtmlComment,
+		});
+		inObsidianComment = scanned.nextInObsidianComment;
+		inHtmlComment = scanned.nextInHtmlComment;
+		const masked = scanned.masked;
+
 		if (index < from || index > to) {
 			continue;
 		}
 
-		if (sanitized.trim().length === 0) {
+		if (masked.trim().length === 0) {
 			continue;
 		}
 
-		const match = sanitized.match(TASK_LINE_PATTERN);
+		const match = masked.match(TASK_LINE_PATTERN);
 		if (!match) {
 			continue;
 		}
 
-		const rawText = match[2] ?? '';
-		if (!includeEmpty && rawText.trim().length === 0) {
+		const bodyStart =
+			(match[0]?.length ?? 0) - (match[2]?.length ?? 0);
+		const rawText = originalLine.slice(bodyStart);
+		// 只有注释、没有可见正文的任务在 includeEmpty:false 下仍视为空任务
+		if (!includeEmpty && (match[2]?.trim().length ?? 0) === 0) {
 			continue;
 		}
 

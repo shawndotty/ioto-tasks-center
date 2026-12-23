@@ -6,7 +6,8 @@
  *
  * ⚠️ 交叉引用（Plan-20261127-192357）：ioto-settings 的「非任务笔记 AI 执行窗口」润色
  * 在本文件与 task-polish-prompt.ts 的副本 `ioto-settings/src/services/ai/polish-instruction.ts`。
- * 那份删掉了「折 `<br>`」执行段（TextArea 多行），其余逐字同源；改任一侧请同步另一侧，防漂移。
+ * 那份删掉了「折 `<br>`」执行段（TextArea 多行），其余逐字同源（含注释配额保护逻辑，
+ * 见 Plan-20261224-062639 D3）；改任一侧请同步另一侧，防漂移。
  */
 
 import { collectDeliverableTokens } from './task-polish-prompt';
@@ -60,12 +61,17 @@ const QUOTE_PAIRS: ReadonlyArray<readonly [string, string]> = [
 	['「', '」'],
 ];
 
-/** 模型可能照抄的控制语法：HTML 注释 / `#ioto/*` / `[model:: …]`。 */
+/** HTML / Obsidian 注释单独走配额保护：传 originalBody 时保留原文注释，只剥新增/超额。 */
+const HTML_COMMENT_PATTERN = /<!--[\s\S]*?-->/g;
+const OBSIDIAN_COMMENT_PATTERN = /%%[\s\S]*?%%/g;
+
+/** 模型可能照抄的控制语法：`#ioto/*` / `[model:: …]`（HTML 注释见上方独立常量）。 */
 const CONTROL_PATTERNS: readonly RegExp[] = [
-	/<!--[\s\S]*?-->/g,
 	/#ioto\/[^\s]+/g,
 	/\[model::[^\]]*\]/g,
 ];
+
+const SAVED_COMMENT_PATTERN = /\uE100(\d+)\uE101/g;
 
 const DELIVERABLE_TOKEN_PATTERN = /@\[\[[^\]]+\]\]/g;
 
@@ -199,12 +205,99 @@ export function sanitizePolishedText(
 		}
 	}
 
-	const beforeControls = text;
-	for (const pattern of CONTROL_PATTERNS) {
-		text = text.replace(pattern, ' ');
-	}
-	if (text !== beforeControls) {
-		flags.controlsRemoved = true;
+	if (options.originalBody !== undefined) {
+		// 原文注释按精确 token 配额保留（含注释内 `#ioto/*` / `@[[…]]`）；模型新增或超额剥除
+		const originalComments: string[] = [];
+		const originalFound: Array<{ index: number; token: string }> = [];
+		for (const match of options.originalBody.matchAll(HTML_COMMENT_PATTERN)) {
+			originalFound.push({ index: match.index ?? 0, token: match[0] });
+		}
+		for (const match of options.originalBody.matchAll(
+			OBSIDIAN_COMMENT_PATTERN,
+		)) {
+			originalFound.push({ index: match.index ?? 0, token: match[0] });
+		}
+		originalFound.sort((a, b) => a.index - b.index);
+		for (const item of originalFound) originalComments.push(item.token);
+
+		const quota = new Map<string, number>();
+		for (const token of originalComments) {
+			quota.set(token, (quota.get(token) ?? 0) + 1);
+		}
+
+		const found: Array<{ index: number; end: number; token: string }> = [];
+		for (const match of text.matchAll(HTML_COMMENT_PATTERN)) {
+			const index = match.index ?? 0;
+			found.push({
+				index,
+				end: index + match[0].length,
+				token: match[0],
+			});
+		}
+		for (const match of text.matchAll(OBSIDIAN_COMMENT_PATTERN)) {
+			const index = match.index ?? 0;
+			found.push({
+				index,
+				end: index + match[0].length,
+				token: match[0],
+			});
+		}
+		found.sort((a, b) => a.index - b.index);
+
+		let removedSomething = false;
+		const savedComments: string[] = [];
+		let cursor = 0;
+		let rebuilt = '';
+		for (const item of found) {
+			if (item.index < cursor) continue; // 跳过与前一注释重叠的内部匹配
+			rebuilt += text.slice(cursor, item.index);
+			const remaining = quota.get(item.token) ?? 0;
+			if (remaining > 0) {
+				quota.set(item.token, remaining - 1);
+				rebuilt += `\uE100${savedComments.length}\uE101`;
+				savedComments.push(item.token);
+			} else {
+				rebuilt += ' ';
+				removedSomething = true;
+			}
+			cursor = item.end;
+		}
+		rebuilt += text.slice(cursor);
+		text = rebuilt;
+
+		const beforeControlTags = text;
+		for (const pattern of CONTROL_PATTERNS) {
+			text = text.replace(pattern, ' ');
+		}
+		if (text !== beforeControlTags) {
+			removedSomething = true;
+		}
+
+		// 占位符还原与缺失注释补回必须都在 reconcileDeliverables 之前完成
+		text = text.replace(
+			SAVED_COMMENT_PATTERN,
+			(_full, rawIndex: string) =>
+				savedComments[Number(rawIndex)] ?? '',
+		);
+		for (const token of originalComments) {
+			const remaining = quota.get(token) ?? 0;
+			if (remaining > 0) {
+				quota.set(token, remaining - 1);
+				text = text.trimEnd().length > 0
+					? `${text.trimEnd()} ${token}`
+					: token;
+			}
+		}
+		flags.controlsRemoved = removedSomething;
+	} else {
+		const beforeControls = text;
+		text = text.replace(HTML_COMMENT_PATTERN, ' ');
+		for (const pattern of CONTROL_PATTERNS) {
+			text = text.replace(pattern, ' ');
+		}
+		if (text !== beforeControls) {
+			flags.controlsRemoved = true;
+		}
 	}
 
 	let deliverables: DeliverableReconcileResult | null = null;
@@ -263,10 +356,13 @@ function sameLinkSet(a: Set<string>, b: Set<string>): boolean {
 	return true;
 }
 
-/** 500 字口径只算正文：扣掉 `@[[…]]` 交付物 token。 */
+/** 500 字口径只算可见正文：扣掉 HTML / Obsidian 注释与 `@[[…]]` 交付物 token。 */
 function effectiveLength(text: string): number {
-	let length = [...text].length;
-	for (const match of text.matchAll(/@\[\[[^\]]+\]\]/g)) {
+	const visible = text
+		.replace(HTML_COMMENT_PATTERN, '')
+		.replace(OBSIDIAN_COMMENT_PATTERN, '');
+	let length = [...visible].length;
+	for (const match of visible.matchAll(/@\[\[[^\]]+\]\]/g)) {
 		length -= [...(match[0] ?? '')].length;
 	}
 	return length;

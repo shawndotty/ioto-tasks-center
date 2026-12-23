@@ -26,8 +26,20 @@ export interface CommentScanState {
 	inHtmlComment: boolean;
 }
 
+export interface CommentRange {
+	start: number;
+	end: number;
+}
+
 export interface CommentScanResult {
+	/** 删除注释区间后的拼接文本（保留行内代码内的注释样文本） */
 	sanitized: string;
+	/** 与入参 line 严格等长：注释字符替换为空格，行内代码与正文逐字保留 */
+	masked: string;
+	/** 本行注释半开区间 [start, end)，含定界符与跨行片段 */
+	commentRanges: CommentRange[];
+	/** 本行成对行内代码半开区间 [start, end)（含首尾反引号） */
+	codeRanges: CommentRange[];
 	nextInObsidianComment: boolean;
 	nextInHtmlComment: boolean;
 }
@@ -38,80 +50,200 @@ const HEADING_PATTERN = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
 export const FENCE_PATTERN = /^\s*(`{3,}|~{3,})/;
 
 /**
- * 从一行里剥离 `%%…%%`（Obsidian 注释）与 `<!-- … -->`（HTML 注释）的内容，
- * 跨行状态由调用方通过 state / next* 维护。逻辑与旧 `data.ts` 内实现一致。
+ * 扫描一行里的 `%%…%%` 与 `<!-- … -->` 注释，跨行状态由 state / next* 维护。
+ * - 成对行内代码（按连续反引号个数配对、未闭合按字面量处理）内的同形文本不算注释；
+ * - `masked` 把注释字符替换为等长空格（供行内下标 1:1 对齐原文切片），`sanitized` 直接删注释。
  */
 export function stripCommentContentFromLine(
 	line: string,
 	state: CommentScanState,
 ): CommentScanResult {
-	let sanitized = '';
+	const maskedChars = line.split('');
+	const commentRanges: CommentRange[] = [];
+	const codeRanges: CommentRange[] = [];
 	let cursor = 0;
 	let nextInObsidianComment = state.inObsidianComment;
 	let nextInHtmlComment = state.inHtmlComment;
 
+	const addCommentRange = (start: number, end: number): void => {
+		if (end <= start) return;
+		const last = commentRanges[commentRanges.length - 1];
+		if (last && start <= last.end) {
+			last.end = Math.max(last.end, end);
+		} else {
+			commentRanges.push({ start, end });
+		}
+		for (let index = start; index < end; index += 1) {
+			maskedChars[index] = ' ';
+		}
+	};
+
 	while (cursor < line.length) {
 		if (nextInObsidianComment) {
-			const commentEnd = line.indexOf('%%', cursor);
-			if (commentEnd === -1) {
-				return {
-					sanitized,
-					nextInObsidianComment: true,
-					nextInHtmlComment,
-				};
+			const close = line.indexOf('%%', cursor);
+			if (close === -1) {
+				addCommentRange(cursor, line.length);
+				cursor = line.length;
+				break;
 			}
-			cursor = commentEnd + 2;
+			addCommentRange(cursor, close + 2);
+			cursor = close + 2;
 			nextInObsidianComment = false;
 			continue;
 		}
 
 		if (nextInHtmlComment) {
-			const commentEnd = line.indexOf('-->', cursor);
-			if (commentEnd === -1) {
-				return {
-					sanitized,
-					nextInObsidianComment,
-					nextInHtmlComment: true,
-				};
+			const close = line.indexOf('-->', cursor);
+			if (close === -1) {
+				addCommentRange(cursor, line.length);
+				cursor = line.length;
+				break;
 			}
-			cursor = commentEnd + 3;
+			addCommentRange(cursor, close + 3);
+			cursor = close + 3;
 			nextInHtmlComment = false;
 			continue;
 		}
 
-		const nextObsidianComment = line.indexOf('%%', cursor);
-		const nextHtmlComment = line.indexOf('<!--', cursor);
-		const hasObsidianComment = nextObsidianComment !== -1;
-		const hasHtmlComment = nextHtmlComment !== -1;
+		let nextSpecial = -1;
+		let specialKind: 'code' | 'obsidian' | 'html' | null = null;
+		const candidates: Array<[number, 'code' | 'obsidian' | 'html']> = [
+			[line.indexOf('`', cursor), 'code'],
+			[line.indexOf('%%', cursor), 'obsidian'],
+			[line.indexOf('<!--', cursor), 'html'],
+		];
+		for (const [index, kind] of candidates) {
+			if (index !== -1 && (nextSpecial === -1 || index < nextSpecial)) {
+				nextSpecial = index;
+				specialKind = kind;
+			}
+		}
 
-		if (!hasObsidianComment && !hasHtmlComment) {
-			sanitized += line.slice(cursor);
+		if (nextSpecial === -1 || specialKind === null) {
 			break;
 		}
 
-		const nextCommentStart =
-			hasObsidianComment && hasHtmlComment
-				? Math.min(nextObsidianComment, nextHtmlComment)
-				: hasObsidianComment
-					? nextObsidianComment
-					: nextHtmlComment;
-
-		sanitized += line.slice(cursor, nextCommentStart);
-		if (nextCommentStart === nextObsidianComment) {
-			cursor = nextCommentStart + 2;
-			nextInObsidianComment = true;
+		if (specialKind === 'code') {
+			let run = 1;
+			while (
+				nextSpecial + run < line.length &&
+				line.charAt(nextSpecial + run) === '`'
+			) {
+				run += 1;
+			}
+			let search = nextSpecial + run;
+			let close = -1;
+			while (search < line.length) {
+				if (line.charAt(search) === '`') {
+					let closeRun = 1;
+					while (
+						search + closeRun < line.length &&
+						line.charAt(search + closeRun) === '`'
+					) {
+						closeRun += 1;
+					}
+					if (closeRun === run) {
+						close = search;
+						break;
+					}
+					search += closeRun;
+				} else {
+					search += 1;
+				}
+			}
+			if (close >= 0) {
+				codeRanges.push({ start: nextSpecial, end: close + run });
+				cursor = close + run;
+			} else {
+				// 未闭合反引号按 CommonMark 字面量处理，不遮蔽后续注释
+				cursor = nextSpecial + run;
+			}
 			continue;
 		}
 
-		cursor = nextCommentStart + 4;
-		nextInHtmlComment = true;
+		if (specialKind === 'obsidian') {
+			const close = line.indexOf('%%', nextSpecial + 2);
+			if (close === -1) {
+				addCommentRange(nextSpecial, line.length);
+				nextInObsidianComment = true;
+				cursor = line.length;
+				break;
+			}
+			addCommentRange(nextSpecial, close + 2);
+			cursor = close + 2;
+			continue;
+		}
+
+		const closeHtml = line.indexOf('-->', nextSpecial + 4);
+		if (closeHtml === -1) {
+			addCommentRange(nextSpecial, line.length);
+			nextInHtmlComment = true;
+			cursor = line.length;
+			break;
+		}
+		addCommentRange(nextSpecial, closeHtml + 3);
+		cursor = closeHtml + 3;
 	}
+
+	let sanitized = '';
+	let sliceStart = 0;
+	for (const range of commentRanges) {
+		sanitized += line.slice(sliceStart, range.start);
+		sliceStart = range.end;
+	}
+	sanitized += line.slice(sliceStart);
 
 	return {
 		sanitized,
+		masked: maskedChars.join(''),
+		commentRanges,
+		codeRanges,
 		nextInObsidianComment,
 		nextInHtmlComment,
 	};
+}
+
+/**
+ * 多行文本的等长注释掩码：围栏行与围栏内部行原样保留、不更新注释状态；
+ * 其余行注释字符替换为空格（供搜索过滤等「只匹配可见正文」场景使用）。
+ */
+export function maskCommentsInText(text: string): string {
+	let inObsidianComment = false;
+	let inHtmlComment = false;
+	let fenceChar = '';
+	let fenceLength = 0;
+	const output: string[] = [];
+
+	for (const line of text.split('\n')) {
+		const raw = line.endsWith('\r') ? line.slice(0, -1) : line;
+		const fenceMatch = raw.match(FENCE_PATTERN);
+		if (fenceMatch) {
+			const marker = fenceMatch[1] ?? '';
+			const char = marker[0] ?? '';
+			if (!fenceChar) {
+				fenceChar = char;
+				fenceLength = marker.length;
+			} else if (char === fenceChar && marker.length >= fenceLength) {
+				fenceChar = '';
+				fenceLength = 0;
+			}
+			output.push(raw);
+			continue;
+		}
+		if (fenceChar) {
+			output.push(raw);
+			continue;
+		}
+		const scanned = stripCommentContentFromLine(raw, {
+			inObsidianComment,
+			inHtmlComment,
+		});
+		inObsidianComment = scanned.nextInObsidianComment;
+		inHtmlComment = scanned.nextInHtmlComment;
+		output.push(scanned.masked);
+	}
+
+	return output.join('\n');
 }
 
 /**
@@ -129,15 +261,8 @@ export function parseSections(content: string): NoteSection[] {
 
 	for (let index = 0; index < lines.length; index += 1) {
 		const originalLine = lines[index] ?? '';
-		const scanned = stripCommentContentFromLine(originalLine, {
-			inObsidianComment,
-			inHtmlComment,
-		});
-		inObsidianComment = scanned.nextInObsidianComment;
-		inHtmlComment = scanned.nextInHtmlComment;
-		const sanitized = scanned.sanitized;
 
-		if (index === 0 && sanitized.trim() === '---') {
+		if (index === 0 && originalLine.trim() === '---') {
 			frontmatterEndLine = findFrontmatterEndLine(lines);
 			if (frontmatterEndLine > index) {
 				index = frontmatterEndLine;
@@ -149,7 +274,8 @@ export function parseSections(content: string): NoteSection[] {
 			continue;
 		}
 
-		const fenceMatch = sanitized.match(FENCE_PATTERN);
+		// 围栏判定先于注释扫描：围栏 info string / 内部的 `%%` / `<!--` 不污染注释状态
+		const fenceMatch = originalLine.match(FENCE_PATTERN);
 		if (fenceMatch) {
 			const marker = fenceMatch[1] ?? '';
 			const char = marker[0] ?? '';
@@ -167,14 +293,28 @@ export function parseSections(content: string): NoteSection[] {
 			continue;
 		}
 
-		const headingMatch = sanitized.match(HEADING_PATTERN);
+		const scanned = stripCommentContentFromLine(originalLine, {
+			inObsidianComment,
+			inHtmlComment,
+		});
+		inObsidianComment = scanned.nextInObsidianComment;
+		inHtmlComment = scanned.nextInHtmlComment;
+
+		const headingMatch = scanned.masked.match(HEADING_PATTERN);
 		if (!headingMatch) {
 			continue;
 		}
 
+		// masked 与原文等长，用匹配长度切回 originalLine 以保留注释与代码原文
+		const prefixLen =
+			(originalLine.match(/^#{1,6}[ \t]+/)?.[0] ?? '').length;
+		const title = originalLine
+			.slice(prefixLen, prefixLen + (headingMatch[2]?.length ?? 0))
+			.trim();
+
 		headings.push({
 			level: (headingMatch[1] ?? '').length,
-			title: (headingMatch[2] ?? '').trim(),
+			title,
 			line: index,
 		});
 	}

@@ -13,6 +13,7 @@ import {
 	findMatchRanges,
 	tokenizeQuery,
 } from '../../tasks-center/search-highlight';
+import { maskCommentsInText } from '../../tasks-center/note-sections';
 
 /**
  * 把原始输入分词成词表（薄包装 `tokenizeQuery`，过滤与高亮共用同一分词实现）：
@@ -37,10 +38,15 @@ export function matchesTaskQuery(
 	tokens: readonly string[],
 ): boolean {
 	if (tokens.length === 0) return true;
+	// 只匹配可见正文：普通注释里的关键词不召回卡片（与 DOM 可见高亮口径一致）
+	const visibleTitle = maskCommentsInText(title);
+	const visibleContinuation = continuation
+		? maskCommentsInText(continuation)
+		: undefined;
 	return tokens.every((token) => {
-		if (findMatchRanges(title, token).length > 0) return true;
-		return continuation
-			? findMatchRanges(continuation, token).length > 0
+		if (findMatchRanges(visibleTitle, token).length > 0) return true;
+		return visibleContinuation
+			? findMatchRanges(visibleContinuation, token).length > 0
 			: false;
 	});
 }

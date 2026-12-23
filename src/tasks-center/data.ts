@@ -604,29 +604,30 @@ function collectChecklistEntries(content: string): ParsedChecklistEntry[] {
 		inObsidianComment = line.nextInObsidianComment;
 		inHtmlComment = line.nextInHtmlComment;
 
-		if (line.sanitized.trim().length === 0) {
+		const maskedLine = line.masked;
+		if (maskedLine.trim().length === 0) {
 			continue;
 		}
 
-		const match = line.sanitized.match(TASK_LINE_PATTERN);
+		const match = maskedLine.match(TASK_LINE_PATTERN);
 		if (!match) {
 			continue;
 		}
 
-		const rawTaskContent = match[2] ?? '';
-		if (!hasEffectiveTaskContent(rawTaskContent)) {
+		const bodyStart =
+			(match[0]?.length ?? 0) - (match[2]?.length ?? 0);
+		const rawTaskContent = originalLine.slice(bodyStart);
+		if (!hasEffectiveTaskContent(match[2] ?? '')) {
 			continue;
 		}
 
-		const trimmedText = rawTaskContent.trim();
+		// 弹窗纯文本预览折叠注释为空格；选中偏移在 originalLine 坐标系下精确计算
+		const trimmedText = (match[2] ?? '').trim().replace(/ {2,}/g, ' ');
 		const leadingWhitespaceLength =
 			rawTaskContent.length - rawTaskContent.trimStart().length;
 		const trailingWhitespaceLength =
 			rawTaskContent.length - rawTaskContent.trimEnd().length;
-		const rawSelectionStart =
-			originalLine.length -
-			rawTaskContent.length +
-			leadingWhitespaceLength;
+		const rawSelectionStart = bodyStart + leadingWhitespaceLength;
 		const rawSelectionEnd = originalLine.length - trailingWhitespaceLength;
 
 		entries.push({

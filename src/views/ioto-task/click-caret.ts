@@ -383,10 +383,14 @@ function stripBlockPrefix(
 	if (source.startsWith('[!', p)) {
 		return null;
 	}
-	// HTML 块 / 内联标签
+	// HTML 块 / 内联标签（闭合 HTML 注释交由 scanInlineRange 精确跳过，不在此整段回退）
 	if (first === '<') {
 		const next = source.charAt(p + 1);
-		if (next !== '' && /[A-Za-z/!]/.test(next)) {
+		if (
+			next !== '' &&
+			/[A-Za-z/!]/.test(next) &&
+			!source.startsWith('<!--', p)
+		) {
 			return null;
 		}
 	}
@@ -615,6 +619,18 @@ function scanInlineRange(
 			break;
 		}
 		if (ch === '<') {
+			// 闭合 HTML 注释在渲染中整体不可见：整段标 hidden 并跳过（行内代码已在前分支跳过）
+			if (source.startsWith('<!--', start + i)) {
+				const close = source.indexOf('-->', start + i + 4);
+				if (close >= 0 && close + 3 <= end) {
+					const closeIdx = close - start;
+					for (let k = i; k <= closeIdx + 2; k += 1) {
+						hidden[k] = true;
+					}
+					i = closeIdx + 3;
+					continue;
+				}
+			}
 			const next = at(i + 1);
 			if (next !== '' && /[A-Za-z/!]/.test(next)) {
 				complexAt = i;
@@ -1088,6 +1104,16 @@ function countVisibleCharsInLine(
 			}
 			count += 2;
 			i += 2;
+			continue;
+		}
+		if (ch === '<' && source.startsWith('<!--', i)) {
+			const close = source.indexOf('-->', i + 4);
+			if (close >= 0 && close + 2 < end) {
+				i = close + 3;
+				continue;
+			}
+			count += 4;
+			i += 4;
 			continue;
 		}
 		if (ch === '`') {

@@ -25,12 +25,14 @@ export { splitDisplayText } from './note-controls';
 
 export type {
 	NoteSection,
+	CommentRange,
 	CommentScanState,
 	CommentScanResult,
 } from './note-sections';
 export {
 	FENCE_PATTERN,
 	stripCommentContentFromLine,
+	maskCommentsInText,
 	parseSections,
 	findSectionByTitle,
 	findSectionAtLine,

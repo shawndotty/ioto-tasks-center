@@ -94,7 +94,11 @@ async function executePolish(
 	}
 
 	const body = parts.body;
-	const proseOnly = body.replace(/@\[\[[^\]]+\]\]/g, '').trim();
+	const proseOnly = body
+		.replace(/@\[\[[^\]]+\]\]/g, '')
+		.replace(/<!--[\s\S]*?-->/g, '')
+		.replace(/%%[\s\S]*?%%/g, '')
+		.trim();
 	if (proseOnly === '') {
 		new Notice(t('polish.description.errNoDescription'));
 		return;
