@@ -2074,6 +2074,10 @@ button:not(.clickable-icon).ioto-tasks-center__status-checklist-popover-item {
 
 .ioto-tasks-center__custom-filter-add-row {
 	margin-top: 10px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
 }
 
 .ioto-tasks-center__custom-filter-preview {
@@ -2086,6 +2090,56 @@ button:not(.clickable-icon).ioto-tasks-center__status-checklist-popover-item {
 	margin-top: 8px;
 	color: var(--text-error);
 	font-size: var(--font-ui-small);
+}
+
+.ioto-tasks-center__custom-filter-group {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 8px 8px 8px 12px;
+	margin-top: 4px;
+	border: 1px solid var(--background-modifier-border);
+	border-left: 3px solid var(--interactive-accent);
+	border-radius: var(--radius-s);
+	background: var(--background-primary-alt);
+}
+
+.ioto-tasks-center__custom-filter-group-header,
+.ioto-tasks-center__custom-filter-group-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.ioto-tasks-center__custom-filter-group-header > select,
+.ioto-tasks-center__custom-filter-group-header .dropdown {
+	flex: 1 1 160px;
+	min-width: 0;
+}
+
+.ioto-tasks-center__custom-filter-group-label {
+	flex: 0 0 auto;
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+
+.ioto-tasks-center__custom-filter-group-body {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.ioto-tasks-center__custom-filter-group-actions .el-button,
+.ioto-tasks-center__custom-filter-add-row button {
+	margin-left: 0;
+}
+
+@media (max-width: 640px) {
+	.ioto-tasks-center__custom-filter-group {
+		padding-left: 8px;
+		margin-left: 0;
+	}
 }
 
 /* 移动任务笔记确认窗：出链勾选区。

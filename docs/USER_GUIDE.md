@@ -132,7 +132,10 @@ Version `2.1.1` focuses on task-list workflow improvements:
     - **Starred**: whether the task is starred (core), equals yes / no.
     - **Custom property**: frontmatter key matched case-sensitively; supports all 6 operators including **exists and is not empty** / **does not exist or is empty**. Array values match if **any element** matches; keys are suggested via autocomplete.
   - Negation semantics: **does not contain** / **does not equal** require the value to exist — tasks missing that property do **not** appear. Use **does not exist or is empty** to find unfilled properties.
-  - Conditions combine with **all (AND)** or **any (OR)** (no nested groups). Deleting, hiding or renaming a tab keeps other open Tasks Center panes in sync and falls back the active tab to the first visible tab.
+  - Conditions combine with **all (AND)** or **any (OR)**. Click **Add condition group** to create a nested group with its own **all (AND) / any (OR)** dropdown (its dropdown only controls that group), e.g. unfinished **AND** (**Project contains IOTO** OR **starred**).
+  - Up to **3 levels of condition groups** (counting the root group): at level 3 the group's **Add condition group** button is disabled with a tooltip. Each group keeps at least 1 item (a lone leaf's delete button is disabled); to remove a subgroup, use **Remove group** in its header when the parent group has other items.
+  - There is no group-level NOT: for negation use **does not equal** / **does not contain** / **does not exist or is empty** on leaves. **Settings** shows a bracketed summary under each tab (single-item groups are shown inline without brackets); long summaries truncate with `…` and show the full text on hover. Existing flat tabs work unchanged with no migration.
+  - Deleting, hiding or renaming a tab keeps other open Tasks Center panes in sync and falls back the active tab to the first visible tab.
   - Three ready-to-use recipes:
     1. **Title contains X AND task status not equals completed** — finds unfinished tasks with X in the file name.
     2. **Match any**: **body text contains Y** OR **custom property Z exists and is not empty** — finds notes mentioning Y in the body or carrying property Z.

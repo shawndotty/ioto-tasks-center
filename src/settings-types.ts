@@ -141,11 +141,22 @@ export interface CustomTaskFilterCondition {
 	caseSensitive?: boolean;
 }
 
+export interface CustomTaskFilterConditionGroup {
+	id: string;
+	kind: 'group';
+	matchMode: CustomFilterMatchMode;
+	conditions: CustomTaskFilterFilterItem[];
+}
+
+export type CustomTaskFilterFilterItem =
+	| CustomTaskFilterCondition
+	| CustomTaskFilterConditionGroup;
+
 export interface CustomTaskFilterTabConfig {
 	id: string;
 	label: string;
 	matchMode: CustomFilterMatchMode;
-	conditions: CustomTaskFilterCondition[];
+	conditions: CustomTaskFilterFilterItem[];
 }
 
 export interface IOTOTasksCenterSettings {

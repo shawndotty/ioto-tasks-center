@@ -1,9 +1,13 @@
-import { t, type TranslationKey } from '../../lang/helpter';
+import { getCurrentLang, t, type TranslationKey } from '../../lang/helpter';
 import type {
 	CustomFilterFieldType,
+	CustomFilterMatchMode,
 	CustomFilterOperator,
+	CustomTaskFilterCondition,
+	CustomTaskFilterFilterItem,
 	CustomTaskFilterTabConfig,
 } from '../../settings-types';
+import { isCustomFilterGroup } from '../../views/task-custom-filter';
 
 const FIELD_LABEL_KEYS: Record<CustomFilterFieldType, TranslationKey> = {
 	title: 'modal.taskCustomFilter.fieldTitle',
@@ -42,44 +46,77 @@ export function getCustomFilterOperatorLabel(
 	return t(OPERATOR_LABEL_KEYS[operator] ?? OPERATOR_LABEL_KEYS.contains);
 }
 
-export function getCustomTaskFilterSummary(
-	config: CustomTaskFilterTabConfig,
-): string {
-	const parts = config.conditions.map((condition) => {
-		const fieldLabel =
-			condition.fieldType === 'property' && condition.propertyKey
-				? condition.propertyKey
-				: getCustomFilterFieldLabel(condition.fieldType);
-		const operatorLabel = getCustomFilterOperatorLabel(condition.operator);
-		if (
-			condition.operator === 'exists' ||
-			condition.operator === 'notExists'
-		) {
-			return t('settings.taskFilterTabs.custom.summary.itemNoValue', [
-				fieldLabel,
-				operatorLabel,
-			]);
-		}
-		let displayValue = condition.value;
-		if (condition.fieldType === 'status' && STATUS_LABEL_KEYS[condition.value]) {
-			displayValue = t(STATUS_LABEL_KEYS[condition.value] as TranslationKey);
-		} else if (condition.fieldType === 'starred') {
-			displayValue =
-				condition.value === 'true'
-					? t('modal.taskCustomFilter.starredYes')
-					: t('modal.taskCustomFilter.starredNo');
-		}
-		return t('settings.taskFilterTabs.custom.summary.item', [
+function formatLeafSummary(condition: CustomTaskFilterCondition): string {
+	const fieldLabel =
+		condition.fieldType === 'property' && condition.propertyKey
+			? condition.propertyKey
+			: getCustomFilterFieldLabel(condition.fieldType);
+	const operatorLabel = getCustomFilterOperatorLabel(condition.operator);
+	if (condition.operator === 'exists' || condition.operator === 'notExists') {
+		return t('settings.taskFilterTabs.custom.summary.itemNoValue', [
 			fieldLabel,
 			operatorLabel,
-			displayValue,
 		]);
-	});
+	}
+	let displayValue = condition.value;
+	if (condition.fieldType === 'status' && STATUS_LABEL_KEYS[condition.value]) {
+		displayValue = t(STATUS_LABEL_KEYS[condition.value] as TranslationKey);
+	} else if (condition.fieldType === 'starred') {
+		displayValue =
+			condition.value === 'true'
+				? t('modal.taskCustomFilter.starredYes')
+				: t('modal.taskCustomFilter.starredNo');
+	}
+	return t('settings.taskFilterTabs.custom.summary.item', [
+		fieldLabel,
+		operatorLabel,
+		displayValue,
+	]);
+}
 
+function formatGroupSummary(
+	items: readonly CustomTaskFilterFilterItem[],
+	matchMode: CustomFilterMatchMode,
+): string {
+	const parts = items
+		.map(formatItemSummary)
+		.filter((part) => part.length > 0);
+	if (parts.length === 0) {
+		return '';
+	}
 	const separator = t(
-		config.matchMode === 'any'
+		matchMode === 'any'
 			? 'settings.taskFilterTabs.custom.summary.joinAny'
 			: 'settings.taskFilterTabs.custom.summary.joinAll',
 	);
 	return parts.join(separator);
+}
+
+function formatItemSummary(item: CustomTaskFilterFilterItem): string {
+	if (!isCustomFilterGroup(item)) {
+		return formatLeafSummary(item);
+	}
+	if (item.conditions.length === 0) {
+		return '';
+	}
+	const inner = formatGroupSummary(item.conditions, item.matchMode);
+	if (!inner || item.conditions.length === 1) {
+		return inner;
+	}
+	return getCurrentLang().startsWith('zh') ? `（${inner}）` : `(${inner})`;
+}
+
+export function getCustomTaskFilterSummary(
+	config: CustomTaskFilterTabConfig,
+): string {
+	return formatGroupSummary(config.conditions, config.matchMode);
+}
+
+export function truncateCustomFilterSummary(
+	summary: string,
+	maxLength = 120,
+): string {
+	return summary.length > maxLength
+		? `${summary.slice(0, maxLength)}…`
+		: summary;
 }

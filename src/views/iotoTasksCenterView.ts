@@ -67,6 +67,7 @@ import {
 	type TaskFilterTab,
 } from './task-filter-tabs';
 import * as SearchController from './tasks-center/search-controller';
+import { hasCustomFilterPropertyCondition } from './task-custom-filter';
 import {
 	refreshFromVaultChange,
 	loadProjects,
@@ -506,9 +507,7 @@ export class IOTOTasksCenterView extends ItemView {
 
 				if (
 					this.getCustomTaskFilterTabs().some((config) =>
-						config.conditions.some(
-							(condition) => condition.fieldType === 'property',
-						),
+						hasCustomFilterPropertyCondition(config.conditions),
 					)
 				) {
 					this.taskFilterCountsCache = null;

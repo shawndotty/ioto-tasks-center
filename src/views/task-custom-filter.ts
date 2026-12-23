@@ -1,51 +1,28 @@
 import type {
-	CustomFilterFieldType,
+	CustomFilterMatchMode,
 	CustomFilterOperator,
 	CustomTaskFilterCondition,
+	CustomTaskFilterFilterItem,
 	CustomTaskFilterTabConfig,
 } from '../settings-types';
 import type { TaskFileEntry } from '../tasks-center/types';
+import {
+	isCustomFilterGroup,
+	isRecord,
+	normalizeFilterItems,
+} from './task-custom-filter-normalize';
+
+export {
+	getAllowedCustomFilterOperators,
+	hasCustomFilterPropertyCondition,
+	isCustomFilterGroup,
+} from './task-custom-filter-normalize';
 
 export const CUSTOM_TASK_FILTER_ID_PREFIX = 'custom:';
 export const CUSTOM_TASK_FILTER_LABEL_MAX_LENGTH = 20;
 
 export type CustomTaskFilterTabId = `custom:${string}`;
 
-const STRING_OPERATORS: readonly CustomFilterOperator[] = [
-	'contains',
-	'notContains',
-	'equals',
-	'notEquals',
-];
-
-const PROPERTY_OPERATORS: readonly CustomFilterOperator[] = [
-	...STRING_OPERATORS,
-	'exists',
-	'notExists',
-];
-
-const ALLOWED_OPERATORS: Record<
-	CustomFilterFieldType,
-	readonly CustomFilterOperator[]
-> = {
-	title: STRING_OPERATORS,
-	content: ['contains', 'notContains'],
-	status: ['equals', 'notEquals'],
-	priority: ['equals', 'notEquals'],
-	starred: ['equals'],
-	property: PROPERTY_OPERATORS,
-};
-
-const FIELD_TYPES = new Set<CustomFilterFieldType>([
-	'title',
-	'content',
-	'status',
-	'priority',
-	'starred',
-	'property',
-]);
-
-const STATUS_VALUES = new Set(['todo', 'in-progress', 'completed', 'empty']);
 const FRONTMATTER_BLOCK_PATTERN = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
 const bodyTextCache = new WeakMap<TaskFileEntry, string>();
 
@@ -53,11 +30,6 @@ type ConditionEvaluator = (
 	task: TaskFileEntry,
 	props?: Record<string, unknown>,
 ) => boolean;
-
-interface CompiledCondition {
-	condition: CustomTaskFilterCondition;
-	evaluate: ConditionEvaluator;
-}
 
 export function isCustomTaskFilterTabId(
 	value: unknown,
@@ -84,98 +56,6 @@ export function createCustomTaskFilterId(): string {
 	return `${CUSTOM_TASK_FILTER_ID_PREFIX}${uuid}`;
 }
 
-export function getAllowedCustomFilterOperators(
-	fieldType: CustomFilterFieldType,
-): readonly CustomFilterOperator[] {
-	return ALLOWED_OPERATORS[fieldType] ?? STRING_OPERATORS;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isNoValueOperator(operator: CustomFilterOperator): boolean {
-	return operator === 'exists' || operator === 'notExists';
-}
-
-function normalizeCondition(
-	raw: unknown,
-	tabId: string,
-	index: number,
-): CustomTaskFilterCondition | null {
-	if (!isRecord(raw)) {
-		return null;
-	}
-
-	const fieldType = raw.fieldType;
-	if (typeof fieldType !== 'string' || !FIELD_TYPES.has(fieldType as CustomFilterFieldType)) {
-		return null;
-	}
-	const typedField = fieldType as CustomFilterFieldType;
-	const operator = raw.operator;
-	if (
-		typeof operator !== 'string' ||
-		!getAllowedCustomFilterOperators(typedField).includes(
-			operator as CustomFilterOperator,
-		)
-	) {
-		return null;
-	}
-	const typedOperator = operator as CustomFilterOperator;
-
-	let propertyKey: string | undefined;
-	if (typedField === 'property') {
-		if (typeof raw.propertyKey !== 'string' || !raw.propertyKey.trim()) {
-			return null;
-		}
-		propertyKey = raw.propertyKey.trim();
-	}
-
-	let value = '';
-	if (!isNoValueOperator(typedOperator)) {
-		const rawValue = raw.value;
-		if (
-			typeof rawValue !== 'string' &&
-			typeof rawValue !== 'number' &&
-			typeof rawValue !== 'boolean'
-		) {
-			return null;
-		}
-		value = String(rawValue).trim();
-		if (!value) {
-			return null;
-		}
-		if (typedField === 'status' && !STATUS_VALUES.has(value)) {
-			return null;
-		}
-		if (typedField === 'starred') {
-			const normalizedStarred = value.toLowerCase();
-			if (normalizedStarred !== 'true' && normalizedStarred !== 'false') {
-				return null;
-			}
-			value = normalizedStarred;
-		}
-		if (
-			typedField === 'priority' &&
-			!Number.isFinite(Number(value))
-		) {
-			return null;
-		}
-	}
-
-	return {
-		id:
-			typeof raw.id === 'string' && raw.id.trim()
-				? raw.id
-				: `${tabId}:${index}`,
-		fieldType: typedField,
-		...(propertyKey !== undefined ? { propertyKey } : {}),
-		operator: typedOperator,
-		value,
-		caseSensitive: raw.caseSensitive === true,
-	};
-}
-
 export function normalizeCustomTaskFilterTabs(
 	value: unknown,
 ): CustomTaskFilterTabConfig[] {
@@ -197,18 +77,7 @@ export function normalizeCustomTaskFilterTabs(
 		if (!label) {
 			continue;
 		}
-		const rawConditions = Array.isArray(raw.conditions) ? raw.conditions : [];
-		const conditions: CustomTaskFilterCondition[] = [];
-		for (let index = 0; index < rawConditions.length; index += 1) {
-			const condition = normalizeCondition(
-				rawConditions[index],
-				id,
-				index,
-			);
-			if (condition) {
-				conditions.push(condition);
-			}
-		}
+		const conditions = normalizeFilterItems(raw.conditions, id, 1);
 		if (conditions.length === 0) {
 			continue;
 		}
@@ -395,23 +264,29 @@ function evaluateCondition(
 	);
 }
 
+function compileItems(
+	items: readonly CustomTaskFilterFilterItem[],
+	matchMode: CustomFilterMatchMode,
+): ConditionEvaluator {
+	if (items.length === 0) {
+		return () => false;
+	}
+	const evaluators: ConditionEvaluator[] = items.map((item) =>
+		isCustomFilterGroup(item)
+			? compileItems(item.conditions, item.matchMode)
+			: (task, props) => evaluateCondition(item, task, props),
+	);
+	const isAny = matchMode === 'any';
+	return (task, props) =>
+		isAny
+			? evaluators.some((evaluate) => evaluate(task, props))
+			: evaluators.every((evaluate) => evaluate(task, props));
+}
+
 export function compileCustomTaskFilter(
 	config: CustomTaskFilterTabConfig,
 ): (task: TaskFileEntry, props?: Record<string, unknown>) => boolean {
-	const compiled: CompiledCondition[] = config.conditions.map((condition) => ({
-		condition,
-		evaluate: (task, props) => evaluateCondition(condition, task, props),
-	}));
-	const isAny = config.matchMode === 'any';
-
-	return (task, props) => {
-		if (compiled.length === 0) {
-			return false;
-		}
-		return isAny
-			? compiled.some((item) => item.evaluate(task, props))
-			: compiled.every((item) => item.evaluate(task, props));
-	};
+	return compileItems(config.conditions, config.matchMode);
 }
 
 export function matchesCustomTaskFilter(

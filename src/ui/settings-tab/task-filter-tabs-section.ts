@@ -15,7 +15,10 @@ import type { CustomTaskFilterTabConfig } from '../../settings-types';
 import type IOTOTasksCenter from '../../main';
 import { ConfirmModal } from '../confirmModal';
 import { openCustomTaskFilterModal } from '../open-custom-task-filter-modal';
-import { getCustomTaskFilterSummary } from './custom-filter-summary';
+import {
+	getCustomTaskFilterSummary,
+	truncateCustomFilterSummary,
+} from './custom-filter-summary';
 
 function setupIconExtraButton(
 	button: ExtraButtonComponent,
@@ -121,9 +124,11 @@ export function renderTaskFilterTabsSection(
 		}
 
 		customTabs.forEach((config, index) => {
+			const fullSummary = getCustomTaskFilterSummary(config);
 			const setting = new Setting(bodyEl)
 				.setName(config.label)
-				.setDesc(getCustomTaskFilterSummary(config));
+				.setDesc(truncateCustomFilterSummary(fullSummary));
+			setting.descEl.title = fullSummary;
 
 			setting.addToggle((toggle) => {
 				toggle

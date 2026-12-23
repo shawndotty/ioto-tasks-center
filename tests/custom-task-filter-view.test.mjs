@@ -164,6 +164,58 @@ test('getTaskFilterCounts 缓存 key 纳入自定义配置序列化，改条件�
 	assert.equal(third['custom:abc'], 1);
 });
 
+test('嵌套第 2 层子组里的数组属性条件通过递归 needsProps 走 props 且角标计数一致', () => {
+	const config = {
+		id: 'custom:nested-prop',
+		label: '嵌套属性筛选',
+		matchMode: 'all',
+		conditions: [
+			{ id: 't1', fieldType: 'title', operator: 'contains', value: '任务' },
+			{
+				id: 'g1',
+				kind: 'group',
+				matchMode: 'any',
+				conditions: [
+					{ id: 'p1', fieldType: 'property', propertyKey: 'Project', operator: 'contains', value: 'IOTO' },
+					{
+						id: 'g2',
+						kind: 'group',
+						matchMode: 'all',
+						conditions: [
+							{ id: 'p2', fieldType: 'property', propertyKey: 'tags', operator: 'contains', value: '归档' },
+						],
+					},
+				],
+			},
+		],
+	};
+	const frontmatterByTitle = {
+		'任务A': { Project: ['IOTO'], tags: ['工作'] },
+		'任务B': { Project: ['Other'], tags: ['归档'] },
+		'任务C': { Project: ['Other'], tags: ['工作'] },
+		'其他': { Project: ['IOTO'], tags: [] },
+	};
+	const tasks = Object.keys(frontmatterByTitle).map((title) =>
+		createTask(title, { propertyValues: { Project: 'scalar-wrong' } }),
+	);
+	let propsCalls = 0;
+	const view = createFakeView({
+		tasks,
+		activeTaskFilterTab: 'custom:nested-prop',
+		taskSearchQuery: '',
+		getCustomTaskFilterTabs: () => [config],
+		getCustomTaskFilterProps: (task) => {
+			propsCalls += 1;
+			return frontmatterByTitle[task.title] ?? {};
+		},
+	});
+	const matched = getTasksForActiveTab(view);
+	assert.deepEqual(matched.map((t) => t.title).sort(), ['任务A', '任务B']);
+	assert.ok(propsCalls >= tasks.length, '深层含 property 条件时应走 getCustomTaskFilterProps');
+	const counts = getTaskFilterCounts(view);
+	assert.equal(counts['custom:nested-prop'], matched.length);
+});
+
 test('updateTaskTabCounts 不被内置守卫拦截，更新自定义按钮角标', () => {
 	const customCountEl = {
 		text: '0',

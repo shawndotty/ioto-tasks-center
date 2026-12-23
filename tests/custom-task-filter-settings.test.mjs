@@ -144,3 +144,114 @@ test('getCustomTaskFilterSummary：AND/OR、exists 不拼值、多条件顺序�
 	assert.ok(orSummary.includes(' 或 '));
 	assert.ok(!orSummary.includes(' 且 '));
 });
+
+test('getCustomTaskFilterSummary：嵌套子组括号、单子项展开、多层嵌套与英文半角括号', async () => {
+	globalThis.window = {
+		localStorage: { getItem: () => 'zh-cn' },
+	};
+	const { getCustomTaskFilterSummary, truncateCustomFilterSummary } = await jiti.import(
+		'../src/ui/settings-tab/custom-filter-summary.ts',
+	);
+
+	const rootAll = getCustomTaskFilterSummary({
+		id: 'custom:n1',
+		label: '嵌套',
+		matchMode: 'all',
+		conditions: [
+			{ id: '1', fieldType: 'status', operator: 'notEquals', value: 'completed' },
+			{
+				id: 'g1',
+				kind: 'group',
+				matchMode: 'any',
+				conditions: [
+					{ id: '2', fieldType: 'property', propertyKey: 'Project', operator: 'contains', value: 'IOTO' },
+					{ id: '3', fieldType: 'starred', operator: 'equals', value: 'true' },
+				],
+			},
+		],
+	});
+	assert.ok(rootAll.includes(' 且 '));
+	assert.ok(rootAll.includes('（'));
+	assert.ok(rootAll.includes('）'));
+	assert.ok(rootAll.includes(' 或 '));
+	assert.ok(rootAll.indexOf(' 且 ') < rootAll.indexOf('（'));
+	assert.ok(rootAll.indexOf('（') < rootAll.indexOf(' 或 '));
+
+	const singleChild = getCustomTaskFilterSummary({
+		id: 'custom:n2',
+		label: '单子项',
+		matchMode: 'all',
+		conditions: [
+			{ id: '1', fieldType: 'status', operator: 'equals', value: 'todo' },
+			{
+				id: 'g1',
+				kind: 'group',
+				matchMode: 'any',
+				conditions: [{ id: '2', fieldType: 'title', operator: 'contains', value: 'Only' }],
+			},
+		],
+	});
+	assert.ok(!singleChild.includes('（'));
+	assert.ok(!singleChild.includes('）'));
+
+	const deep = getCustomTaskFilterSummary({
+		id: 'custom:n3',
+		label: '深嵌套',
+		matchMode: 'all',
+		conditions: [
+			{
+				id: 'g1',
+				kind: 'group',
+				matchMode: 'any',
+				conditions: [
+					{ id: '1', fieldType: 'title', operator: 'contains', value: 'A' },
+					{
+						id: 'g2',
+						kind: 'group',
+						matchMode: 'all',
+						conditions: [
+							{ id: '2', fieldType: 'title', operator: 'contains', value: 'B' },
+							{ id: '3', fieldType: 'title', operator: 'contains', value: 'C' },
+						],
+					},
+				],
+			},
+			{ id: '4', fieldType: 'title', operator: 'contains', value: 'D' },
+		],
+	});
+	assert.ok(deep.includes('）） 且 '));
+	const openCount = (deep.match(/（/g) ?? []).length;
+	const closeCount = (deep.match(/）/g) ?? []).length;
+	assert.equal(openCount, closeCount);
+	assert.equal(openCount, 2);
+
+	globalThis.window = {
+		localStorage: { getItem: () => 'en' },
+	};
+	const enSummary = getCustomTaskFilterSummary({
+		id: 'custom:n4',
+		label: 'EN',
+		matchMode: 'all',
+		conditions: [
+			{ id: '1', fieldType: 'title', operator: 'contains', value: 'Alpha' },
+			{
+				id: 'g1',
+				kind: 'group',
+				matchMode: 'any',
+				conditions: [
+					{ id: '2', fieldType: 'title', operator: 'contains', value: 'B' },
+					{ id: '3', fieldType: 'title', operator: 'contains', value: 'C' },
+				],
+			},
+		],
+	});
+	assert.ok(enSummary.includes('(') && enSummary.includes(')'));
+	assert.ok(enSummary.includes(' AND ') && enSummary.includes(' OR '));
+
+	const shortText = '短摘要';
+	assert.equal(truncateCustomFilterSummary(shortText), shortText);
+	const longText = 'a'.repeat(200);
+	const truncated = truncateCustomFilterSummary(longText);
+	assert.equal(truncated.length, 121);
+	assert.ok(truncated.endsWith('…'));
+});

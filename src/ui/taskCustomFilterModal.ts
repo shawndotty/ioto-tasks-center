@@ -1,30 +1,20 @@
-import {
-	ButtonComponent,
-	DropdownComponent,
-	ExtraButtonComponent,
-	Modal,
-	Notice,
-	Setting,
-	TextComponent,
-	ToggleComponent,
-} from 'obsidian';
+import { ButtonComponent, Modal, Notice, Setting } from 'obsidian';
 
-import { t, type TranslationKey } from '../lang/helpter';
-import type {
-	CustomFilterFieldType,
-	CustomFilterOperator,
-	CustomTaskFilterCondition,
-	CustomTaskFilterTabConfig,
-} from '../settings-types';
+import { t } from '../lang/helpter';
+import type { CustomTaskFilterTabConfig } from '../settings-types';
 import {
 	createCustomTaskFilterId,
-	getAllowedCustomFilterOperators,
 	normalizeCustomTaskFilterTabs,
 } from '../views/task-custom-filter';
 import {
-	getCustomFilterFieldLabel,
-	getCustomFilterOperatorLabel,
-} from './settings-tab/custom-filter-summary';
+	validateCustomFilterItems,
+	type CustomFilterDraftValidationError,
+} from '../views/task-custom-filter-normalize';
+import {
+	renderCustomFilterAddBar,
+	renderCustomFilterItems,
+	type CustomFilterGroupEditorContext,
+} from './custom-filter-group-editor';
 
 export interface TaskCustomFilterModalOptions {
 	initialConfig?: CustomTaskFilterTabConfig;
@@ -35,59 +25,15 @@ export interface TaskCustomFilterModalOptions {
 	onSave: (config: CustomTaskFilterTabConfig) => Promise<void>;
 }
 
-const FIELD_TYPES: CustomFilterFieldType[] = [
-	'title',
-	'content',
-	'status',
-	'priority',
-	'starred',
-	'property',
-];
-
-const STATUS_OPTIONS: Array<{ value: string; labelKey: TranslationKey }> = [
-	{ value: 'todo', labelKey: 'modal.taskCustomFilter.status.todo' },
-	{ value: 'in-progress', labelKey: 'modal.taskCustomFilter.status.inProgress' },
-	{ value: 'completed', labelKey: 'modal.taskCustomFilter.status.completed' },
-	{ value: 'empty', labelKey: 'modal.taskCustomFilter.status.empty' },
-];
-
-const NO_VALUE_OPERATORS: ReadonlySet<CustomFilterOperator> = new Set([
-	'exists',
-	'notExists',
-]);
-
-const CASE_SENSITIVE_FIELDS: ReadonlySet<CustomFilterFieldType> = new Set([
-	'title',
-	'content',
-	'property',
-]);
-
 let modalInstanceCounter = 0;
-
-function createRowIdFactory(): () => string {
-	let counter = 0;
-	return () => {
-		counter += 1;
-		return `row-${counter}`;
-	};
-}
-
-function defaultValueForField(fieldType: CustomFilterFieldType): string {
-	if (fieldType === 'status') {
-		return 'todo';
-	}
-	if (fieldType === 'starred') {
-		return 'true';
-	}
-	return '';
-}
 
 export class TaskCustomFilterModal extends Modal {
 	private readonly options: TaskCustomFilterModalOptions;
 	private readonly draft: CustomTaskFilterTabConfig;
-	private readonly nextRowId = createRowIdFactory();
 	private readonly datalistId: string;
+	private idCounter = 1;
 	private conditionsEl: HTMLElement | null = null;
+	private addRowEl: HTMLElement | null = null;
 	private previewEl: HTMLElement | null = null;
 	private errorEl: HTMLElement | null = null;
 	private isSubmitting = false;
@@ -100,6 +46,7 @@ export class TaskCustomFilterModal extends Modal {
 			this.draft = JSON.parse(
 				JSON.stringify(options.initialConfig),
 			) as CustomTaskFilterTabConfig;
+			this.idCounter = this.findInitialIdCounter();
 		} else {
 			this.draft = {
 				id: createCustomTaskFilterId(),
@@ -114,7 +61,6 @@ export class TaskCustomFilterModal extends Modal {
 					},
 				],
 			};
-			this.nextRowId();
 		}
 	}
 
@@ -181,23 +127,10 @@ export class TaskCustomFilterModal extends Modal {
 		this.conditionsEl = this.contentEl.createDiv({
 			cls: 'ioto-tasks-center__custom-filter-conditions',
 		});
-		this.renderConditions();
-
-		const addRowEl = this.contentEl.createDiv({
+		this.addRowEl = this.contentEl.createDiv({
 			cls: 'ioto-tasks-center__custom-filter-add-row',
 		});
-		new ButtonComponent(addRowEl)
-			.setButtonText(t('modal.taskCustomFilter.addCondition'))
-			.onClick(() => {
-				this.draft.conditions.push({
-					id: this.nextRowId(),
-					fieldType: 'title',
-					operator: 'contains',
-					value: '',
-					caseSensitive: false,
-				});
-				this.renderConditions();
-			});
+		this.renderConditions();
 
 		this.previewEl = this.contentEl.createDiv({
 			cls: 'ioto-tasks-center__custom-filter-preview',
@@ -227,163 +160,46 @@ export class TaskCustomFilterModal extends Modal {
 		this.contentEl.empty();
 	}
 
+	private findInitialIdCounter(): number {
+		let max = 1;
+		const visit = (items: CustomTaskFilterTabConfig['conditions']): void => {
+			for (const item of items) {
+				const match = /^(?:row|group)-(\d+)$/.exec(item.id);
+				if (match) {
+					max = Math.max(max, Number(match[1]));
+				}
+				if ('conditions' in item && Array.isArray(item.conditions)) {
+					visit(item.conditions);
+				}
+			}
+		};
+		visit(this.draft.conditions);
+		return max;
+	}
+
+	private getGroupEditorContext(): CustomFilterGroupEditorContext {
+		return {
+			datalistId: this.datalistId,
+			nextItemId: (kind) =>
+				kind === 'group'
+					? `group-${++this.idCounter}`
+					: `row-${++this.idCounter}`,
+			onStructureChanged: () => this.renderConditions(),
+			onPreviewChanged: () => this.refreshPreview(),
+		};
+	}
+
 	private renderConditions(): void {
 		const container = this.conditionsEl;
 		if (!container) {
 			return;
 		}
-		container.empty();
-
-		this.draft.conditions.forEach((condition, index) => {
-			const rowEl = container.createDiv({
-				cls: 'ioto-tasks-center__custom-filter-condition',
-			});
-
-			new DropdownComponent(rowEl)
-				.addOptions(
-					Object.fromEntries(
-						FIELD_TYPES.map((fieldType) => [
-							fieldType,
-							getCustomFilterFieldLabel(fieldType),
-						]),
-					),
-				)
-				.setValue(condition.fieldType)
-				.onChange((value) => {
-					const fieldType = value as CustomFilterFieldType;
-					condition.fieldType = fieldType;
-					const allowed = getAllowedCustomFilterOperators(fieldType);
-					if (!allowed.includes(condition.operator)) {
-						condition.operator = allowed[0] ?? 'contains';
-					}
-					condition.value = defaultValueForField(fieldType);
-					if (fieldType !== 'property') {
-						delete condition.propertyKey;
-					}
-					this.renderConditions();
-				});
-
-			if (condition.fieldType === 'property') {
-				const keyInput = new TextComponent(rowEl);
-				keyInput.setPlaceholder(
-					t('modal.taskCustomFilter.propertyKeyPlaceholder'),
-				).setValue(condition.propertyKey ?? '');
-				keyInput.inputEl.classList.add(
-					'ioto-tasks-center__custom-filter-key-input',
-				);
-				keyInput.inputEl.setAttribute('list', this.datalistId);
-				keyInput.inputEl.addEventListener('input', () => {
-					condition.propertyKey = keyInput.getValue();
-					this.refreshPreview();
-				});
-			}
-
-			const allowedOperators = getAllowedCustomFilterOperators(
-				condition.fieldType,
-			);
-			new DropdownComponent(rowEl)
-				.addOptions(
-					Object.fromEntries(
-						allowedOperators.map((operator) => [
-							operator,
-							getCustomFilterOperatorLabel(operator),
-						]),
-					),
-				)
-				.setValue(condition.operator)
-				.onChange((value) => {
-					condition.operator = value as CustomFilterOperator;
-					if (NO_VALUE_OPERATORS.has(condition.operator)) {
-						condition.value = '';
-					} else if (!condition.value) {
-						condition.value = defaultValueForField(
-							condition.fieldType,
-						);
-					}
-					this.renderConditions();
-				});
-
-			if (!NO_VALUE_OPERATORS.has(condition.operator)) {
-				this.renderValueControl(rowEl, condition, index);
-
-				if (CASE_SENSITIVE_FIELDS.has(condition.fieldType)) {
-					const caseLabel = t(
-						'modal.taskCustomFilter.caseSensitive',
-					);
-					const toggleWrap = rowEl.createDiv({
-						cls: 'ioto-tasks-center__custom-filter-case-toggle',
-					});
-					const toggle = new ToggleComponent(toggleWrap);
-					toggle.setValue(condition.caseSensitive === true).onChange(
-						(value) => {
-							condition.caseSensitive = value;
-							this.refreshPreview();
-						},
-					);
-					toggle.toggleEl.ariaLabel = caseLabel;
-					toggle.toggleEl.title = caseLabel;
-				}
-			}
-
-			const removeButton = new ExtraButtonComponent(rowEl);
-			const removeLabel = t('modal.taskCustomFilter.removeCondition');
-			removeButton
-				.setIcon('trash-2')
-				.setTooltip(removeLabel)
-				.setDisabled(this.draft.conditions.length <= 1)
-				.onClick(() => {
-					this.draft.conditions.splice(index, 1);
-					this.renderConditions();
-				});
-			removeButton.extraSettingsEl.ariaLabel = removeLabel;
-		});
+		const ctx = this.getGroupEditorContext();
+		renderCustomFilterItems(container, this.draft, 1, ctx);
+		if (this.addRowEl) {
+			renderCustomFilterAddBar(this.addRowEl, this.draft, 1, ctx);
+		}
 		this.refreshPreview();
-	}
-
-	private renderValueControl(
-		rowEl: HTMLElement,
-		condition: CustomTaskFilterCondition,
-		index: number,
-	): void {
-		if (condition.fieldType === 'status') {
-			new DropdownComponent(rowEl)
-				.addOptions(
-					Object.fromEntries(
-						STATUS_OPTIONS.map((item) => [
-							item.value,
-							t(item.labelKey),
-						]),
-					),
-				)
-				.setValue(condition.value || 'todo')
-				.onChange((value) => {
-					condition.value = value;
-					this.refreshPreview();
-				});
-			return;
-		}
-
-		if (condition.fieldType === 'starred') {
-			new DropdownComponent(rowEl)
-				.addOption('true', t('modal.taskCustomFilter.starredYes'))
-				.addOption('false', t('modal.taskCustomFilter.starredNo'))
-				.setValue(condition.value || 'true')
-				.onChange((value) => {
-					condition.value = value;
-					this.refreshPreview();
-				});
-			return;
-		}
-
-		const input = new TextComponent(rowEl);
-		input.setPlaceholder(
-			t('modal.taskCustomFilter.valuePlaceholder'),
-		).setValue(condition.value);
-		input.inputEl.addEventListener('input', () => {
-			condition.value = input.getValue();
-			this.refreshPreview();
-		});
-		input.inputEl.dataset.conditionIndex = String(index);
 	}
 
 	private validateDraftForSubmit(): string | null {
@@ -391,31 +207,18 @@ export class TaskCustomFilterModal extends Modal {
 		if (!label || label.length > 20) {
 			return t('modal.taskCustomFilter.errorNameRequired');
 		}
-		if (this.draft.conditions.length === 0) {
-			return t('modal.taskCustomFilter.errorConditionsRequired');
+		const error: CustomFilterDraftValidationError | null =
+			validateCustomFilterItems(this.draft.conditions);
+		if (!error) {
+			return null;
 		}
-		for (const condition of this.draft.conditions) {
-			if (
-				condition.fieldType === 'property' &&
-				!(condition.propertyKey ?? '').trim()
-			) {
-				return t('modal.taskCustomFilter.errorPropertyKey');
-			}
-			if (NO_VALUE_OPERATORS.has(condition.operator)) {
-				continue;
-			}
-			const value = String(condition.value ?? '').trim();
-			if (!value) {
-				return t('modal.taskCustomFilter.errorValueRequired');
-			}
-			if (
-				condition.fieldType === 'priority' &&
-				!Number.isFinite(Number(value))
-			) {
-				return t('modal.taskCustomFilter.errorInvalidValue');
-			}
-		}
-		return null;
+		const messages: Record<CustomFilterDraftValidationError, string> = {
+			conditionsRequired: t('modal.taskCustomFilter.errorConditionsRequired'),
+			propertyKey: t('modal.taskCustomFilter.errorPropertyKey'),
+			valueRequired: t('modal.taskCustomFilter.errorValueRequired'),
+			invalidValue: t('modal.taskCustomFilter.errorInvalidValue'),
+		};
+		return messages[error];
 	}
 
 	private isDraftPreviewable(): boolean {
@@ -472,18 +275,8 @@ export class TaskCustomFilterModal extends Modal {
 			return;
 		}
 
-		const label = this.draft.label.trim();
-		const conditions = this.draft.conditions.map((condition) => ({
-			...condition,
-			value: NO_VALUE_OPERATORS.has(condition.operator)
-				? ''
-				: String(condition.value).trim(),
-			...(condition.fieldType === 'property'
-				? { propertyKey: (condition.propertyKey ?? '').trim() }
-				: {}),
-		}));
 		const config = normalizeCustomTaskFilterTabs([
-			{ ...this.draft, label, conditions },
+			{ ...this.draft, label: this.draft.label.trim() },
 		])[0];
 		if (!config) {
 			this.showError(t('modal.taskCustomFilter.errorConditionsRequired'));

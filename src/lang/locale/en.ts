@@ -1625,6 +1625,10 @@ const en = {
 	'view.taskFilterTabMenu.hide': 'Hide filter tab',
 	'view.taskFilterTabMenu.moveLeft': 'Move left',
 	'view.taskFilterTabMenu.moveRight': 'Move right',
+	'modal.taskCustomFilter.addGroup': 'Add condition group',
+	'modal.taskCustomFilter.groupLabel': 'Condition group',
+	'modal.taskCustomFilter.removeGroup': 'Remove group',
+	'modal.taskCustomFilter.maxGroupDepth': 'Maximum nesting depth (3 levels) reached',
 } as const;
 
 export default en;

@@ -1,7 +1,10 @@
 import type { IOTOTasksCenterView } from '../iotoTasksCenterView';
 import type { TaskFileEntry } from '../../tasks-center/types';
 import { isTaskFilterTab, matchesTaskFilterTab } from '../task-filter-tabs';
-import { compileCustomTaskFilter } from '../task-custom-filter';
+import {
+	compileCustomTaskFilter,
+	hasCustomFilterPropertyCondition,
+} from '../task-custom-filter';
 import { toggleSetMember } from './helpers';
 import { filterTasksByTime } from './task-time-filter';
 import {
@@ -31,9 +34,7 @@ export function getTasksForActiveTab(view: IOTOTasksCenterView): TaskFileEntry[]
 		return view.tasks;
 	}
 	const matcher = compileCustomTaskFilter(config);
-	const needsProps = config.conditions.some(
-		(condition) => condition.fieldType === 'property',
-	);
+	const needsProps = hasCustomFilterPropertyCondition(config.conditions);
 	return view.tasks.filter((task) =>
 		matcher(task, needsProps ? view.getCustomTaskFilterProps(task) : undefined),
 	);
