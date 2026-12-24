@@ -1638,6 +1638,10 @@ const en = {
 	'settings.taskFilterTabs.custom.scopeOne': 'Projects: {0}',
 	'settings.taskFilterTabs.custom.scopeMany': 'Projects: {0} ({1} total)',
 	'settings.taskFilterTabs.custom.scopeFullTitle': 'Applicable projects: {0}',
+	'view.iotoTaskView.badge.systemPrompt': 'System prompt',
+	'view.iotoTaskView.badge.promptFile': 'Prompt: {0}',
+	'view.iotoTaskView.badge.systemPromptHint': 'System prompt (appended), summary',
+	'view.iotoTaskView.badge.promptFileHint': 'Prompt note',
 } as const;
 
 export default en;

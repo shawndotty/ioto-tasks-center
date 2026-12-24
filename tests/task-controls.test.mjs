@@ -383,3 +383,83 @@ test('setTaskRepeat：保留 Tab 缩进与行尾 \\r', () => {
 		'\t- [ ] 子任务 #ioto/repeat\r',
 	);
 });
+
+/* ------------------------------------------------------------------ *
+ * 系统提示词字段：[system:: …] / [prompt:: [[…]]]
+ * ------------------------------------------------------------------ */
+
+test('控制项识别：systemPrompt 文本型（含转义 \\] 与字面量 \\n）', () => {
+	const item = parseChecklistItems(
+		'- [ ] 审查正文 [system:: 第一行\\n第二行 \\] 结尾] #ioto/agent/codebuddy',
+	)[0];
+	assert.equal(item.text, '审查正文');
+	assert.equal(item.controls.length, 2);
+	const sp = item.controls.find((c) => c.kind === 'systemPrompt');
+	assert.ok(sp);
+	assert.equal(sp.value, '第一行\\n第二行 \\] 结尾');
+	assert.ok(sp.raw.includes('[system::'));
+
+	const multi = parseChecklistItems(
+		'- [ ] 正文 [system:: a] [system:: b]',
+	)[0];
+	assert.equal(
+		multi.controls.filter((c) => c.kind === 'systemPrompt').length,
+		2,
+	);
+});
+
+test('控制项识别：promptFile 文件型（含别名与路径）', () => {
+	const item = parseChecklistItems(
+		'- [ ] 审查 [prompt:: [[SP-技术写作]]]',
+	)[0];
+	assert.equal(item.text, '审查');
+	assert.deepEqual(item.controls, [
+		{
+			kind: 'promptFile',
+			raw: '[prompt:: [[SP-技术写作]]]',
+			value: 'SP-技术写作',
+		},
+	]);
+
+	const alias = parseChecklistItems(
+		'- [ ] 审查 [prompt:: [[目录/SP-x|别名]]]',
+	)[0];
+	assert.equal(alias.controls[0].kind, 'promptFile');
+	assert.equal(alias.controls[0].value, '目录/SP-x');
+});
+
+test('splitDisplayText：标题不露 systemPrompt / promptFile 原文', () => {
+	const item = parseChecklistItems(
+		'- [ ] 正文 [prompt:: [[SP-x]]] [system:: 只回复 OK\\n不要解释] [model:: gpt-4.1]',
+	)[0];
+	assert.equal(item.text, '正文');
+	assert.ok(!item.text.includes('[system::'));
+	assert.ok(!item.text.includes('[prompt::'));
+});
+
+test('写回保留：改正文后 composeTaskLine 不破坏系统提示词字段', () => {
+	const raw =
+		'- [ ] 正文 [prompt:: [[SP-x]]] [system:: 第一行\\n第二行] [model:: gpt-4.1]';
+	const parts = splitTaskLine(raw);
+	assert.ok(parts);
+	const rebuilt = composeTaskLine({ ...parts, body: '新正文' });
+	// 正文可改，控制项逐字节保留且各只出现一次。
+	assert.ok(rebuilt.startsWith('- [ ] 新正文'));
+	assert.ok(rebuilt.includes('[prompt:: [[SP-x]]]'));
+	assert.ok(rebuilt.includes('[system:: 第一行\\n第二行]'));
+	assert.equal((rebuilt.match(/\[system::/g) ?? []).length, 1);
+	assert.equal((rebuilt.match(/\[prompt::/g) ?? []).length, 1);
+});
+
+test('行内代码/注释中的样文本不被识别', () => {
+	const code = parseChecklistItems(
+		'- [ ] 正文 `[system:: 文本]` `[prompt:: [[SP-x]]]`',
+	)[0];
+	assert.equal(code.controls.length, 0);
+	assert.ok(code.text.includes('[system:: 文本]'));
+
+	const comment = parseChecklistItems(
+		'- [ ] 正文 %%[system:: 文本]%%',
+	)[0];
+	assert.equal(comment.controls.length, 0);
+});

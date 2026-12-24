@@ -29,6 +29,10 @@ function controlIcon(kind: ControlKind): string {
 			return 'feather';
 		case 'pin':
 			return 'pin';
+		case 'systemPrompt':
+			return 'sparkles';
+		case 'promptFile':
+			return 'file-text';
 		default:
 			return 'circle';
 	}
@@ -63,6 +67,13 @@ function controlLabel(control: ControlToken): string {
 			return t('view.iotoTaskView.badge.lite');
 		case 'pin':
 			return t('view.iotoTaskView.badge.pin');
+		case 'systemPrompt':
+			return t('view.iotoTaskView.badge.systemPrompt');
+		case 'promptFile': {
+			const raw = String(control.value);
+			const name = raw.split('/').pop() ?? raw;
+			return t('view.iotoTaskView.badge.promptFile', [name]);
+		}
 		default:
 			return control.raw;
 	}
@@ -81,6 +92,15 @@ function controlTitle(control: ControlToken): string {
 	}
 	if (control.kind === 'pin') {
 		return `${control.raw} — ${t('view.iotoTaskView.badge.pinHint')}`;
+	}
+	if (control.kind === 'systemPrompt') {
+		const summary = String(control.value).replace(/\\n/g, ' ');
+		const clipped =
+			summary.length > 80 ? `${summary.slice(0, 80)}…` : summary;
+		return `${clipped} — ${t('view.iotoTaskView.badge.systemPromptHint')}`;
+	}
+	if (control.kind === 'promptFile') {
+		return `${control.raw} — ${t('view.iotoTaskView.badge.promptFileHint')}`;
 	}
 	return control.raw;
 }

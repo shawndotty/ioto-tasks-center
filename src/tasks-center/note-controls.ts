@@ -17,7 +17,9 @@ export type ControlKind =
 	| 'turns' // #ioto/turns/<N>
 	| 'repeat' // #ioto/repeat（无值）
 	| 'lite' // #ioto/lite（无值）
-	| 'pin'; // #ioto/pin（无值，纯视图语义：最近任务视图里常驻）
+	| 'pin' // #ioto/pin（无值，纯视图语义：最近任务视图里常驻）
+	| 'systemPrompt' // [system:: …] 文本型系统提示词
+	| 'promptFile'; // [prompt:: [[…]]] 文件型系统提示词
 
 /** 一条控制项：`raw` 逐字节保留用于无损写回，`value` 供渲染层展示。 */
 export interface ControlToken {
@@ -95,6 +97,19 @@ const CONTROL_SCANNERS: ControlScanner[] = [
 		// 把 `/xxx` 留在正文里。
 		pattern: /#ioto\/pin(?![\w-])(?:\/[A-Za-z0-9_/-]*)?/g,
 		build: () => true,
+	},
+	{
+		kind: 'systemPrompt',
+		// 转义感知：与 ioto-settings 的 systemInlineFieldRegex 同款正则设计
+		//（`\.` 吞掉 `\]`/`\n` 等转义序列），这里只识别 + 保留原文，不做转义解码。
+		pattern: /\[system\s*::\s*((?:\\.|[^\]\\\n])*)\]/g,
+		build: (match) => (match[1] ?? '').trim(),
+	},
+	{
+		kind: 'promptFile',
+		// 与 ioto-settings 的 promptInlineFieldRegex 同款：支持 `[[路径/笔记|别名]]`，取 `]]` 前内容。
+		pattern: /\[prompt\s*::\s*\[\[([^\]|\n]+)(?:\|[^\]\n]+)?\]\]\s*\]/g,
+		build: (match) => (match[1] ?? '').trim(),
 	},
 ];
 
