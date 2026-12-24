@@ -159,6 +159,8 @@ export interface CustomTaskFilterTabConfig {
 	label: string;
 	matchMode: CustomFilterMatchMode;
 	conditions: CustomTaskFilterFilterItem[];
+	/** 适用项目名（tasksRootPath 下一级文件夹名）；缺省或空数组 = 全部项目。 */
+	projectNames?: string[];
 }
 
 export interface IOTOTasksCenterSettings {

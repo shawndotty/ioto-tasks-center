@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { after, before } from 'node:test';
 import { createJiti } from 'jiti';
+import { TFolder } from './stubs/obsidian.mjs';
 
 const jiti = createJiti(import.meta.url, {
 	moduleCache: true,
@@ -140,6 +141,7 @@ test('点击编辑原位替换并保留顺序，点击新建末尾追加；配�
 	globalThis.__iotoMenuInstances.at(-1).items[0].click();
 	assert.equal(modalOpens.length, 1);
 	const editModal = modalOpens[0];
+	assert.deepEqual(editModal.options.projectOptions, ['ProjA', 'ProjB']);
 	const edited = { ...editModal.draft, label: 'B2' };
 	return editModal.options.onSave(edited).then(() => {
 		assert.deepEqual(view.customUpdates.at(-1).map((item) => [item.id, item.label]), [
@@ -151,8 +153,9 @@ test('点击编辑原位替换并保留顺序，点击新建末尾追加；配�
 		buttons.get('custom:a').listeners.contextmenu(fakeMouseEvent());
 		globalThis.__iotoMenuInstances.at(-1).items[6].click();
 		assert.equal(modalOpens.length, 2);
-		const createModal = modalOpens[1];
-		const created = { ...createModal.draft, id: 'custom:new', label: 'New' };
+			const createModal = modalOpens[1];
+			assert.deepEqual(createModal.options.projectOptions, ['ProjA', 'ProjB']);
+			const created = { ...createModal.draft, id: 'custom:new', label: 'New' };
 		return createModal.options.onSave(created).then(() => {
 			assert.deepEqual(view.customUpdates.at(-1).map((item) => item.id), [
 				'custom:a',
@@ -190,6 +193,10 @@ function makeCfg(id, label) {
 function createMenuView(overrides = {}) {
 	const customState = overrides.customTabs ?? [];
 	const hiddenState = [...(overrides.hiddenIds ?? [])];
+	const rootFolder = new TFolder('3-任务');
+	rootFolder.children = ['ProjB', 'ProjA'].map(
+		(name) => new TFolder(`3-任务/${name}`),
+	);
 	return {
 		isCompactLayout: false,
 		isBatchEditMode: false,
@@ -200,7 +207,14 @@ function createMenuView(overrides = {}) {
 		customUpdates: [],
 		customState,
 		hiddenState,
-		app: { workspace: { getLeavesOfType: () => [], getMostRecentLeaf: () => null } },
+		app: {
+			workspace: { getLeavesOfType: () => [], getMostRecentLeaf: () => null },
+			vault: {
+				getAbstractFileByPath: (path) =>
+					path === '3-任务' ? rootFolder : null,
+			},
+		},
+		getTasksRootPath: () => '3-任务',
 		getVisibleTaskFilterTabs() {
 			return (overrides.visibleKeys ?? ['core']).map((key) => ({
 				key,

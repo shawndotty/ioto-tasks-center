@@ -396,3 +396,35 @@ test('getCustomTabDropPosition：中线左侧为 before，中线及右侧为 aft
 	assert.equal(getCustomTabDropPosition(60, 0, 120), 'after');
 	assert.equal(getCustomTabDropPosition(90, 0, 120), 'after');
 });
+
+test('项目作用域过滤与可见性/激活回退组合：子序列顺序保持、兜底 core、非适用项目回退', async () => {
+	const { filterCustomTaskFilterTabsForProject } = await jiti.import(
+		'../src/views/task-custom-filter.ts',
+	);
+	const customTabs = [
+		{ ...CUSTOM_TABS[0], id: 'custom:a1', projectNames: ['A'] },
+		{ ...CUSTOM_TABS[1], id: 'custom:shared' },
+		{ ...CUSTOM_TABS[0], id: 'custom:a2', projectNames: ['A'] },
+	];
+	const scopedA = filterCustomTaskFilterTabsForProject(customTabs, 'A');
+	assert.deepEqual(
+		resolveVisibleTaskFilterTabs([], scopedA).map((tab) => tab.key),
+		[
+			'core', 'today', 'incomplete', 'completed', 'all',
+			'custom:a1', 'custom:shared', 'custom:a2',
+		],
+	);
+
+	const scopedB = filterCustomTaskFilterTabsForProject(customTabs, 'B');
+	const visibleInB = resolveVisibleTaskFilterTabs([], scopedB).map((tab) => tab.key);
+	assert.deepEqual(visibleInB, [
+		'core', 'today', 'incomplete', 'completed', 'all', 'custom:shared',
+	]);
+	assert.equal(resolveActiveTaskFilterTab('custom:a1', visibleInB), 'core');
+
+	const fallback = resolveVisibleTaskFilterTabs(
+		['core', 'today', 'incomplete', 'completed', 'all', 'custom:shared'],
+		scopedB,
+	).map((tab) => tab.key);
+	assert.deepEqual(fallback, ['core']);
+});

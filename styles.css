@@ -2055,6 +2055,24 @@ button:not(.clickable-icon).ioto-tasks-center__status-checklist-popover-item {
 	margin-top: 8px;
 }
 
+.ioto-tasks-center__custom-filter-projects {
+	max-height: 200px;
+	overflow-y: auto;
+	margin: 4px 0 8px;
+	padding: 6px 10px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+}
+
+.ioto-tasks-center__custom-filter-project-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 3px 0;
+	cursor: pointer;
+	user-select: none;
+}
+
 .ioto-tasks-center__custom-filter-condition {
 	display: flex;
 	flex-wrap: wrap;

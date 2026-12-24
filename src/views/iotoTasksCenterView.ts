@@ -67,7 +67,10 @@ import {
 	type TaskFilterTab,
 } from './task-filter-tabs';
 import * as SearchController from './tasks-center/search-controller';
-import { hasCustomFilterPropertyCondition } from './task-custom-filter';
+import {
+	filterCustomTaskFilterTabsForProject,
+	hasCustomFilterPropertyCondition,
+} from './task-custom-filter';
 import {
 	refreshFromVaultChange,
 	loadProjects,
@@ -922,9 +925,13 @@ export class IOTOTasksCenterView extends ItemView {
 		key: TaskFilterTab;
 		label: string;
 	}> {
+		const scopedCustomTabs = filterCustomTaskFilterTabsForProject(
+			this.getCustomTaskFilterTabs(),
+			this.selectedProject,
+		);
 		return resolveVisibleTaskFilterTabs(
 			this.getHiddenTaskFilterTabs(),
-			this.getCustomTaskFilterTabs(),
+			scopedCustomTabs,
 		);
 	}
 

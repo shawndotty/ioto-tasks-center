@@ -255,3 +255,65 @@ test('getCustomTaskFilterSummary：嵌套子组括号、单子项展开、多层
 	assert.equal(truncated.length, 121);
 	assert.ok(truncated.endsWith('…'));
 });
+
+test('updateCustomTaskFilterTabs 保留 projectNames、幂等、仅改作用域也写盘、清空后省略键', async () => {
+	const host = createHost();
+	const withScope = [makeConfig('custom:a', 'A', { projectNames: ['A', 'B'] })];
+	await updateCustomTaskFilterTabs(host, withScope);
+	assert.deepEqual(host.settings.customTaskFilterTabs[0].projectNames, ['A', 'B']);
+	assert.equal(host.saveCalls, 1);
+	assert.equal(host.applyCalls, 1);
+
+	await updateCustomTaskFilterTabs(host, [
+		makeConfig('custom:a', 'A', { projectNames: ['A', 'B'] }),
+	]);
+	assert.equal(host.saveCalls, 1);
+	assert.equal(host.applyCalls, 1);
+
+	await updateCustomTaskFilterTabs(host, [
+		makeConfig('custom:a', 'A', { projectNames: ['B'] }),
+	]);
+	assert.equal(host.saveCalls, 2);
+	assert.equal(host.applyCalls, 2);
+	assert.deepEqual(host.settings.customTaskFilterTabs[0].projectNames, ['B']);
+
+	await updateCustomTaskFilterTabs(host, [
+		makeConfig('custom:a', 'A', { projectNames: [] }),
+	]);
+	assert.equal(host.saveCalls, 3);
+	assert.ok(!('projectNames' in host.settings.customTaskFilterTabs[0]));
+});
+
+test('getCustomTaskFilterScopeSummary：通用标签返回 null，单项目与多项目摘要含名称与数量', async () => {
+	globalThis.window = {
+		localStorage: { getItem: () => 'en' },
+	};
+	const { getCustomTaskFilterScopeSummary } = await jiti.import(
+		'../src/ui/settings-tab/custom-filter-summary.ts',
+	);
+	const base = makeConfig('custom:scope', 'Scope');
+	assert.equal(getCustomTaskFilterScopeSummary(base), null);
+	assert.equal(
+		getCustomTaskFilterScopeSummary({ ...base, projectNames: [] }),
+		null,
+	);
+
+	const one = getCustomTaskFilterScopeSummary({
+		...base,
+		projectNames: ['IOTO Task Center'],
+	});
+	assert.ok(one && one.descPrefix.includes('IOTO Task Center'));
+	assert.ok(one && one.fullTitle.includes('IOTO Task Center'));
+
+	const many = getCustomTaskFilterScopeSummary({
+		...base,
+		projectNames: ['P1', 'P2', 'P3'],
+	});
+	assert.ok(many && many.descPrefix.includes('P1') && many.descPrefix.includes('3'));
+	assert.ok(
+		many &&
+			many.fullTitle.includes('P1') &&
+			many.fullTitle.includes('P2') &&
+			many.fullTitle.includes('P3'),
+	);
+});

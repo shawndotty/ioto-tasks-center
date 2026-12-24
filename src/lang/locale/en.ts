@@ -1569,7 +1569,7 @@ const en = {
 		'Shift + double-click a card title or section text; Shift + click a continuation or zoomed card',
 
 	'settings.taskFilterTabs.custom.heading': 'Custom filter tabs',
-	'settings.taskFilterTabs.custom.desc': 'Filter tasks within the currently selected project by title, body text or properties, on top of search and time filters.',
+	'settings.taskFilterTabs.custom.desc': 'Filter tasks within the currently selected project by title, body text or properties, on top of search and time filters. You can also limit a tab to selected projects. Its order is shared across the projects where it appears, while hiding a tab applies globally.',
 	'settings.taskFilterTabs.custom.create': 'New filter tab',
 	'settings.taskFilterTabs.custom.empty': 'No custom filter tabs yet.',
 	'settings.taskFilterTabs.custom.edit': 'Edit',
@@ -1630,6 +1630,14 @@ const en = {
 	'modal.taskCustomFilter.groupLabel': 'Condition group',
 	'modal.taskCustomFilter.removeGroup': 'Remove group',
 	'modal.taskCustomFilter.maxGroupDepth': 'Maximum nesting depth (3 levels) reached',
+	'modal.taskCustomFilter.projectScope': 'Applicable projects',
+	'modal.taskCustomFilter.projectScopeAll': 'All projects',
+	'modal.taskCustomFilter.projectScopeCustom': 'Selected projects',
+	'modal.taskCustomFilter.errorProjectRequired': 'Select at least one applicable project.',
+	'modal.taskCustomFilter.previewOutOfScope': 'Current preview project "{0}" is outside the applicable projects; matches in this project only: {1}/{2}',
+	'settings.taskFilterTabs.custom.scopeOne': 'Projects: {0}',
+	'settings.taskFilterTabs.custom.scopeMany': 'Projects: {0} ({1} total)',
+	'settings.taskFilterTabs.custom.scopeFullTitle': 'Applicable projects: {0}',
 } as const;
 
 export default en;

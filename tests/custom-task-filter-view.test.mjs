@@ -252,3 +252,45 @@ test('updateTaskTabCounts 不被内置守卫拦截，更新自定义按钮角标
 	assert.equal(customCountEl.text, '5');
 	assert.equal(builtinCountEl.text, '7');
 });
+
+test('getTaskFilterCounts 只统计当前项目适用的自定义标签，切项目使缓存失效且全量 getter 不变', () => {
+	const general = {
+		id: 'custom:g',
+		label: '通用',
+		matchMode: 'all',
+		conditions: [{ id: 'g1', fieldType: 'title', operator: 'contains', value: 'Alpha' }],
+	};
+	const onlyA = {
+		id: 'custom:x',
+		label: '仅A',
+		matchMode: 'all',
+		projectNames: ['A'],
+		conditions: [{ id: 'x1', fieldType: 'title', operator: 'contains', value: 'Alpha' }],
+	};
+	const onlyB = {
+		id: 'custom:y',
+		label: '仅B',
+		matchMode: 'all',
+		projectNames: ['B'],
+		conditions: [{ id: 'y1', fieldType: 'title', operator: 'contains', value: 'Beta' }],
+	};
+	const allThree = [general, onlyA, onlyB];
+	const view = createFakeView({
+		selectedProject: 'A',
+		getCustomTaskFilterTabs: () => allThree,
+	});
+
+	const inA = getTaskFilterCounts(view);
+	assert.equal(inA['custom:g'], 2);
+	assert.equal(inA['custom:x'], 2);
+	assert.ok(!('custom:y' in inA));
+
+	view.selectedProject = 'B';
+	const inB = getTaskFilterCounts(view);
+	assert.equal(inB['custom:g'], 2);
+	assert.equal(inB['custom:y'], 1);
+	assert.ok(!('custom:x' in inB));
+
+	assert.equal(view.getCustomTaskFilterTabs(), allThree);
+	assert.equal(view.getCustomTaskFilterTabs().length, 3);
+});

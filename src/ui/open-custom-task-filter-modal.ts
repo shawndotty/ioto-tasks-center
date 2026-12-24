@@ -11,6 +11,7 @@ const TASKS_CENTER_VIEW_TYPE = 'IOTOTasksCenter';
 
 export interface OpenCustomTaskFilterModalOptions {
 	initialConfig?: CustomTaskFilterTabConfig;
+	projectOptions: string[];
 	getCurrent: () => CustomTaskFilterTabConfig[];
 	save: (next: CustomTaskFilterTabConfig[]) => Promise<void>;
 	onSaved?: () => void;
@@ -60,6 +61,8 @@ export function openCustomTaskFilterModal(
 	new TaskCustomFilterModal(app, {
 		initialConfig: options.initialConfig,
 		propertyKeySuggestions: collectPropertyKeySuggestions(app),
+		projectOptions: options.projectOptions,
+		currentProjectName: getPreviewView(app)?.selectedProject ?? null,
 		getPreview: (draft) => {
 			const view = getPreviewView(app);
 			if (!view) {

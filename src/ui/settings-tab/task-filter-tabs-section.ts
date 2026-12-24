@@ -15,7 +15,9 @@ import type { CustomTaskFilterTabConfig } from '../../settings-types';
 import type IOTOTasksCenter from '../../main';
 import { ConfirmModal } from '../confirmModal';
 import { openCustomTaskFilterModal } from '../open-custom-task-filter-modal';
+import { listProjectFolders } from '../../tasks-center/data';
 import {
+	getCustomTaskFilterScopeSummary,
 	getCustomTaskFilterSummary,
 	truncateCustomFilterSummary,
 } from './custom-filter-summary';
@@ -64,6 +66,10 @@ export function renderTaskFilterTabsSection(
 	const openEditor = (initialConfig?: CustomTaskFilterTabConfig): void => {
 		openCustomTaskFilterModal(plugin.app, {
 			initialConfig,
+			projectOptions: listProjectFolders(
+				plugin.app,
+				plugin.settings.tasksRootPath,
+			).projects.map((project) => project.name),
 			getCurrent: () => plugin.settings.customTaskFilterTabs ?? [],
 			save: (next) => plugin.updateCustomTaskFilterTabs(next),
 			onSaved: () => renderBody(),
@@ -125,10 +131,16 @@ export function renderTaskFilterTabsSection(
 
 		customTabs.forEach((config, index) => {
 			const fullSummary = getCustomTaskFilterSummary(config);
+			const scope = getCustomTaskFilterScopeSummary(config);
+			const descText = scope
+				? `${scope.descPrefix} · ${fullSummary}`
+				: fullSummary;
 			const setting = new Setting(bodyEl)
 				.setName(config.label)
-				.setDesc(truncateCustomFilterSummary(fullSummary));
-			setting.descEl.title = fullSummary;
+				.setDesc(truncateCustomFilterSummary(descText));
+			setting.descEl.title = scope
+				? `${scope.fullTitle}\n${fullSummary}`
+				: fullSummary;
 
 			setting.addToggle((toggle) => {
 				toggle

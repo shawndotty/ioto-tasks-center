@@ -82,15 +82,56 @@ export function normalizeCustomTaskFilterTabs(
 			continue;
 		}
 		seenIds.add(id);
-		result.push({
+		const item: CustomTaskFilterTabConfig = {
 			id,
 			label: label.slice(0, CUSTOM_TASK_FILTER_LABEL_MAX_LENGTH),
 			matchMode: raw.matchMode === 'any' ? 'any' : 'all',
 			conditions,
-		});
+		};
+		const projectNames = normalizeCustomFilterProjectNames(raw.projectNames);
+		if (projectNames) {
+			item.projectNames = projectNames;
+		}
+		result.push(item);
 	}
 
 	return result;
+}
+
+export function normalizeCustomFilterProjectNames(
+	value: unknown,
+): string[] | undefined {
+	if (!Array.isArray(value)) {
+		return undefined;
+	}
+	const result: string[] = [];
+	const seen = new Set<string>();
+	for (const item of value) {
+		if (typeof item !== 'string') {
+			continue;
+		}
+		const name = item.trim();
+		if (!name || seen.has(name)) {
+			continue;
+		}
+		seen.add(name);
+		result.push(name);
+	}
+	return result.length > 0 ? result : undefined;
+}
+
+export function filterCustomTaskFilterTabsForProject(
+	customTabs: readonly CustomTaskFilterTabConfig[],
+	projectName: string | null | undefined,
+): CustomTaskFilterTabConfig[] {
+	const current = projectName ?? null;
+	return customTabs.filter((config) => {
+		const names = config.projectNames;
+		if (!names || names.length === 0) {
+			return true;
+		}
+		return current !== null && names.includes(current);
+	});
 }
 
 function getBodyText(task: TaskFileEntry): string {

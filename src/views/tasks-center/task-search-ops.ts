@@ -3,6 +3,7 @@ import type { TaskFileEntry } from '../../tasks-center/types';
 import {
 	getTaskFilterCounts as getTaskFilterCountsFn,
 } from '../task-filter-tabs';
+import { filterCustomTaskFilterTabsForProject } from '../task-custom-filter';
 import {
 	buildTaskSearchStamp,
 	orderTasksBySearchHits,
@@ -122,7 +123,10 @@ export function getTaskFilterCounts(
 	view: IOTOTasksCenterView,
 ): Record<string, number> {
 	const timeFilter = view.getTaskListTimeFilter();
-	const customTabs = view.getCustomTaskFilterTabs();
+	const customTabs = filterCustomTaskFilterTabsForProject(
+		view.getCustomTaskFilterTabs(),
+		view.selectedProject,
+	);
 	const key = [
 		buildTaskSearchStamp(view.tasks),
 		view.taskSearchQuery,

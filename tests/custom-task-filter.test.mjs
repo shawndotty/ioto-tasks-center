@@ -12,6 +12,7 @@ const jiti = createJiti(import.meta.url, {
 const {
 	compileCustomTaskFilter,
 	createCustomTaskFilterId,
+	filterCustomTaskFilterTabsForProject,
 	getAllowedCustomFilterOperators,
 	isCustomTaskFilterTabId,
 	matchesCustomTaskFilter,
@@ -277,4 +278,92 @@ test('all 与 any 组合结果', () => {
 	assert.equal(matchesCustomTaskFilter(task, makeConfig(conditions, { matchMode: 'any' })), true);
 	const compiled = compileCustomTaskFilter(makeConfig(conditions, { matchMode: 'any' }));
 	assert.equal(compiled(task), true);
+});
+
+test('normalize 保留合法 projectNames：trim、去空、去非字符串、保序去重', () => {
+	const [item] = normalizeCustomTaskFilterTabs([
+		makeConfig([cond('title', 'contains', 'a')], {
+			projectNames: [' 项目A ', '项目B', '项目A', '', 123, null],
+		}),
+	]);
+	assert.deepEqual(item.projectNames, ['项目A', '项目B']);
+});
+
+test('normalize 对空或非法 projectNames 省略键，JSON 序列化不含 projectNames', () => {
+	for (const value of [[], ['  ', ''], '项目A', null, undefined, 42]) {
+		const input =
+			value === undefined
+				? makeConfig([cond('title', 'contains', 'a')])
+				: makeConfig([cond('title', 'contains', 'a')], { projectNames: value });
+		const [item] = normalizeCustomTaskFilterTabs([input]);
+		assert.ok(!('projectNames' in item), JSON.stringify(value));
+		assert.equal(item.projectNames, undefined);
+		assert.ok(!JSON.stringify(item).includes('projectNames'));
+	}
+});
+
+test('normalize 保留未知/已删项目名，不按 vault 目录清洗', () => {
+	const [item] = normalizeCustomTaskFilterTabs([
+		makeConfig([cond('title', 'contains', 'a')], {
+			projectNames: ['已删除项目', '未来同步项目'],
+		}),
+	]);
+	assert.deepEqual(item.projectNames, ['已删除项目', '未来同步项目']);
+});
+
+test('无 projectNames 的老配置归一化输出不含 projectNames 键且字段顺序固定', () => {
+	const legacy = makeConfig([cond('title', 'contains', 'Alpha')], {
+		label: '  主题  ',
+		matchMode: 'any',
+	});
+	const [item] = normalizeCustomTaskFilterTabs([legacy]);
+	assert.deepEqual(Object.keys(item), [
+		'id',
+		'label',
+		'matchMode',
+		'conditions',
+	]);
+	assert.equal(item.label, '主题');
+	assert.equal(item.matchMode, 'any');
+	assert.equal('projectNames' in item, false);
+	const [withUndefined] = normalizeCustomTaskFilterTabs([
+		{ ...legacy, projectNames: undefined },
+	]);
+	assert.equal(JSON.stringify(item), JSON.stringify(withUndefined));
+});
+
+test('filterCustomTaskFilterTabsForProject 按当前项目过滤通用与专属标签且不修改入参', () => {
+	const general = makeConfig([cond('title', 'contains', 'a')], { id: 'custom:g' });
+	const onlyA = makeConfig([cond('title', 'contains', 'b')], {
+		id: 'custom:a',
+		projectNames: ['A'],
+	});
+	const onlyB = makeConfig([cond('title', 'contains', 'c')], {
+		id: 'custom:b',
+		projectNames: ['B'],
+	});
+	const all = [general, onlyA, onlyB];
+	const snapshot = JSON.stringify(all);
+
+	assert.deepEqual(
+		filterCustomTaskFilterTabsForProject(all, 'A').map((c) => c.id),
+		['custom:g', 'custom:a'],
+	);
+	assert.deepEqual(
+		filterCustomTaskFilterTabsForProject(all, 'B').map((c) => c.id),
+		['custom:g', 'custom:b'],
+	);
+	assert.deepEqual(
+		filterCustomTaskFilterTabsForProject(all, 'C').map((c) => c.id),
+		['custom:g'],
+	);
+	assert.deepEqual(
+		filterCustomTaskFilterTabsForProject(all, null).map((c) => c.id),
+		['custom:g'],
+	);
+	assert.deepEqual(
+		filterCustomTaskFilterTabsForProject(all, undefined).map((c) => c.id),
+		['custom:g'],
+	);
+	assert.equal(JSON.stringify(all), snapshot);
 });

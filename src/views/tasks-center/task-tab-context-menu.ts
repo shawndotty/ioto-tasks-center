@@ -10,6 +10,7 @@ import {
 import { isCustomTaskFilterTabId } from '../task-custom-filter';
 import { runAfterMenuCloses } from './menus';
 import { openCustomTaskFilterModal } from '../../ui/open-custom-task-filter-modal';
+import { listProjectFolders } from '../../tasks-center/data';
 
 function runMenuWrite(run: () => Promise<void>): void {
 	void run().catch((err: unknown) => {
@@ -65,6 +66,10 @@ export function showTaskFilterTabContextMenu(
 					}
 					openCustomTaskFilterModal(view.app, {
 						initialConfig: config,
+						projectOptions: listProjectFolders(
+							view.app,
+							view.getTasksRootPath(),
+						).projects.map((project) => project.name),
 						getCurrent: () => view.getCustomTaskFilterTabs(),
 						save: (next) => view.updateCustomTaskFilterTabs(next),
 					});
@@ -142,6 +147,10 @@ export function showTaskFilterTabContextMenu(
 			.onClick(() => {
 				runAfterMenuCloses(menu, () => {
 					openCustomTaskFilterModal(view.app, {
+						projectOptions: listProjectFolders(
+							view.app,
+							view.getTasksRootPath(),
+						).projects.map((project) => project.name),
 						getCurrent: () => view.getCustomTaskFilterTabs(),
 						save: (next) => view.updateCustomTaskFilterTabs(next),
 					});

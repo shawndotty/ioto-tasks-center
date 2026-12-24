@@ -19,6 +19,8 @@ import {
 export interface TaskCustomFilterModalOptions {
 	initialConfig?: CustomTaskFilterTabConfig;
 	propertyKeySuggestions?: string[];
+	projectOptions?: string[];
+	currentProjectName?: string | null;
 	getPreview?: (
 		draft: CustomTaskFilterTabConfig,
 	) => { count: number; total: number; projectLabel: string } | null;
@@ -34,6 +36,8 @@ export class TaskCustomFilterModal extends Modal {
 	private idCounter = 1;
 	private conditionsEl: HTMLElement | null = null;
 	private addRowEl: HTMLElement | null = null;
+	private scopeMode: 'all' | 'custom';
+	private projectsEl: HTMLElement | null = null;
 	private previewEl: HTMLElement | null = null;
 	private errorEl: HTMLElement | null = null;
 	private isSubmitting = false;
@@ -62,6 +66,7 @@ export class TaskCustomFilterModal extends Modal {
 				],
 			};
 		}
+		this.scopeMode = this.draft.projectNames?.length ? 'custom' : 'all';
 	}
 
 	onOpen(): void {
@@ -104,6 +109,45 @@ export class TaskCustomFilterModal extends Modal {
 					this.refreshPreview();
 				});
 			});
+
+		new Setting(this.contentEl)
+			.setName(t('modal.taskCustomFilter.projectScope'))
+			.addDropdown((dropdown) => {
+				dropdown
+					.addOption(
+						'all',
+						t('modal.taskCustomFilter.projectScopeAll'),
+					)
+					.addOption(
+						'custom',
+						t('modal.taskCustomFilter.projectScopeCustom'),
+					)
+					.setValue(this.scopeMode)
+					.onChange((value) => {
+						if (value === 'custom') {
+							this.scopeMode = 'custom';
+							if (
+								!this.draft.projectNames?.length &&
+								this.options.currentProjectName
+							) {
+								this.draft.projectNames = [
+									this.options.currentProjectName,
+								];
+							}
+						} else {
+							this.scopeMode = 'all';
+							this.draft.projectNames = undefined;
+						}
+						this.renderProjectCheckboxes();
+						this.hideError();
+						this.refreshPreview();
+					});
+			});
+
+		this.projectsEl = this.contentEl.createDiv({
+			cls: 'ioto-tasks-center__custom-filter-projects',
+		});
+		this.renderProjectCheckboxes();
 
 		new Setting(this.contentEl)
 			.setName(t('modal.taskCustomFilter.matchMode'))
@@ -202,10 +246,47 @@ export class TaskCustomFilterModal extends Modal {
 		this.refreshPreview();
 	}
 
+	private renderProjectCheckboxes(): void {
+		const projectsEl = this.projectsEl;
+		if (!projectsEl) {
+			return;
+		}
+		projectsEl.empty();
+		if (this.scopeMode !== 'custom') {
+			projectsEl.hidden = true;
+			return;
+		}
+		projectsEl.hidden = false;
+		const names = Array.from(new Set(this.options.projectOptions ?? []));
+		for (const name of names) {
+			const labelEl = projectsEl.createEl('label', {
+				cls: 'ioto-tasks-center__custom-filter-project-item',
+			});
+			const checkbox = labelEl.createEl('input', { type: 'checkbox' });
+			checkbox.checked = (this.draft.projectNames ?? []).includes(name);
+			checkbox.addEventListener('change', () => {
+				const next = [...(this.draft.projectNames ?? [])];
+				const idx = next.indexOf(name);
+				if (checkbox.checked && idx === -1) {
+					next.push(name);
+				} else if (!checkbox.checked && idx !== -1) {
+					next.splice(idx, 1);
+				}
+				this.draft.projectNames = next.length > 0 ? next : undefined;
+				this.hideError();
+				this.refreshPreview();
+			});
+			labelEl.createSpan({ text: name });
+		}
+	}
+
 	private validateDraftForSubmit(): string | null {
 		const label = this.draft.label.trim();
 		if (!label || label.length > 20) {
 			return t('modal.taskCustomFilter.errorNameRequired');
+		}
+		if (this.scopeMode === 'custom' && !this.draft.projectNames?.length) {
+			return t('modal.taskCustomFilter.errorProjectRequired');
 		}
 		const error: CustomFilterDraftValidationError | null =
 			validateCustomFilterItems(this.draft.conditions);
@@ -253,6 +334,17 @@ export class TaskCustomFilterModal extends Modal {
 		}
 		if (!result.projectLabel && result.total === 0) {
 			previewEl.setText(t('modal.taskCustomFilter.previewNoProject'));
+			return;
+		}
+		const names = normalized.projectNames;
+		if (names?.length && !names.includes(result.projectLabel)) {
+			previewEl.setText(
+				t('modal.taskCustomFilter.previewOutOfScope', [
+					result.projectLabel,
+					String(result.count),
+					String(result.total),
+				]),
+			);
 			return;
 		}
 		previewEl.setText(

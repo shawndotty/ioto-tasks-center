@@ -112,6 +112,30 @@ export function getCustomTaskFilterSummary(
 	return formatGroupSummary(config.conditions, config.matchMode);
 }
 
+export function getCustomTaskFilterScopeSummary(
+	config: CustomTaskFilterTabConfig,
+): { descPrefix: string; fullTitle: string } | null {
+	const names = config.projectNames;
+	if (!names || names.length === 0) {
+		return null;
+	}
+	if (names.length === 1) {
+		const descPrefix = t('settings.taskFilterTabs.custom.scopeOne', [
+			names[0] as string,
+		]);
+		return { descPrefix, fullTitle: descPrefix };
+	}
+	return {
+		descPrefix: t('settings.taskFilterTabs.custom.scopeMany', [
+			names[0] as string,
+			String(names.length),
+		]),
+		fullTitle: t('settings.taskFilterTabs.custom.scopeFullTitle', [
+			names.join(', '),
+		]),
+	};
+}
+
 export function truncateCustomFilterSummary(
 	summary: string,
 	maxLength = 120,
