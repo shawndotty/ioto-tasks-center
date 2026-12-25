@@ -116,15 +116,13 @@ export type PeriodTraceDrill =
 	| { level: 'project'; project: string }
 	| { level: 'task'; project: string; task: string };
 
-/** L1 项目卡摘要：主指标按任务去向累加，四类徽章按路径跨任务去重。 */
+/** L1 项目卡摘要：任务数按时段内任务计，四类计数按路径跨任务去重。 */
 export interface PeriodTraceProjectCard {
 	name: string;
-	inBoundsLinkCount: number;
 	taskCount: number;
 	inBoundsTaskCount: number;
 	lastActivityMs: number;
 	categoryCounts: Record<PeriodTraceCategory, number>;
-	recentLinks: PeriodTraceLink[];
 }
 
 export interface PeriodTraceNoteMeta {
@@ -428,7 +426,7 @@ export function collapseOutOfBounds(
 	return expanded ? [...links] : links.filter((link) => link.inBounds);
 }
 
-/** 四类徽章跨任务按路径去重（只统计时段内），最近产出取 output/outcome 时段内前 3。 */
+/** 四类计数跨任务按路径去重（只统计时段内）。 */
 export function buildPeriodTraceProjectCard(
 	project: PeriodTraceProjectNode,
 ): PeriodTraceProjectCard {
@@ -438,16 +436,12 @@ export function buildPeriodTraceProjectCard(
 		outcome: new Set(),
 		other: new Set(),
 	};
-	const recentByPath = new Map<string, PeriodTraceLink>();
 
 	for (const task of project.tasks) {
 		for (const category of PERIOD_TRACE_CATEGORIES) {
 			for (const link of task.links[category]) {
 				if (!link.inBounds) continue;
 				seenByCategory[category].add(link.path);
-				if (category === 'output' || category === 'outcome') {
-					if (!recentByPath.has(link.path)) recentByPath.set(link.path, link);
-				}
 			}
 		}
 	}
@@ -457,18 +451,12 @@ export function buildPeriodTraceProjectCard(
 		categoryCounts[category] = seenByCategory[category].size;
 	}
 
-	const recentLinks = [...recentByPath.values()]
-		.sort(compareByTimeDesc)
-		.slice(0, 3);
-
 	return {
 		name: project.name,
-		inBoundsLinkCount: project.inBoundsLinkCount,
 		taskCount: project.tasks.length,
 		inBoundsTaskCount: project.inBoundsTaskCount,
 		lastActivityMs: project.lastActivityMs,
 		categoryCounts,
-		recentLinks,
 	};
 }
 

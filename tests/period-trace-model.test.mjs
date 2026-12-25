@@ -370,9 +370,11 @@ test('项目卡四类去重：同路径被同项目两个任务引用只计 1，
 	assert.equal(card.taskCount, 2);
 	assert.equal(card.inBoundsTaskCount, 1);
 	assert.equal(card.lastActivityMs, snapshot.projects[0].lastActivityMs);
+	assert.equal('inBoundsLinkCount' in card, false);
+	assert.equal('recentLinks' in card, false);
 });
 
-test('项目卡主指标与徽章口径分离：inBoundsLinkCount 按任务累加，允许 ≥ 徽章和', () => {
+test('项目节点 inBoundsLinkCount 按任务累加，与卡片四类去重口径分离', () => {
 	const bounds = resolvePeriodTraceBounds(DEFAULT_PERIOD_TRACE_FILTER, NOW);
 	const shared = '4-成果/P/共享.md';
 	const snapshot = buildPeriodTraceSnapshot({
@@ -389,48 +391,12 @@ test('项目卡主指标与徽章口径分离：inBoundsLinkCount 按任务累�
 		notes: { [shared]: note(shared, { time: IN }) },
 		roots: ROOTS,
 	});
-	const card = buildPeriodTraceProjectCard(snapshot.projects[0]);
-	assert.equal(card.inBoundsLinkCount, 2);
+	const project = snapshot.projects[0];
+	const card = buildPeriodTraceProjectCard(project);
+	assert.equal(project.inBoundsLinkCount, 2);
 	assert.equal(card.categoryCounts.outcome, 1);
-	assert.equal(card.recentLinks.length, 1);
-	assert.equal(card.recentLinks[0].path, shared);
-});
-
-test('项目卡最近产出：只取 output/outcome 的时段内，按 mtime 降序最多 3 条且稳定', () => {
-	const bounds = resolvePeriodTraceBounds(DEFAULT_PERIOD_TRACE_FILTER, NOW);
-	const paths = [
-		'2-输出/P/O1.md',
-		'2-输出/P/O2.md',
-		'2-输出/P/O3.md',
-		'4-成果/P/R1.md',
-		'4-成果/P/R2.md',
-		'1-输入/P/I1.md',
-		'4-成果/P/Out.md',
-	];
-	const notes = {
-		'2-输出/P/O1.md': note('2-输出/P/O1.md', { time: IN - 4 * 3600_000 }),
-		'2-输出/P/O2.md': note('2-输出/P/O2.md', { time: IN - 2 * 3600_000 }),
-		'2-输出/P/O3.md': note('2-输出/P/O3.md', { time: IN }),
-		'4-成果/P/R1.md': note('4-成果/P/R1.md', { time: IN }), // 同 mtime，按路径稳定
-		'4-成果/P/R2.md': note('4-成果/P/R2.md', { time: IN - 3600_000 }),
-		'1-输入/P/I1.md': note('1-输入/P/I1.md', { time: IN }),
-		'4-成果/P/Out.md': note('4-成果/P/Out.md', { time: OUT }),
-	};
-	const links = Object.fromEntries(paths.map((p) => [p, 1]));
-	const snapshot = buildPeriodTraceSnapshot({
-		bounds,
-		projects: ['P'],
-		tasks: [task('3-任务/P/T.md', 'P', { time: IN })],
-		resolvedLinks: { '3-任务/P/T.md': links },
-		notes,
-		roots: ROOTS,
-	});
-	const card = buildPeriodTraceProjectCard(snapshot.projects[0]);
-	assert.deepEqual(
-		card.recentLinks.map((l) => l.path),
-		['2-输出/P/O3.md', '4-成果/P/R1.md', '4-成果/P/R2.md'],
-	);
-	assert.equal(card.recentLinks.length, 3);
+	assert.equal('inBoundsLinkCount' in card, false);
+	assert.equal('recentLinks' in card, false);
 });
 
 test('prunePeriodTraceDrill 全分支：projects 原样 / 项目失效→L1 / 仅任务失效→L2', () => {

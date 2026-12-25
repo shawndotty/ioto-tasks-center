@@ -46,6 +46,13 @@ function chipTitle(link: PeriodTraceLink): string {
 	return link.alias ? `${link.title} (${link.alias})` : link.title;
 }
 
+function formatLocalDateTime(ms: number): string {
+	const date = new Date(ms);
+	const hh = String(date.getHours()).padStart(2, '0');
+	const mm = String(date.getMinutes()).padStart(2, '0');
+	return `${toLocalDateString(ms)} ${hh}:${mm}`;
+}
+
 function findProject(
 	snapshot: PeriodTraceSnapshot,
 	name: string,
@@ -152,36 +159,39 @@ function renderProjectWall(
 		const primaryEl = metricsEl.createDiv({ cls: 'ioto-pt-project-card__metric' });
 		primaryEl.createSpan({
 			cls: 'ioto-pt-project-card__metric-value',
-			text: String(card.inBoundsLinkCount),
+			text: String(card.inBoundsTaskCount),
 		});
 		primaryEl.createSpan({
 			cls: 'ioto-pt-project-card__metric-label',
-			text: t('periodTrace.metric.linkedOutputs'),
+			text: t('periodTrace.metric.tasksInPeriod'),
 		});
-
-		const secondaryEl = metricsEl.createDiv({ cls: 'ioto-pt-project-card__meta' });
-		secondaryEl.createSpan({
+		metricsEl.createSpan({
 			cls: 'ioto-pt-project-card__meta-item',
-			text: `${card.taskCount} ${t('periodTrace.metric.taskFiles')}`,
-			attr: {
-				title: `${t('periodTrace.metric.taskFiles')}: ${card.inBoundsTaskCount} / ${card.taskCount}`,
-			},
-		});
-		secondaryEl.createSpan({
-			cls: 'ioto-pt-project-card__meta-item',
-			text: `${t('periodTrace.metric.lastActivity')} ${shortDate(toLocalDateString(card.lastActivityMs), nowMs)}`,
+			text: `${t('periodTrace.metric.lastUpdated')} ${shortDate(toLocalDateString(card.lastActivityMs), nowMs)}`,
+			attr: { title: formatLocalDateTime(card.lastActivityMs) },
 		});
 
-		renderBadges(cardEl, card.categoryCounts);
+		const statsEl = cardEl.createDiv({ cls: 'ioto-pt-project-card__stats' });
+		for (const category of PERIOD_TRACE_CATEGORIES) {
+			const count = card.categoryCounts[category];
+			const statEl = statsEl.createDiv({
+				cls: `ioto-pt-stat ioto-pt-stat--${category}${count === 0 ? ' is-zero' : ''}`,
+			});
+			statEl.createSpan({
+				cls: 'ioto-pt-stat__value',
+				text: String(count),
+			});
+			statEl.createSpan({
+				cls: 'ioto-pt-stat__label',
+				text: t(CATEGORY_LABEL_KEYS[category]),
+			});
+		}
 
-		if (card.recentLinks.length > 0) {
-			const recentEl = cardEl.createDiv({ cls: 'ioto-pt-project-card__recent' });
-			for (const link of card.recentLinks) {
-				recentEl.createDiv({
-					cls: 'ioto-pt-project-card__recent-item',
-					text: chipTitle(link),
-				});
-			}
+		if (card.taskCount !== card.inBoundsTaskCount) {
+			cardEl.createDiv({
+				cls: 'ioto-pt-project-card__foot',
+				text: t('periodTrace.metric.taskFilesTotal', [String(card.taskCount)]),
+			});
 		}
 	}
 }

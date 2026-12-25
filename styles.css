@@ -11299,6 +11299,7 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	color: var(--text-normal);
 	text-align: start;
 	cursor: pointer;
+	container-type: inline-size;
 }
 
 /* 核心 `button:not(.clickable-icon)` (0,1,1) 的 background 会盖掉上方卡片规则 (0,1,0)；
@@ -11328,8 +11329,9 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 .ioto-pt-project-card__metrics {
 	display: flex;
 	align-items: baseline;
+	justify-content: space-between;
 	flex-wrap: wrap;
-	gap: 10px;
+	gap: 6px 10px;
 }
 
 .ioto-pt-project-card__metric {
@@ -11358,21 +11360,85 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	font-size: var(--font-ui-smaller);
 }
 
-.ioto-pt-project-card__recent {
-	display: flex;
-	flex-direction: column;
-	gap: 3px;
-	padding-top: 4px;
-	border-top: var(--ioto-pt-chip-border);
+.ioto-pt-project-card__stats {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 4px;
 }
 
-.ioto-pt-project-card__recent-item {
+.ioto-pt-stat {
 	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	padding: 4px 2px;
+	border: var(--ioto-pt-chip-border);
+	border-radius: var(--ioto-pt-chip-radius);
+	background: var(--ioto-pt-chip-bg);
+	text-align: center;
+}
+
+.ioto-pt-stat__value {
+	font-weight: 600;
+	font-size: var(--font-ui-medium);
+	font-variant-numeric: tabular-nums;
+}
+
+.ioto-pt-stat__label {
+	max-width: 100%;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
+}
+
+.ioto-pt-stat--input {
+	border-color: color-mix(in srgb, var(--text-normal) 20%, transparent);
+}
+
+.ioto-pt-stat--input .ioto-pt-stat__value {
+	color: var(--text-normal);
+}
+
+.ioto-pt-stat--output {
+	border-color: color-mix(in srgb, var(--interactive-accent) 35%, transparent);
+}
+
+.ioto-pt-stat--output .ioto-pt-stat__value {
+	color: var(--text-accent);
+}
+
+.ioto-pt-stat--outcome {
+	border-color: color-mix(in srgb, var(--text-success) 35%, transparent);
+}
+
+.ioto-pt-stat--outcome .ioto-pt-stat__value {
+	color: var(--text-success);
+}
+
+.ioto-pt-stat--other {
+	border-color: color-mix(in srgb, var(--text-muted) 25%, transparent);
+}
+
+.ioto-pt-stat--other .ioto-pt-stat__value {
+	color: var(--text-muted);
+}
+
+.ioto-pt-stat.is-zero .ioto-pt-stat__value {
+	color: var(--text-faint);
+}
+
+.ioto-pt-project-card__foot {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+@container (max-width: 299px) {
+	.ioto-pt-project-card__stats {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
 }
 
 .ioto-pt-task-card__top {
