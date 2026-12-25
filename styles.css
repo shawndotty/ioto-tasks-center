@@ -5199,6 +5199,7 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-glass {
 	/* 玻璃面 */
 	--ioto-tv-glass-bg: color-mix(in srgb, var(--background-primary) 62%, transparent);
+	--ioto-tv-glass-card: color-mix(in srgb, var(--background-primary) 72%, transparent); /* 卡片面：比控件面 (62%) 更实，压住 --text-muted 小字 */
 	--ioto-tv-glass-border: color-mix(in srgb, var(--text-normal) 12%, transparent);
 	--ioto-tv-glass-highlight: color-mix(in srgb, #fff 8%, transparent); /* 顶部内高光 */
 
@@ -5548,6 +5549,7 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 /* 浅色主题：玻璃面提高不透明度、光斑降强度，保证文字对比度 */
 .theme-light :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-glass {
 	--ioto-tv-glass-bg: color-mix(in srgb, var(--background-primary) 78%, transparent);
+	--ioto-tv-glass-card: color-mix(in srgb, var(--background-primary) 86%, transparent);
 	--ioto-tv-glass-border: color-mix(in srgb, var(--text-normal) 10%, transparent);
 }
 .theme-light :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-glass::before { opacity: 0.5; }
@@ -9554,7 +9556,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 	--ioto-pq-panel-radius: var(--ioto-tv-radius-outer);
 	--ioto-pq-panel-shadow: var(--ioto-tv-shadow);
 	--ioto-pq-separator: 1px solid var(--ioto-tv-glass-border);
-	--ioto-pq-card: color-mix(in srgb, var(--background-primary) 55%, transparent);
+	--ioto-pq-card: var(--ioto-tv-glass-card);
 	--ioto-pq-card-border: 1px solid var(--ioto-tv-glass-border);
 	--ioto-pq-card-radius: var(--ioto-tv-radius-inner);
 	--ioto-pq-card-hover-shadow: var(--ioto-tv-shadow);
@@ -9564,7 +9566,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 }
 
 /* 内容层抬到 Aurora 背景之上；浮层自带 absolute 定位，不参与抬层（[[Plan-20261116-084625]] §3.1） */
-.ioto-pq-view.is-glass > *:not(.ioto-pq-time-popover) {
+:is(.ioto-pq-view, .ioto-pt-view).is-glass > *:not(.ioto-pq-time-popover) {
 	position: relative;
 	z-index: 1;
 }
@@ -9709,7 +9711,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 @supports not (
 	(backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
 ) {
-	.ioto-pq-view.is-glass {
+	:is(.ioto-pq-view, .ioto-pt-view).is-glass {
 		--ioto-pq-panel: var(--background-primary);
 		--ioto-pq-card: var(--background-primary);
 		--ioto-pq-chip-bg: var(--background-primary);
@@ -9729,7 +9731,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-	.ioto-pq-view.is-glass {
+	:is(.ioto-pq-view, .ioto-pt-view).is-glass {
 		--ioto-pq-panel: var(--background-primary);
 		--ioto-pq-card: var(--background-primary);
 		--ioto-pq-chip-bg: var(--background-primary);
@@ -11297,6 +11299,12 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	color: var(--text-normal);
 	text-align: start;
 	cursor: pointer;
+}
+
+/* 核心 `button:not(.clickable-icon)` (0,1,1) 的 background 会盖掉上方卡片规则 (0,1,0)；
+   玻璃档抬到 (0,3,0)，让卡片面 token（暗 72% / 浅 86%）真正生效。 */
+:is(.ioto-pq-view, .ioto-pt-view).is-glass .ioto-pt-project-card {
+	background: var(--ioto-pt-card);
 }
 
 .ioto-pt-task-card {
