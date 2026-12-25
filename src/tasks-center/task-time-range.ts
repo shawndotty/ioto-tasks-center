@@ -10,11 +10,13 @@ import type { TaskFileEntry } from './types';
 export type TaskTimeField = 'created' | 'updated';
 
 export const QUADRANT_TIME_PRESET_KEYS = [
+	'created-today',
 	'created-week',
 	'created-two-weeks',
 	'created-month',
 	'created-calendar-week',
 	'created-calendar-month',
+	'updated-today',
 	'updated-week',
 	'updated-two-weeks',
 	'updated-month',
@@ -67,7 +69,21 @@ function presetField(preset: QuadrantTimePreset): TaskTimeField {
 	return preset.startsWith('created') ? 'created' : 'updated';
 }
 
+export function startOfLocalDay(nowMs: number): number {
+	const now = new Date(nowMs);
+	return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+}
+
+export function endOfLocalDay(nowMs: number): number {
+	const start = new Date(startOfLocalDay(nowMs));
+	return (
+		new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1).getTime() -
+		1
+	);
+}
+
 function presetStartMs(preset: QuadrantTimePreset, nowMs: number): number {
+	if (preset.endsWith('today')) return startOfLocalDay(nowMs);
 	if (preset.endsWith('calendar-week')) return startOfCalendarWeek(nowMs);
 	if (preset.endsWith('calendar-month')) {
 		const now = new Date(nowMs);
@@ -76,6 +92,11 @@ function presetStartMs(preset: QuadrantTimePreset, nowMs: number): number {
 	if (preset.endsWith('two-weeks')) return nowMs - TWO_WEEKS_MS;
 	if (preset.endsWith('-month')) return nowMs - MONTH_MS;
 	return nowMs - WEEK_MS;
+}
+
+/** 仅当天预设带结束边界（当日 23:59:59.999），其余预设开放右端。 */
+function presetEndMs(preset: QuadrantTimePreset, nowMs: number): number | undefined {
+	return preset.endsWith('today') ? endOfLocalDay(nowMs) : undefined;
 }
 
 /** 本地日期字符串 → 当日 00:00:00.000 的毫秒；非法 / 不存在的日期返回 null。 */
@@ -142,6 +163,7 @@ export function resolveTaskTimeBounds(
 		return {
 			field: presetField(filter.value),
 			startMs: presetStartMs(filter.value, nowMs),
+			endMs: presetEndMs(filter.value, nowMs),
 		};
 	}
 

@@ -22,18 +22,34 @@ function entry({ ctime = 0, mtime = 0 } = {}) {
 	return { ctime, mtime };
 }
 
-test('预设：固定窗口按 now - N 天，本自然周取周一 00:00，本自然月取 1 日', () => {
+test('预设：固定窗口按 now - N 天，本自然周取周一 00:00，本自然月取 1 日，当天精确到当日末毫秒', () => {
+	const todayStart = new Date(2026, 10, 11).getTime();
+	const todayEnd = new Date(2026, 10, 12).getTime() - 1;
 	const expectations = {
-		'created-week': NOW - 7 * DAY_MS,
-		'created-two-weeks': NOW - 14 * DAY_MS,
-		'created-month': NOW - 30 * DAY_MS,
-		'created-calendar-week': new Date(2026, 10, 9).getTime(),
-		'created-calendar-month': new Date(2026, 10, 1).getTime(),
-		'updated-week': NOW - 7 * DAY_MS,
-		'updated-two-weeks': NOW - 14 * DAY_MS,
-		'updated-month': NOW - 30 * DAY_MS,
-		'updated-calendar-week': new Date(2026, 10, 9).getTime(),
-		'updated-calendar-month': new Date(2026, 10, 1).getTime(),
+		'created-today': { startMs: todayStart, endMs: todayEnd },
+		'created-week': { startMs: NOW - 7 * DAY_MS, endMs: undefined },
+		'created-two-weeks': { startMs: NOW - 14 * DAY_MS, endMs: undefined },
+		'created-month': { startMs: NOW - 30 * DAY_MS, endMs: undefined },
+		'created-calendar-week': {
+			startMs: new Date(2026, 10, 9).getTime(),
+			endMs: undefined,
+		},
+		'created-calendar-month': {
+			startMs: new Date(2026, 10, 1).getTime(),
+			endMs: undefined,
+		},
+		'updated-today': { startMs: todayStart, endMs: todayEnd },
+		'updated-week': { startMs: NOW - 7 * DAY_MS, endMs: undefined },
+		'updated-two-weeks': { startMs: NOW - 14 * DAY_MS, endMs: undefined },
+		'updated-month': { startMs: NOW - 30 * DAY_MS, endMs: undefined },
+		'updated-calendar-week': {
+			startMs: new Date(2026, 10, 9).getTime(),
+			endMs: undefined,
+		},
+		'updated-calendar-month': {
+			startMs: new Date(2026, 10, 1).getTime(),
+			endMs: undefined,
+		},
 	};
 
 	for (const preset of QUADRANT_TIME_PRESET_KEYS) {
@@ -41,14 +57,33 @@ test('预设：固定窗口按 now - N 天，本自然周取周一 00:00，本�
 			{ kind: 'preset', value: preset },
 			NOW,
 		);
-		assert.equal(bounds.startMs, expectations[preset], preset);
-		assert.equal(bounds.endMs, undefined, preset);
+		assert.equal(bounds.startMs, expectations[preset].startMs, preset);
+		assert.equal(bounds.endMs, expectations[preset].endMs, preset);
 		assert.equal(
 			bounds.field,
 			preset.startsWith('created') ? 'created' : 'updated',
 			preset,
 		);
 	}
+});
+
+test('today 预设：按本地自然日裁剪，次日 00:00 不命中', () => {
+	const bounds = resolveTaskTimeBounds(
+		{ kind: 'preset', value: 'updated-today' },
+		NOW,
+	);
+	assert.equal(
+		isTaskInTimeBounds(entry({ mtime: new Date(2026, 10, 11, 0, 0, 0).getTime() }), bounds),
+		true,
+	);
+	assert.equal(
+		isTaskInTimeBounds(entry({ mtime: new Date(2026, 10, 11, 23, 59, 59, 999).getTime() }), bounds),
+		true,
+	);
+	assert.equal(
+		isTaskInTimeBounds(entry({ mtime: new Date(2026, 10, 12, 0, 0, 0).getTime() }), bounds),
+		false,
+	);
 });
 
 test('关闭：none 返回 null；区间判定不做任何裁剪', () => {

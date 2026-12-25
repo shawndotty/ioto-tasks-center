@@ -138,6 +138,8 @@ import {
 } from './views/iotoTaskView';
 import { IOTOPriorityQuadrantView } from './views/priorityQuadrantView';
 import { IOTO_PRIORITY_QUADRANT_VIEW_TYPE } from './views/quadrant/constants';
+import { IOTOPeriodTraceView } from './views/period-trace/periodTraceView';
+import { IOTO_PERIOD_TRACE_VIEW_TYPE } from './views/period-trace/constants';
 import { probeEmbeddedEditorSupport } from './views/ioto-task/embedded-editor';
 import {
 	createFoldStorage,
@@ -216,6 +218,7 @@ import {
 import {
 	activateIOTOProjectCenterView,
 	activateIOTOTasksCenterView,
+	activatePeriodTraceView,
 	activatePriorityQuadrantView,
 	appendTaskViewMenuItems,
 	getTasksCenterView,
@@ -236,6 +239,8 @@ export default class IOTOTasksCenter extends Plugin {
 	/** IOTOTask 视图是否支持内联编辑（onload 时做一次能力探测，失败则降级） */
 	private supportsInlineEdit = false;
 	private vaultRefreshTimer: number | null = null;
+	/** metadataCache.resolve 的时段轨迹专用防抖句柄（补「链接解析完成」这一拍）。 */
+	private periodTraceResolveTimer: number | null = null;
 	private pendingFullRefresh = false;
 	private readonly pendingProjectRefreshes = new Set<string>();
 	/** 悬浮按钮同步的一帧合并句柄（[[Plan-20261019-190001]] §3.8）。 */
@@ -392,6 +397,21 @@ export default class IOTOTasksCenter extends Plugin {
 						this.settings.taskTemplateConfigs[type],
 					getDateTaskDateFormat: () =>
 						this.settings.dateTaskDateFormat,
+				}),
+		);
+		this.registerView(
+			IOTO_PERIOD_TRACE_VIEW_TYPE,
+			(leaf) =>
+				new IOTOPeriodTraceView(leaf, {
+					getTasksRootPath: () => this.settings.tasksRootPath,
+					getInputRootPath: () => this.settings.inputRootPath,
+					getOutputRootPath: () => this.settings.outputRootPath,
+					getOutcomeRootPath: () => this.settings.outcomeRootPath,
+					getHiddenProjectNames: () =>
+						this.settings.hiddenProjectNames,
+					getAppearanceStyle: () => this.settings.appearanceStyle,
+					getUseIOTOTaskViewAsDefault: () =>
+						this.settings.useIOTOTaskViewAsDefault,
 				}),
 		);
 
@@ -938,6 +958,11 @@ export default class IOTOTasksCenter extends Plugin {
 			id: 'open-priority-quadrant-view',
 			name: t('command.openPriorityQuadrantView'),
 			callback: () => this.activatePriorityQuadrantView(),
+		});
+		this.addCommand({
+			id: 'open-period-trace-view',
+			name: t('command.openPeriodTraceView'),
+			callback: () => this.activatePeriodTraceView(),
 		});
 
 		this.addCommand({
@@ -1789,6 +1814,10 @@ export default class IOTOTasksCenter extends Plugin {
 		await activatePriorityQuadrantView(this.app);
 	}
 
+	async activatePeriodTraceView(): Promise<void> {
+		await activatePeriodTraceView(this.app);
+	}
+
 	private getTasksCenterView(): IOTOTasksCenterView | null {
 		return getTasksCenterView(this.app);
 	}
@@ -1931,12 +1960,29 @@ export default class IOTOTasksCenter extends Plugin {
 				this.queueVaultRefresh('rename', file.path, oldPath);
 			}),
 		);
+		this.registerEvent(
+			this.app.metadataCache.on('resolve', () => {
+				this.queuePeriodTraceRefresh();
+			}),
+		);
 		this.register(() => {
 			if (this.vaultRefreshTimer !== null) {
 				window.clearTimeout(this.vaultRefreshTimer);
 				this.vaultRefreshTimer = null;
 			}
+			if (this.periodTraceResolveTimer !== null) {
+				window.clearTimeout(this.periodTraceResolveTimer);
+				this.periodTraceResolveTimer = null;
+			}
 		});
+	}
+
+	private queuePeriodTraceRefresh(): void {
+		if (this.periodTraceResolveTimer !== null) return;
+		this.periodTraceResolveTimer = window.setTimeout(() => {
+			this.periodTraceResolveTimer = null;
+			void this.refreshPeriodTraceViews();
+		}, 200);
 	}
 
 	// --- 生命周期：解析缓存跨会话持久化（[[Plan-20261127-142715]] §P0-1） ---
@@ -2122,8 +2168,9 @@ export default class IOTOTasksCenter extends Plugin {
 		}
 
 		await this.refreshProjectCountsOnly(projectNames);
-		// 象限是跨项目聚合，单项目角标刷新替代不了，定向分支也要刷。
+		// 象限与时段轨迹是跨项目聚合，单项目角标刷新替代不了，定向分支也要刷。
 		await this.refreshPriorityQuadrantViews();
+		await this.refreshPeriodTraceViews();
 		this.scheduleTaskFileCacheFlush();
 		this.scheduleNoteBodyCacheFlush();
 	}
@@ -2398,6 +2445,15 @@ export default class IOTOTasksCenter extends Plugin {
 			}
 		}
 
+		for (const leaf of this.app.workspace.getLeavesOfType(
+			IOTO_PERIOD_TRACE_VIEW_TYPE,
+		)) {
+			const view = leaf.view;
+			if (view instanceof IOTOPeriodTraceView) {
+				void view.handleSettingsChange();
+			}
+		}
+
 		// 设置开关即时生效：改根目录 / 关开关都靠这一行刷悬浮按钮（§3.9）。
 		this.scheduleViewToggleSync();
 	}
@@ -2422,6 +2478,7 @@ export default class IOTOTasksCenter extends Plugin {
 		}
 
 		await this.refreshPriorityQuadrantViews();
+		await this.refreshPeriodTraceViews();
 		this.scheduleTaskFileCacheFlush();
 	}
 
@@ -2436,14 +2493,31 @@ export default class IOTOTasksCenter extends Plugin {
 		}
 	}
 
+	private async refreshPeriodTraceViews(): Promise<void> {
+		for (const leaf of this.app.workspace.getLeavesOfType(
+			IOTO_PERIOD_TRACE_VIEW_TYPE,
+		)) {
+			const view = leaf.view;
+			if (view instanceof IOTOPeriodTraceView) {
+				await view.refreshFromVaultChange();
+			}
+		}
+	}
+
 	private shouldRefreshTasksCenter(path: string, oldPath?: string): boolean {
-		const tasksRootPath = this.settings.tasksRootPath;
+		const roots = [
+			this.settings.tasksRootPath,
+			this.settings.inputRootPath,
+			this.settings.outputRootPath,
+			this.settings.outcomeRootPath,
+		];
 		return [path, oldPath]
 			.filter((value): value is string => Boolean(value))
-			.some(
-				(candidate) =>
-					candidate === tasksRootPath ||
-					candidate.startsWith(`${tasksRootPath}/`),
+			.some((candidate) =>
+				roots.some(
+					(root) =>
+						candidate === root || candidate.startsWith(`${root}/`),
+				),
 			);
 	}
 }

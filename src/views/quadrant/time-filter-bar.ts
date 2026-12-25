@@ -24,7 +24,14 @@ import {
 	createQuadrantControlIcon,
 } from './control-icon';
 
+type QuadrantMenuPreset = Exclude<
+	QuadrantTimePreset,
+	'created-today' | 'updated-today'
+>;
+
 const PRESET_LABEL_KEYS: Record<QuadrantTimePreset, TranslationKey> = {
+	'created-today': 'periodTrace.time.today',
+	'updated-today': 'periodTrace.time.today',
 	'created-week': 'priorityQuadrant.time.presetWeek',
 	'created-two-weeks': 'priorityQuadrant.time.presetTwoWeeks',
 	'created-month': 'priorityQuadrant.time.presetMonth',
@@ -40,20 +47,22 @@ const PRESET_LABEL_KEYS: Record<QuadrantTimePreset, TranslationKey> = {
 const PRESET_GROUPS: Array<{
 	field: TaskTimeField;
 	label: TranslationKey;
-	presets: QuadrantTimePreset[];
+	presets: QuadrantMenuPreset[];
 }> = [
 	{
 		field: 'created',
 		label: 'priorityQuadrant.time.groupCreated',
-		presets: QUADRANT_TIME_PRESET_KEYS.filter((preset) =>
-			preset.startsWith('created'),
+		presets: QUADRANT_TIME_PRESET_KEYS.filter(
+			(preset): preset is QuadrantMenuPreset =>
+				preset.startsWith('created') && !preset.endsWith('today'),
 		),
 	},
 	{
 		field: 'updated',
 		label: 'priorityQuadrant.time.groupUpdated',
-		presets: QUADRANT_TIME_PRESET_KEYS.filter((preset) =>
-			preset.startsWith('updated'),
+		presets: QUADRANT_TIME_PRESET_KEYS.filter(
+			(preset): preset is QuadrantMenuPreset =>
+				preset.startsWith('updated') && !preset.endsWith('today'),
 		),
 	},
 ];

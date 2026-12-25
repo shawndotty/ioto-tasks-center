@@ -1,0 +1,43 @@
+/**
+ * 「时段轨迹」渲染上下文（叶子类型模块：只允许 `import type`）。
+ */
+
+import type { App } from 'obsidian';
+
+import type {
+	PeriodTraceCategory,
+	PeriodTraceFilter,
+	PeriodTraceSnapshot,
+} from '../../tasks-center/period-trace-model';
+import type { TaskTimeField } from '../../tasks-center/task-time-range';
+
+export interface PeriodTraceViewContext {
+	readonly app: App;
+	getFilter(): PeriodTraceFilter;
+	getField(): TaskTimeField;
+	getSnapshot(): PeriodTraceSnapshot | null;
+	isProjectCollapsed(projectName: string): boolean;
+	isTaskExpanded(taskPath: string): boolean;
+	isOutOfBoundsExpanded(
+		taskPath: string,
+		category: PeriodTraceCategory,
+	): boolean;
+	toggleProject(projectName: string): void;
+	toggleTask(taskPath: string): void;
+	toggleOutOfBounds(taskPath: string, category: PeriodTraceCategory): void;
+	setAllExpanded(expanded: boolean): void;
+	setFilter(filter: PeriodTraceFilter): void;
+	setField(field: TaskTimeField): void;
+	refresh(): void;
+	openTimeRangeEditor(anchorEl: HTMLElement): void;
+	openLink(
+		path: string,
+		kind: 'task' | 'note',
+		mods: MouseEvent | null,
+	): Promise<void>;
+	triggerHoverPreview(
+		event: MouseEvent,
+		targetEl: HTMLElement,
+		path: string,
+	): void;
+}

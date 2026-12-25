@@ -5196,7 +5196,7 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
    - 参考图：深色 Aurora 渐变 + 玻璃卡 + 图标徽章 + 大标题 + 内嵌面板。
    ============================================================ */
 
-:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-glass {
+:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-glass {
 	/* 玻璃面 */
 	--ioto-tv-glass-bg: color-mix(in srgb, var(--background-primary) 62%, transparent);
 	--ioto-tv-glass-border: color-mix(in srgb, var(--text-normal) 12%, transparent);
@@ -5238,7 +5238,7 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 }
 
 /* Aurora 背景层：固定在视图根，不随滚动；内容在其上方滑动 */
-:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-glass::before {
+:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-glass::before {
 	content: "";
 	position: absolute;
 	inset: 0;
@@ -5546,11 +5546,11 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 
 /* 主题适配 / 降级 / 移动端 */
 /* 浅色主题：玻璃面提高不透明度、光斑降强度，保证文字对比度 */
-.theme-light :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-glass {
+.theme-light :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-glass {
 	--ioto-tv-glass-bg: color-mix(in srgb, var(--background-primary) 78%, transparent);
 	--ioto-tv-glass-border: color-mix(in srgb, var(--text-normal) 10%, transparent);
 }
-.theme-light :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-glass::before { opacity: 0.5; }
+.theme-light :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-glass::before { opacity: 0.5; }
 
 /* 不支持 backdrop-filter：退回不透明面（仍保留圆角/阴影/强调条） */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -5587,12 +5587,12 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 }
 
 /* 移动端：降 blur / 间距，保性能与触控热区（沿用既有 .is-phone 触控改动） */
-.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-glass {
+.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-glass {
 	--ioto-tv-blur: 12px;
 	--ioto-tv-section-gap: 14px;
 	--ioto-tv-scroll-pad: 12px;
 }
-.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-glass::before { filter: blur(18px) saturate(115%); }
+.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-glass::before { filter: blur(18px) saturate(115%); }
 
 /* ============================================================
    IOTOTask 视图 · 现代风格（`.is-modern`）
@@ -5605,7 +5605,7 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
    - 注意：`modern` 命中既有 `:not(.is-glass)` 的勾选框规则，故下方对勾选框显式覆盖。
    ============================================================ */
 
-:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-modern {
+:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-modern {
 	/* 几何：更圆、更舒展 */
 	--ioto-tv-radius: 14px;          /* Section 外层卡 */
 	--ioto-tv-radius-inner: 10px;    /* 任务行内嵌面板 */
@@ -5821,7 +5821,7 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 }
 
 /* 浅色主题：投影与分层略增强，保证白底上分层可辨 */
-.theme-light :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-modern {
+.theme-light :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-modern {
 	--ioto-tv-canvas: color-mix(in srgb, var(--background-secondary) 35%, var(--background-primary));
 	--ioto-tv-elev-1: 0 1px 2px rgb(0 0 0 / 6%), 0 2px 6px -2px rgb(0 0 0 / 6%);
 }
@@ -5836,7 +5836,7 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 }
 
 /* 移动端：收紧间距与圆角（沿用既有 .is-phone 触控改动） */
-.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-modern {
+.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-modern {
 	--ioto-tv-section-gap: 12px;
 	--ioto-tv-radius: 12px;
 }
@@ -5853,7 +5853,7 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
    - Johnny 确认：Section 标题不弱化（沿用基线样式）；行取「轻量留缝」（非通栏 flush）。
    ============================================================ */
 
-:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-simple {
+:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-simple {
 	/* 几何：克制的小圆角 + 行间轻量留缝 */
 	--ioto-tv-radius: 12px;          /* Section 外层卡 */
 	--ioto-tv-radius-row: 6px;       /* 任务行 */
@@ -6084,7 +6084,7 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 .ioto-task-view.is-simple .ioto-task-view__badge[data-kind="pin"]     { --ink: #be123c; }
 
 /* 深浅自适应：深色下画布收一点混比、选中态提高 accent alpha（暗底低 alpha 不够醒目） */
-.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-simple {
+.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-simple {
 	--ioto-tv-canvas: color-mix(in srgb, var(--background-secondary) 55%, var(--background-primary));
 }
 
@@ -6108,7 +6108,7 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 }
 
 /* 移动端：收紧 Section 间距与行距，略增行内边距保触控热区 */
-.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-simple {
+.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-simple {
 	--ioto-tv-section-gap: 12px;
 	--ioto-tv-radius: 12px;
 	--ioto-tv-pad-x: 12px;
@@ -6132,7 +6132,7 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
    ============================================================ */
 
 /* ── 莫兰迪 · 亮色（基段，跟随 .theme-light）── */
-:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-morandi {
+:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-morandi {
 	/* (1) 接管插件正文 / 续写 / 内嵌编辑器实际读取的核心语义变量 */
 	--background-primary: #FCFAF6;        /* 卡片面 / 编辑器面（暖白，非纯白） */
 	--background-secondary: #F7F4EF;      /* 画布（暖米白，替代纯白） */
@@ -6191,12 +6191,12 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
    这一层分层失效（其余四套外观在根节点同样被盖，但它们的画布差异极小、不易察觉；
    morandi 的画布是核心设计元素，故显式提高特指度夺回）。此处用 (0,4,0) 的作用域，
    只作用于 morandi 视图，不影响其它外观与桥接到 document.body 的浮层。 */
-.workspace-leaf-content .view-content:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-morandi {
+.workspace-leaf-content .view-content:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-morandi {
 	background: var(--background-secondary);
 }
 
 /* ── 莫兰迪 · 暗色（跟随 .theme-dark）── */
-.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-morandi {
+.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-morandi {
 	--background-primary: #252528;
 	--background-secondary: #1C1C1E;
 	--background-secondary-alt: #2E2E32;
@@ -6464,21 +6464,21 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 
 /* 系统「增加对比度」兜底：增强文字 / 边框对比（媒体查询内不再嵌媒体查询，故拆两段） */
 @media (prefers-contrast: more) {
-	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-morandi {
+	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-morandi {
 		--text-normal: #1A1A1A;
 		--ioto-tv-m-border: #B0A89C;
 	}
 }
 
 @media (prefers-contrast: more) {
-	.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-morandi {
+	.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-morandi {
 		--text-normal: #F0F0F0;
 		--ioto-tv-m-border: #5A5A60;
 	}
 }
 
 /* 移动端：收紧 Section 间距与行内边距 */
-.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-morandi {
+.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-morandi {
 	--ioto-tv-section-gap: 12px;
 	--ioto-tv-radius: 10px;
 	--ioto-tv-pad-x: 12px;
@@ -6531,7 +6531,7 @@ body:not(.is-phone) .ioto-project-note-modal {
    ============================================================ */
 
 /* ── 鼠尾草 · 亮色（基段，跟随 .theme-light）── */
-:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-sage {
+:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-sage {
 	/* (1) 接管插件正文 / 续写 / 内嵌编辑器实际读取的核心语义变量 */
 	--background-primary: #FDFEFC;        /* 卡片面 / 编辑器面 */
 	--background-secondary: #EDF2ED;      /* 画布（鼠尾草绿） */
@@ -6606,12 +6606,12 @@ body:not(.is-phone) .ioto-project-note-modal {
 /* 画布底色夺回（同 morandi 先例）：核心 `.workspace-split.mod-root .view-content`
    特异度 (0,3,0) 会盖过 `.ioto-task-view.is-sage` (0,2,0)。只覆盖 background-color，
    保留根块上的 background-image 径向渐变。 */
-.workspace-leaf-content .view-content:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-sage {
+.workspace-leaf-content .view-content:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-sage {
 	background-color: var(--background-secondary);
 }
 
 /* ── 鼠尾草 · 暗色（跟随 .theme-dark）：仅覆盖颜色令牌 ── */
-.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-sage {
+.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-sage {
 	--background-primary: #1B231E;
 	--background-secondary: #131915;
 	--background-secondary-alt: #222C26;
@@ -6896,21 +6896,21 @@ body:not(.is-phone) .ioto-project-note-modal {
 
 /* 系统「增加对比度」兜底：增强文字 / 控件边框对比（媒体查询内不再嵌媒体查询，故拆两段） */
 @media (prefers-contrast: more) {
-	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-sage {
+	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-sage {
 		--text-normal: #121A15;
 		--ioto-tv-s-border-strong: #9FB5A4;
 	}
 }
 
 @media (prefers-contrast: more) {
-	.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-sage {
+	.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-sage {
 		--text-normal: #F2F7F3;
 		--ioto-tv-s-border-strong: #55695C;
 	}
 }
 
 /* 移动端：收紧 Section 间距与外层圆角 */
-.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-sage {
+.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-sage {
 	--ioto-tv-section-gap: 12px;
 	--ioto-tv-radius: 12px;
 	--ioto-tv-pad-x: 12px;
@@ -6936,7 +6936,7 @@ body:not(.is-phone) .ioto-project-note-modal {
    ============================================================ */
 
 /* ── 星云 · 暗色（原生主设计，基段）── */
-:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-nebula {
+:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-nebula {
 	/* (1) 接管插件正文 / 续写 / 内嵌编辑器实际读取的核心语义变量 */
 	--background-primary: #121629;        /* 卡片面 / 编辑器面 */
 	--background-secondary: #0A0D18;      /* 画布（深靛近黑） */
@@ -7016,12 +7016,12 @@ body:not(.is-phone) .ioto-project-note-modal {
 /* 画布底色夺回（同 morandi / sage 先例）：核心 `.workspace-split.mod-root .view-content`
    特异度 (0,3,0) 会盖过 `.ioto-task-view.is-nebula` (0,2,0)。只覆盖 background-color，
    保留根块上的 background-image 径向渐变。 */
-.workspace-leaf-content .view-content:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-nebula {
+.workspace-leaf-content .view-content:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-nebula {
 	background-color: var(--background-secondary);
 }
 
 /* ── 星云 · 浅色（同源派生，跟随 .theme-light）：仅覆盖颜色令牌 ── */
-.theme-light :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-nebula {
+.theme-light :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-nebula {
 	--background-primary: #FFFFFF;        /* 卡片面 */
 	--background-secondary: #EEF0FA;      /* 画布（淡薰衣草靛） */
 	--background-secondary-alt: #F5F6FC;  /* 表头带 / 次级面 */
@@ -7324,21 +7324,21 @@ body:not(.is-phone) .ioto-project-note-modal {
 
 /* 系统「增加对比度」兜底：增强文字 / 控件边框对比（媒体查询内不再嵌媒体查询，故拆两段） */
 @media (prefers-contrast: more) {
-	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-nebula {
+	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-nebula {
 		--text-normal: #F7F9FF;
 		--ioto-tv-n-border-strong: #6C7BA8;
 	}
 }
 
 @media (prefers-contrast: more) {
-	.theme-light :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-nebula {
+	.theme-light :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-nebula {
 		--text-normal: #0C1020;
 		--ioto-tv-n-border-strong: #8E99C8;
 	}
 }
 
 /* 移动端：收紧 Section 间距与外层圆角 */
-.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-nebula {
+.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-nebula {
 	--ioto-tv-section-gap: 12px;
 	--ioto-tv-radius: 12px;
 	--ioto-tv-pad-x: 12px;
@@ -7349,7 +7349,7 @@ body:not(.is-phone) .ioto-project-note-modal {
    浅色：雾蓝流场画布 + 磨砂面板 + 实白任务行 + 药丸控件 + 探索蓝点睛；
    深色：极夜深蓝画布 + 明度阶梯面板 + 亮品牌蓝 + 深墨字强调（--text-on-accent 禁改白）。
    ============================================================ */
-:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-deepseek {
 	--background-primary: #FFFFFF;
 	--background-secondary: #EEF3FB;
 	--background-secondary-alt: #F3F7FC;
@@ -7432,11 +7432,11 @@ body:not(.is-phone) .ioto-project-note-modal {
 
 /* 夺回被核心 .workspace-leaf-content .view-content (0,3,0) 盖掉的画布底色；
    只写 background-color，避免 shorthand 抹掉根块上的 background-image */
-.workspace-leaf-content .view-content:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+.workspace-leaf-content .view-content:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-deepseek {
 	background-color: var(--background-secondary);
 }
 
-.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-deepseek {
 	--background-primary: #121929;
 	--background-secondary: #0A0F1A;
 	--background-secondary-alt: #172033;
@@ -7692,10 +7692,10 @@ body:not(.is-phone) .ioto-project-note-modal {
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-deepseek {
 		--ioto-tv-d-panel-bg: #F6F9FD;
 	}
-	.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+	.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-deepseek {
 		--ioto-tv-d-panel-bg: #131C2E;
 	}
 	.ioto-task-view.is-deepseek .ioto-task-view__section {
@@ -7705,10 +7705,10 @@ body:not(.is-phone) .ioto-project-note-modal {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-deepseek {
 		--ioto-tv-d-panel-bg: #F6F9FD;
 	}
-	.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+	.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-deepseek {
 		--ioto-tv-d-panel-bg: #131C2E;
 	}
 	.ioto-task-view.is-deepseek .ioto-task-view__section {
@@ -7718,17 +7718,17 @@ body:not(.is-phone) .ioto-project-note-modal {
 }
 
 @media (prefers-contrast: more) {
-	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-deepseek {
 		--ioto-tv-d-panel-border: rgba(9, 45, 78, .35);
 		--ioto-tv-d-border: rgba(9, 45, 78, .25);
 	}
-	.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+	.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-deepseek {
 		--ioto-tv-d-panel-border: rgba(255, 255, 255, .3);
 		--ioto-tv-d-border: rgba(255, 255, 255, .22);
 	}
 }
 
-.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view).is-deepseek {
+.is-phone :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-deepseek {
 	--ioto-tv-section-gap: 12px;
 	--ioto-tv-radius: 12px;
 	--ioto-tv-pad-x: 12px;
@@ -8775,7 +8775,7 @@ button[aria-pressed='true']
 
 /* ===== Priority Quadrant View ===== */
 
-.ioto-pq-view {
+:is(.ioto-pq-view, .ioto-pt-view) {
 	/* 外观别名层：默认值逐项等于 card 档改动前的计算值 → card 零回归。
 	   各风格档只覆盖这些别名，结构规则只写一遍（[[Plan-20261116-052507]] §3.4）。 */
 	--ioto-pq-frame-gap: 10px;
@@ -9543,7 +9543,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 /* ── 外观档位：只覆盖别名变量，结构规则共用（[[Plan-20261116-052507]] §3.5）── */
 
 /* glass：Aurora 由第 1 层根块 `::before` 提供；面板 / 侧栏模糊，卡片不模糊（E3） */
-.ioto-pq-view.is-glass {
+:is(.ioto-pq-view, .ioto-pt-view).is-glass {
 	--ioto-pq-frame-gap: 14px;
 	--ioto-pq-pad: 20px;
 	--ioto-pq-pad-bottom: 20px;
@@ -9577,7 +9577,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 }
 
 /* modern：画布 / 表面分层，无边框 + 大圆角 + 浅投影 */
-.ioto-pq-view.is-modern {
+:is(.ioto-pq-view, .ioto-pt-view).is-modern {
 	--ioto-pq-frame-gap: 12px;
 	--ioto-pq-pad: 14px;
 	--ioto-pq-pad-bottom: 14px;
@@ -9597,7 +9597,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 }
 
 /* simple：白卡 + 发丝线，靠明度差分层的克制外观 */
-.ioto-pq-view.is-simple {
+:is(.ioto-pq-view, .ioto-pt-view).is-simple {
 	--ioto-pq-frame-gap: 12px;
 	--ioto-pq-pad: 14px;
 	--ioto-pq-pad-bottom: 14px;
@@ -9615,7 +9615,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 }
 
 /* morandi：核心变量已由第 1 层重映射为暖色板，这里只补几何与排版 */
-.ioto-pq-view.is-morandi {
+:is(.ioto-pq-view, .ioto-pt-view).is-morandi {
 	--ioto-pq-frame-gap: 14px;
 	--ioto-pq-pad: 16px;
 	--ioto-pq-pad-bottom: 16px;
@@ -9631,7 +9631,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 
 /* sage：核心变量已由第 1 层接管为鼠尾草清绿色板，这里只做 --ioto-pq-* → sage 令牌映射。
    sage 的 --text-faint 已过 AA（4.58:1 / 4.64:1），不需要 morandi 那样的弱文字提档 */
-.ioto-pq-view.is-sage {
+:is(.ioto-pq-view, .ioto-pt-view).is-sage {
 	--ioto-pq-frame-gap: 12px;
 	--ioto-pq-pad: 14px;
 	--ioto-pq-pad-bottom: 14px;
@@ -9650,7 +9650,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 
 /* nebula：核心变量已由第 1 层接管为星云夜幕蓝色板，这里只做 --ioto-pq-* → nebula 令牌映射。
    nebula 的 --text-faint 已过 AA（暗 5.15:1 / 浅 4.85:1），不需要 morandi 那样的弱文字提档 */
-.ioto-pq-view.is-nebula {
+:is(.ioto-pq-view, .ioto-pt-view).is-nebula {
 	--ioto-pq-frame-gap: 12px;
 	--ioto-pq-pad: 14px;
 	--ioto-pq-pad-bottom: 14px;
@@ -9668,7 +9668,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 }
 
 /* deepseek：探索蓝令牌映射（浅雾蓝磨砂 + 实白卡 + 淡蓝胶囊；暗色自动切极夜深蓝） */
-.ioto-pq-view.is-deepseek {
+:is(.ioto-pq-view, .ioto-pt-view).is-deepseek {
 	--ioto-pq-frame-gap: 14px;
 	--ioto-pq-pad: 16px;
 	--ioto-pq-pad-bottom: 16px;
@@ -9762,13 +9762,13 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 
 /* 触屏兜底：宽屏平板/手机（容器可能 >1024px）也统一 32px 触控高度，
    避免「宽屏平板按钮偏矮」（[[Plan-20261116-103424]] §4.6）。 */
-.is-tablet .ioto-pq-view,
-.is-phone .ioto-pq-view {
+.is-tablet :is(.ioto-pq-view, .ioto-pt-view),
+.is-phone :is(.ioto-pq-view, .ioto-pt-view) {
 	--ioto-pq-control-h: 32px;
 }
 
 /* 移动端：收紧间距；玻璃面板降低模糊半径（沿用 TaskView 的 .is-phone 策略） */
-.is-phone .ioto-pq-view.is-glass {
+.is-phone :is(.ioto-pq-view, .ioto-pt-view).is-glass {
 	--ioto-pq-frame-gap: 12px;
 	--ioto-pq-pad: 14px;
 	--ioto-pq-pad-bottom: 14px;
@@ -9782,11 +9782,11 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 	backdrop-filter: blur(12px) saturate(var(--ioto-tv-saturate));
 }
 
-.is-phone .ioto-pq-view.is-modern,
-.is-phone .ioto-pq-view.is-simple,
-.is-phone .ioto-pq-view.is-morandi,
-.is-phone .ioto-pq-view.is-sage,
-.is-phone .ioto-pq-view.is-nebula {
+.is-phone :is(.ioto-pq-view, .ioto-pt-view).is-modern,
+.is-phone :is(.ioto-pq-view, .ioto-pt-view).is-simple,
+.is-phone :is(.ioto-pq-view, .ioto-pt-view).is-morandi,
+.is-phone :is(.ioto-pq-view, .ioto-pt-view).is-sage,
+.is-phone :is(.ioto-pq-view, .ioto-pt-view).is-nebula {
 	--ioto-pq-frame-gap: 10px;
 	--ioto-pq-pad: 12px;
 	--ioto-pq-pad-bottom: 12px;
@@ -9794,7 +9794,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 	--ioto-pq-grid-gap: 10px;
 }
 
-.is-phone .ioto-pq-view.is-deepseek {
+.is-phone :is(.ioto-pq-view, .ioto-pt-view).is-deepseek {
 	--ioto-pq-frame-gap: 10px;
 	--ioto-pq-pad: 12px;
 	--ioto-pq-pad-bottom: 12px;
@@ -9996,7 +9996,7 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
      下面别名块的默认值逐项等于改造前的字面量 → 逐像素一致。
    - 跟随档由 JS 在视图根挂 `is-glass / is-modern / is-simple / is-morandi / is-sage / is-nebula / is-deepseek`
      （`card` 不挂类）。第 1 层已把 18 处外观根块选择器扩为
-     `:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view)`，
+     `:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view)`，
      于是 `--ioto-tv-*` / 核心变量 / Aurora 层在这里白拿。
    - 本层只做「别名覆盖 + 少量结构附加」：基线声明已改为消费 `--ioto-tc-*`，
      特异度不再参与，状态类各自换对应别名（[[Plan-20261116-183314]] E2/E6）。
@@ -11012,3 +11012,348 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	font-size: var(--font-ui-smaller);
 	white-space: nowrap;
 }
+
+/* ===== Period Trace View（[[Plan-20261225-223738]] §4 P4） ===== */
+
+.ioto-pt-view {
+	/* 别名层逐项等于 `.ioto-pq-view` 的 card 基线；7 档覆盖写在共用
+	   `:is(.ioto-pq-view, .ioto-pt-view).is-*` 变量块里，零漂移。 */
+	--ioto-pt-frame-gap: var(--ioto-pq-frame-gap);
+	--ioto-pt-pad: var(--ioto-pq-pad);
+	--ioto-pt-pad-bottom: var(--ioto-pq-pad-bottom);
+	--ioto-pt-panel: var(--ioto-pq-panel);
+	--ioto-pt-panel-border: var(--ioto-pq-panel-border);
+	--ioto-pt-panel-radius: var(--ioto-pq-panel-radius);
+	--ioto-pt-panel-shadow: var(--ioto-pq-panel-shadow);
+	--ioto-pt-card: var(--ioto-pq-card);
+	--ioto-pt-card-border: var(--ioto-pq-card-border);
+	--ioto-pt-card-radius: var(--ioto-pq-card-radius);
+	--ioto-pt-card-pad: var(--ioto-pq-card-pad);
+	--ioto-pt-card-shadow: var(--ioto-pq-card-shadow);
+	--ioto-pt-chip-bg: var(--ioto-pq-chip-bg);
+	--ioto-pt-chip-border: var(--ioto-pq-chip-border);
+	--ioto-pt-chip-radius: var(--ioto-pq-chip-radius);
+	--ioto-pt-chip-pad: var(--ioto-pq-chip-pad);
+	--ioto-pt-control-h: var(--ioto-pq-control-h);
+	--ioto-pt-motion: var(--ioto-pq-motion);
+
+	container: ioto-pt / inline-size;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 0;
+	gap: var(--ioto-pt-frame-gap);
+	padding: var(--ioto-pt-pad);
+	overflow: clip;
+}
+
+/* 核心 `.workspace-leaf-content .view-content` 的 padding 会盖过视图根；
+   以同特指度夺回并保留 iOS 安全区兜底。 */
+.workspace-leaf-content .view-content.ioto-pt-view {
+	padding: var(--ioto-pt-pad);
+	padding-bottom: max(
+		var(--safe-area-inset-bottom),
+		var(--ioto-pt-pad-bottom)
+	);
+	/* 不生成滚动容器，避免焦点驱动滚动把顶栏裁掉（card 档无 is-* 兜底） */
+	overflow: clip;
+}
+
+/* 自定义时间浮层继承时段轨迹的主题变量 */
+.ioto-pt-view .ioto-pq-time-popover {
+	--ioto-pq-panel-border: var(--ioto-pt-panel-border);
+	--ioto-pq-panel-radius: var(--ioto-pt-panel-radius);
+	--ioto-pq-chip-border: var(--ioto-pt-chip-border);
+	--ioto-pq-chip-bg: var(--ioto-pt-chip-bg);
+}
+
+.ioto-pt-header {
+	flex: 0 0 auto;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.ioto-pt-header__top,
+.ioto-pt-header__controls {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.ioto-pt-header__title {
+	font-size: var(--font-ui-medium);
+	font-weight: 600;
+}
+
+.ioto-pt-summary {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-pt-header__actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-inline-start: auto;
+}
+
+.ioto-pt-icon-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--ioto-pt-control-h);
+	height: var(--ioto-pt-control-h);
+	padding: 0;
+	border: var(--ioto-pt-card-border);
+	border-radius: var(--ioto-pt-card-radius);
+	background: var(--ioto-pt-card);
+	color: var(--text-normal);
+	cursor: pointer;
+}
+
+.ioto-pt-icon-btn:hover {
+	border-color: var(--interactive-accent);
+}
+
+.ioto-pt-header__controls {
+	min-height: var(--ioto-pt-control-h);
+}
+
+.ioto-pt-preset,
+.ioto-pt-field {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.ioto-pt-preset__label {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-pt-preset__select,
+.ioto-pt-field__btn {
+	height: var(--ioto-pt-control-h);
+	border: var(--ioto-pt-chip-border);
+	border-radius: var(--ioto-pt-chip-radius);
+	background: var(--ioto-pt-chip-bg);
+	color: var(--text-normal);
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-pt-preset__menu {
+	display: none;
+	align-items: center;
+	gap: 6px;
+	height: var(--ioto-pt-control-h);
+	padding: 0 10px;
+	border: var(--ioto-pt-chip-border);
+	border-radius: var(--ioto-pt-chip-radius);
+	background: var(--ioto-pt-chip-bg);
+	color: var(--text-normal);
+	cursor: pointer;
+}
+
+.ioto-pt-field__btn {
+	padding: 0 10px;
+	cursor: pointer;
+}
+
+.ioto-pt-field__btn.is-active {
+	border-color: var(--interactive-accent);
+	color: var(--text-accent);
+	font-weight: 600;
+}
+
+.ioto-pt-range-text {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+}
+
+.ioto-pt-field-badge {
+	padding: 2px 8px;
+	border: var(--ioto-pt-chip-border);
+	border-radius: var(--ioto-pt-chip-radius);
+	background: var(--ioto-pt-chip-bg);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-pt-body {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.ioto-pt-empty {
+	padding: 24px 12px;
+	color: var(--text-muted);
+	text-align: center;
+}
+
+.ioto-pt-project,
+.ioto-pt-task {
+	border: var(--ioto-pt-card-border);
+	border-radius: var(--ioto-pt-card-radius);
+	background: var(--ioto-pt-card);
+	box-shadow: var(--ioto-pt-card-shadow);
+	transition: border-color var(--ioto-pt-motion), box-shadow var(--ioto-pt-motion);
+}
+
+.ioto-pt-project__header,
+.ioto-pt-task__header {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	width: 100%;
+	padding: var(--ioto-pt-card-pad);
+	border: 0;
+	background: transparent;
+	color: var(--text-normal);
+	text-align: start;
+	cursor: pointer;
+}
+
+.ioto-pt-project__header:hover,
+.ioto-pt-task__header:hover {
+	border-color: var(--interactive-accent);
+}
+
+.ioto-pt-caret {
+	display: inline-flex;
+	width: 14px;
+	flex: 0 0 14px;
+	color: var(--text-muted);
+}
+
+.ioto-pt-project__name {
+	font-weight: 600;
+}
+
+.ioto-pt-project__meta,
+.ioto-pt-task__out {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-pt-project__content,
+.ioto-pt-task__content {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 0 8px 8px;
+}
+
+.ioto-pt-task__type {
+	padding: 1px 6px;
+	border: var(--ioto-pt-chip-border);
+	border-radius: var(--ioto-pt-chip-radius);
+	background: var(--ioto-pt-chip-bg);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-pt-task__title {
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.ioto-pt-task__title:hover,
+.ioto-pt-chip:hover {
+	color: var(--text-accent);
+}
+
+.ioto-pt-task__badges {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-inline-start: auto;
+}
+
+.ioto-pt-badge {
+	min-width: 18px;
+	padding: 1px 5px;
+	border: var(--ioto-pt-chip-border);
+	border-radius: var(--ioto-pt-chip-radius);
+	background: var(--ioto-pt-chip-bg);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	text-align: center;
+}
+
+.ioto-pt-section {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 6px;
+}
+
+.ioto-pt-section__header {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 56px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-pt-section__count {
+	font-variant-numeric: tabular-nums;
+}
+
+.ioto-pt-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+}
+
+.ioto-pt-chip {
+	display: inline-flex;
+	align-items: center;
+	max-width: 100%;
+	padding: var(--ioto-pt-chip-pad);
+	border: var(--ioto-pt-chip-border);
+	border-radius: var(--ioto-pt-chip-radius);
+	background: var(--ioto-pt-chip-bg);
+	cursor: pointer;
+}
+
+.ioto-pt-chip__title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-pt-section__more {
+	border: 0;
+	background: transparent;
+	color: var(--text-accent);
+	font-size: var(--font-ui-smaller);
+	cursor: pointer;
+}
+
+@container ioto-pt (max-width: 620px) {
+	.ioto-pt-preset__select,
+	.ioto-pt-preset__label {
+		display: none;
+	}
+
+	.ioto-pt-preset__menu {
+		display: inline-flex;
+	}
+
+	.ioto-pt-summary {
+		flex-basis: 100%;
+	}
+}
+

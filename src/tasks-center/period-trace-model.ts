@@ -1,0 +1,412 @@
+/**
+ * 「时段轨迹」视图的纯数据模型（[[Plan-20261225-223738]] §3.1）。
+ *
+ * 并集口径：任务文件命中（按当前时间字段）∪ 其四类关联命中；
+ * 关联默认只显示时段内，展开后再显示时段外。零 DOM、零 `obsidian` 值导入，
+ * 供 jiti 单测直接导入。
+ */
+
+import { collectOtherOutlinkPaths } from './task-links-index';
+import { isPathInsideRoot } from './task-path';
+import {
+	decodeQuadrantTimeFilter,
+	encodeQuadrantTimeFilter,
+	isTaskInTimeBounds,
+	resolveTaskTimeBounds,
+	type QuadrantTimeFilter,
+	type TaskTimeBounds,
+	type TaskTimeField,
+} from './task-time-range';
+import {
+	groupTaskOutlinksByRootPaths,
+	type TaskOutlinkCountRoots,
+} from './task-outlink-counts';
+
+export type PeriodTracePreset =
+	| 'updated-today'
+	| 'updated-calendar-week'
+	| 'updated-two-weeks'
+	| 'updated-month';
+
+export const PERIOD_TRACE_PRESET_KEYS: readonly PeriodTracePreset[] = [
+	'updated-today',
+	'updated-calendar-week',
+	'updated-two-weeks',
+	'updated-month',
+];
+
+export type PeriodTraceFilter =
+	| { kind: 'preset'; value: PeriodTracePreset }
+	| { kind: 'custom'; field: TaskTimeField; start: string; end: string };
+
+export const DEFAULT_PERIOD_TRACE_PRESET: PeriodTracePreset =
+	'updated-two-weeks';
+
+export const DEFAULT_PERIOD_TRACE_FILTER: PeriodTraceFilter = {
+	kind: 'preset',
+	value: DEFAULT_PERIOD_TRACE_PRESET,
+};
+
+export type PeriodTraceCategory = 'input' | 'output' | 'outcome' | 'other';
+
+export const PERIOD_TRACE_CATEGORIES: readonly PeriodTraceCategory[] = [
+	'input',
+	'output',
+	'outcome',
+	'other',
+];
+
+export interface PeriodTraceRoots extends TaskOutlinkCountRoots {
+	tasksRootPath: string;
+}
+
+export interface PeriodTraceLink {
+	path: string;
+	title: string;
+	alias?: string;
+	subPath: string;
+	mtime: number;
+	ctime: number;
+	kind: 'task' | 'note';
+	inBounds: boolean;
+}
+
+export interface PeriodTraceTaskNode {
+	path: string;
+	title: string;
+	projectName: string;
+	taskType?: string;
+	ctime: number;
+	mtime: number;
+	taskInBounds: boolean;
+	/** 四类均已按路径去重并排序；含 inBounds 标记 */
+	links: Record<PeriodTraceCategory, PeriodTraceLink[]>;
+	/** 时段内命中数（四类合计） */
+	inBoundsCount: number;
+	/** 时段外总数（节尾「另有 N 篇时段外关联」） */
+	outOfBoundsCount: number;
+}
+
+export interface PeriodTraceProjectNode {
+	name: string;
+	tasks: PeriodTraceTaskNode[];
+	inBoundsTaskCount: number;
+	inBoundsLinkCount: number;
+	lastActivityMs: number;
+}
+
+export interface PeriodTraceSnapshot {
+	bounds: TaskTimeBounds;
+	field: TaskTimeField;
+	projects: PeriodTraceProjectNode[];
+	summary: {
+		projectCount: number;
+		taskCount: number;
+		input: number;
+		output: number;
+		outcome: number;
+		other: number;
+		linkCount: number;
+	};
+}
+
+export interface PeriodTraceNoteMeta {
+	path: string;
+	title: string;
+	alias?: string;
+	subPath?: string;
+	mtime: number;
+	ctime: number;
+	kind: 'task' | 'note';
+}
+
+export interface PeriodTraceTaskMeta {
+	path: string;
+	title: string;
+	projectName: string;
+	taskType?: string;
+	ctime: number;
+	mtime: number;
+}
+
+export interface PeriodTraceSnapshotInput {
+	bounds: TaskTimeBounds;
+	/** 可见项目名（已排除隐藏项目） */
+	projects: readonly string[];
+	/** 可见项目下的任务元数据 */
+	tasks: readonly PeriodTraceTaskMeta[];
+	/** 任务路径 → resolvedLinks */
+	resolvedLinks: Readonly<
+		Record<string, Record<string, number> | null | undefined>
+	>;
+	/** 关联笔记路径 → 元数据 */
+	notes: Readonly<Record<string, PeriodTraceNoteMeta>>;
+	roots: PeriodTraceRoots;
+	hiddenProjectNames?: readonly string[];
+}
+
+const PRESET_KEYS: ReadonlySet<string> = new Set(PERIOD_TRACE_PRESET_KEYS);
+const HIDDEN_PROJECTS_DEFAULT: readonly string[] = [];
+
+function toQuadrantFilter(filter: PeriodTraceFilter): QuadrantTimeFilter {
+	return filter.kind === 'preset'
+		? { kind: 'preset', value: filter.value }
+		: {
+				kind: 'custom',
+				field: filter.field,
+				start: filter.start,
+				end: filter.end,
+		  };
+}
+
+export function encodePeriodTraceFilter(filter: PeriodTraceFilter): string {
+	return encodeQuadrantTimeFilter(toQuadrantFilter(filter));
+}
+
+/** 脏值一律回落「最近两周」预设，不抛错。 */
+export function decodePeriodTraceFilter(value: unknown): PeriodTraceFilter {
+	const decoded = decodeQuadrantTimeFilter(value);
+	if (decoded.kind === 'preset' && PRESET_KEYS.has(decoded.value)) {
+		return { kind: 'preset', value: decoded.value as PeriodTracePreset };
+	}
+	if (
+		decoded.kind === 'custom' &&
+		((decoded.start ?? '').trim().length > 0 ||
+			(decoded.end ?? '').trim().length > 0)
+	) {
+		return {
+			kind: 'custom',
+			field: decoded.field,
+			start: (decoded.start ?? '').trim(),
+			end: (decoded.end ?? '').trim(),
+		};
+	}
+	return { ...DEFAULT_PERIOD_TRACE_FILTER };
+}
+
+/** 视图不接受全时间；自定义双端为空时回落「最近两周」边界。 */
+export function resolvePeriodTraceBounds(
+	filter: PeriodTraceFilter,
+	nowMs: number,
+): TaskTimeBounds {
+	const resolved = resolveTaskTimeBounds(toQuadrantFilter(filter), nowMs);
+	if (resolved) return resolved;
+	const fallback = resolveTaskTimeBounds(
+		{ kind: 'preset', value: DEFAULT_PERIOD_TRACE_PRESET },
+		nowMs,
+	);
+	if (!fallback) throw new Error('period trace fallback bounds missing');
+	return fallback;
+}
+
+function comparePaths(left: string, right: string): number {
+	return left.localeCompare(right, undefined, { numeric: true });
+}
+
+function compareByTimeDesc(
+	left: { mtime: number; path: string },
+	right: { mtime: number; path: string },
+): number {
+	return right.mtime - left.mtime || comparePaths(left.path, right.path);
+}
+
+function isLinkInBounds(
+	link: Pick<PeriodTraceNoteMeta, 'ctime' | 'mtime'>,
+	bounds: TaskTimeBounds,
+): boolean {
+	return isTaskInTimeBounds(link, bounds);
+}
+
+/**
+ * 正向出链分成四类：「其他」排除 `tasksRootPath` 内条目（含 UpTask / 关联任务）；
+ * 同一路径只归入一个分类，四路各自按路径排序。
+ */
+export function classifyOutlinkPaths(
+	resolvedLinksForSource: Record<string, number> | null | undefined,
+	roots: PeriodTraceRoots,
+): Record<PeriodTraceCategory, string[]> {
+	const grouped = groupTaskOutlinksByRootPaths(resolvedLinksForSource, roots);
+	const otherAll = collectOtherOutlinkPaths(
+		Object.keys(resolvedLinksForSource ?? {}),
+		roots,
+		[],
+	);
+	const other = otherAll.filter(
+		(path) => !isPathInsideRoot(path, roots.tasksRootPath),
+	);
+
+	const seen = new Set<string>();
+	const result: Record<PeriodTraceCategory, string[]> = {
+		input: [],
+		output: [],
+		outcome: [],
+		other: [],
+	};
+	for (const category of PERIOD_TRACE_CATEGORIES) {
+		const paths = category === 'other' ? other : grouped[category];
+		for (const path of paths) {
+			if (seen.has(path)) continue;
+			seen.add(path);
+			result[category].push(path);
+		}
+		result[category].sort(comparePaths);
+	}
+	return result;
+}
+
+function toLink(
+	path: string,
+	notes: Readonly<Record<string, PeriodTraceNoteMeta>>,
+	bounds: TaskTimeBounds,
+	tasksRootPath: string,
+): PeriodTraceLink {
+	const meta = notes[path];
+	const slash = path.lastIndexOf('/');
+	const basename = slash < 0 ? path : path.slice(slash + 1);
+	const title = meta?.title ?? basename.replace(/\.md$/i, '');
+	const subPath = meta?.subPath ?? path.replace(/\.md$/i, '');
+	return {
+		path,
+		title,
+		...(meta?.alias ? { alias: meta.alias } : {}),
+		subPath,
+		mtime: meta?.mtime ?? 0,
+		ctime: meta?.ctime ?? 0,
+		kind: meta?.kind ?? (isPathInsideRoot(path, tasksRootPath) ? 'task' : 'note'),
+		inBounds: meta ? isLinkInBounds(meta, bounds) : false,
+	};
+}
+
+export function buildPeriodTraceSnapshot(
+	input: PeriodTraceSnapshotInput,
+): PeriodTraceSnapshot {
+	const hidden = new Set(input.hiddenProjectNames ?? HIDDEN_PROJECTS_DEFAULT);
+	const visibleProjects = new Set(
+		input.projects.filter((name) => !hidden.has(name)),
+	);
+	const tasksByProject = new Map<string, PeriodTraceTaskNode[]>();
+
+	for (const task of input.tasks) {
+		if (hidden.has(task.projectName) || !visibleProjects.has(task.projectName)) {
+			continue;
+		}
+		const classified = classifyOutlinkPaths(
+			input.resolvedLinks[task.path],
+			input.roots,
+		);
+		const links = {} as Record<PeriodTraceCategory, PeriodTraceLink[]>;
+		let inBoundsCount = 0;
+		let outOfBoundsCount = 0;
+		for (const category of PERIOD_TRACE_CATEGORIES) {
+			links[category] = classified[category]
+				.map((path) =>
+					toLink(path, input.notes, input.bounds, input.roots.tasksRootPath),
+				)
+				.sort(compareByTimeDesc);
+			for (const link of links[category]) {
+				if (link.inBounds) inBoundsCount += 1;
+				else outOfBoundsCount += 1;
+			}
+		}
+
+		const taskInBounds = isTaskInTimeBounds(task, input.bounds);
+		if (!taskInBounds && inBoundsCount === 0) continue;
+
+		const node: PeriodTraceTaskNode = {
+			path: task.path,
+			title: task.title,
+			projectName: task.projectName,
+			...(task.taskType ? { taskType: task.taskType } : {}),
+			ctime: task.ctime,
+			mtime: task.mtime,
+			taskInBounds,
+			links,
+			inBoundsCount,
+			outOfBoundsCount,
+		};
+		const list = tasksByProject.get(task.projectName) ?? [];
+		list.push(node);
+		tasksByProject.set(task.projectName, list);
+	}
+
+	const projects: PeriodTraceProjectNode[] = [];
+	for (const [name, tasks] of tasksByProject) {
+		tasks.sort(compareByTimeDesc);
+		let inBoundsTaskCount = 0;
+		let inBoundsLinkCount = 0;
+		let lastActivityMs = 0;
+		for (const task of tasks) {
+			if (task.taskInBounds) inBoundsTaskCount += 1;
+			inBoundsLinkCount += task.inBoundsCount;
+			lastActivityMs = Math.max(lastActivityMs, task.mtime, task.ctime);
+			for (const category of PERIOD_TRACE_CATEGORIES) {
+				for (const link of task.links[category]) {
+					if (link.inBounds) {
+						lastActivityMs = Math.max(
+							lastActivityMs,
+							link.mtime,
+							link.ctime,
+						);
+					}
+				}
+			}
+		}
+		projects.push({
+			name,
+			tasks,
+			inBoundsTaskCount,
+			inBoundsLinkCount,
+			lastActivityMs,
+		});
+	}
+
+	const sorted = sortPeriodTraceProjects(projects);
+	const summary = {
+		projectCount: sorted.length,
+		taskCount: 0,
+		input: 0,
+		output: 0,
+		outcome: 0,
+		other: 0,
+		linkCount: 0,
+	};
+	for (const project of sorted) {
+		summary.taskCount += project.tasks.length;
+		for (const task of project.tasks) {
+			for (const category of PERIOD_TRACE_CATEGORIES) {
+				for (const link of task.links[category]) {
+					if (!link.inBounds) continue;
+					summary[category] += 1;
+					summary.linkCount += 1;
+				}
+			}
+		}
+	}
+
+	return {
+		bounds: input.bounds,
+		field: input.bounds.field,
+		projects: sorted,
+		summary,
+	};
+}
+
+/** 先按时段内关联数降序 → 近期活动时间降序 → 项目名升序。 */
+export function sortPeriodTraceProjects(
+	projects: readonly PeriodTraceProjectNode[],
+): PeriodTraceProjectNode[] {
+	return [...projects].sort(
+		(left, right) =>
+			right.inBoundsLinkCount - left.inBoundsLinkCount ||
+			right.lastActivityMs - left.lastActivityMs ||
+			comparePaths(left.name, right.name),
+	);
+}
+
+/** 默认只返回时段内关联；展开后返回全量。 */
+export function collapseOutOfBounds(
+	links: readonly PeriodTraceLink[],
+	expanded: boolean,
+): PeriodTraceLink[] {
+	return expanded ? [...links] : links.filter((link) => link.inBounds);
+}
