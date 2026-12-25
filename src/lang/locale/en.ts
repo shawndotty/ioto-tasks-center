@@ -1664,8 +1664,16 @@ const en = {
 	'periodTrace.type.normal': 'Task',
 	'periodTrace.empty': 'No tasks or linked notes in this period',
 	'periodTrace.refresh': 'Refresh',
-	'periodTrace.expandAll': 'Expand all',
-	'periodTrace.collapseAll': 'Collapse all',
+	'periodTrace.breadcrumb.all': 'All projects',
+	'periodTrace.nav.back': 'Back',
+	'periodTrace.metric.linkedOutputs': 'Linked outputs in period',
+	'periodTrace.metric.taskFiles': 'Task files',
+	'periodTrace.metric.lastActivity': 'Last activity',
+	'periodTrace.card.openFile': 'Open file',
+	'periodTrace.summary.project': '{0} · {1} task files · {2} linked outputs in period · active {3}',
+	'periodTrace.summary.task': '{0} · {1} linked outputs in period · {2} outside period',
+	'periodTrace.empty.project': 'No task files in this project',
+	'periodTrace.empty.task': 'No linked notes in this period',
 } as const;
 
 export default en;

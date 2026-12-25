@@ -1,8 +1,8 @@
 /**
  * 「时段轨迹」只读视图（[[Plan-20261225-223738]] §3.2 / §4 P2–P3）。
  *
- * 按「时间段 → 项目 → 任务文件 → 输入/输出/成果/其他」三层折叠树通揽项目状态；
- * 外观跟随 8 档 `appearanceStyle`，入口仅命令面板。
+ * 按「时间段 → 项目卡片墙 → 单项目任务卡片 → 单任务关联清单」三级卡片下钻
+ * 通揽项目状态；外观跟随 8 档 `appearanceStyle`，入口仅命令面板。
  */
 
 import {
@@ -16,8 +16,10 @@ import { t } from '../../lang/helpter';
 import {
 	PERIOD_TRACE_CATEGORIES,
 	encodePeriodTraceFilter,
+	prunePeriodTraceDrill,
 	resolvePeriodTraceBounds,
 	type PeriodTraceCategory,
+	type PeriodTraceDrill,
 	type PeriodTraceFilter,
 	type PeriodTraceSnapshot,
 } from '../../tasks-center/period-trace-model';
@@ -50,10 +52,10 @@ import {
 	parsePeriodTraceViewState,
 } from './constants';
 import type { PeriodTraceViewContext } from './context';
+import { renderPeriodTraceCards } from './card-renderer';
 import { loadPeriodTraceSnapshot } from './data-loader';
 import { buildPeriodTraceHeader, type PeriodTraceHeaderHandle } from './header';
 import { PeriodTraceTimeControls } from './time-controls';
-import { renderPeriodTraceTree } from './tree-renderer';
 
 export interface PeriodTraceDeps {
 	getTasksRootPath(): string;
@@ -76,8 +78,7 @@ export class IOTOPeriodTraceView
 	};
 
 	private filter: PeriodTraceFilter = { ...DEFAULT_PERIOD_TRACE_VIEW_STATE.filter };
-	private collapsedProjectNames = new Set<string>();
-	private expandedTaskPaths = new Set<string>();
+	private drill: PeriodTraceDrill = { ...DEFAULT_PERIOD_TRACE_VIEW_STATE.drill };
 	private readonly expandedOutOfBounds = new Set<string>();
 	private snapshot: PeriodTraceSnapshot | null = null;
 	private rootMissing = false;
@@ -114,8 +115,7 @@ export class IOTOPeriodTraceView
 			...super.getState(),
 			...encodePeriodTraceState({
 				filter: this.filter,
-				collapsedProjectNames: [...this.collapsedProjectNames],
-				expandedTaskPaths: [...this.expandedTaskPaths],
+				drill: this.drill,
 			}),
 			previewLeafId: getWorkspaceLeafId(this.previewLeaf) ?? undefined,
 		};
@@ -127,16 +127,12 @@ export class IOTOPeriodTraceView
 		const merged = mergePeriodTraceViewState(
 			{
 				filter: fallback.filter ?? this.filter,
-				collapsedProjectNames:
-					fallback.collapsedProjectNames ?? [...this.collapsedProjectNames],
-				expandedTaskPaths:
-					fallback.expandedTaskPaths ?? [...this.expandedTaskPaths],
+				drill: fallback.drill ?? this.drill,
 			},
 			parsed,
 		);
 		this.filter = merged.filter;
-		this.collapsedProjectNames = new Set(merged.collapsedProjectNames);
-		this.expandedTaskPaths = new Set(merged.expandedTaskPaths);
+		this.drill = merged.drill;
 		this.writeFallback();
 		const previewLeafId =
 			state && typeof state === 'object' &&
@@ -199,12 +195,42 @@ export class IOTOPeriodTraceView
 		return this.snapshot;
 	}
 
-	isProjectCollapsed(projectName: string): boolean {
-		return this.collapsedProjectNames.has(projectName);
+	getDrill(): PeriodTraceDrill {
+		return this.drill;
 	}
 
-	isTaskExpanded(taskPath: string): boolean {
-		return this.expandedTaskPaths.has(taskPath);
+	enterProject(projectName: string): void {
+		this.drill = { level: 'project', project: projectName };
+		this.persistState();
+		this.render();
+		if (this.bodyEl) this.bodyEl.scrollTop = 0;
+	}
+
+	enterTask(projectName: string, taskPath: string): void {
+		this.drill = { level: 'task', project: projectName, task: taskPath };
+		this.persistState();
+		this.render();
+		if (this.bodyEl) this.bodyEl.scrollTop = 0;
+	}
+
+	goToProjects(): void {
+		this.drill = { level: 'projects' };
+		this.persistState();
+		this.render();
+		if (this.bodyEl) this.bodyEl.scrollTop = 0;
+	}
+
+	back(): void {
+		if (this.drill.level === 'task') {
+			this.drill = { level: 'project', project: this.drill.project };
+		} else if (this.drill.level === 'project') {
+			this.drill = { level: 'projects' };
+		} else {
+			return;
+		}
+		this.persistState();
+		this.render();
+		if (this.bodyEl) this.bodyEl.scrollTop = 0;
 	}
 
 	isOutOfBoundsExpanded(
@@ -214,26 +240,6 @@ export class IOTOPeriodTraceView
 		return this.expandedOutOfBounds.has(`${taskPath}::${category}`);
 	}
 
-	toggleProject(projectName: string): void {
-		if (this.collapsedProjectNames.has(projectName)) {
-			this.collapsedProjectNames.delete(projectName);
-		} else {
-			this.collapsedProjectNames.add(projectName);
-		}
-		this.persistState();
-		this.render();
-	}
-
-	toggleTask(taskPath: string): void {
-		if (this.expandedTaskPaths.has(taskPath)) {
-			this.expandedTaskPaths.delete(taskPath);
-		} else {
-			this.expandedTaskPaths.add(taskPath);
-		}
-		this.persistState();
-		this.render();
-	}
-
 	toggleOutOfBounds(taskPath: string, category: PeriodTraceCategory): void {
 		const key = `${taskPath}::${category}`;
 		if (this.expandedOutOfBounds.has(key)) {
@@ -241,20 +247,6 @@ export class IOTOPeriodTraceView
 		} else {
 			this.expandedOutOfBounds.add(key);
 		}
-		this.render();
-	}
-
-	setAllExpanded(expanded: boolean): void {
-		this.collapsedProjectNames.clear();
-		this.expandedTaskPaths.clear();
-		const projects = this.snapshot?.projects ?? [];
-		for (const project of projects) {
-			if (!expanded) this.collapsedProjectNames.add(project.name);
-			for (const task of project.tasks) {
-				if (expanded) this.expandedTaskPaths.add(task.path);
-			}
-		}
-		this.persistState();
 		this.render();
 	}
 
@@ -378,8 +370,7 @@ export class IOTOPeriodTraceView
 				PERIOD_TRACE_FILTER_STORAGE_KEY,
 				encodePeriodTraceState({
 					filter: this.filter,
-					collapsedProjectNames: [...this.collapsedProjectNames],
-					expandedTaskPaths: [...this.expandedTaskPaths],
+					drill: this.drill,
 				}),
 			);
 		} catch {
@@ -419,19 +410,10 @@ export class IOTOPeriodTraceView
 		this.loadingVisible = false;
 		this.rootMissing = result.status === 'root-missing';
 		this.snapshot = result.snapshot;
-		// 只保留仍存在的展开 / 收起集合，避免脏路径堆积。
-		const validProjects = new Set(
-			this.snapshot?.projects.map((p) => p.name) ?? [],
-		);
-		const validTasks = new Set(
-			this.snapshot?.projects.flatMap((p) => p.tasks.map((t) => t.path)) ?? [],
-		);
-		this.collapsedProjectNames = new Set(
-			[...this.collapsedProjectNames].filter((name) => validProjects.has(name)),
-		);
-		this.expandedTaskPaths = new Set(
-			[...this.expandedTaskPaths].filter((path) => validTasks.has(path)),
-		);
+		// 刷新保留当前层级；仅当快照就位时按存在性剪枝，绝不重置为 L1。
+		if (this.snapshot) {
+			this.drill = prunePeriodTraceDrill(this.drill, this.snapshot);
+		}
 		this.render();
 	}
 
@@ -451,9 +433,30 @@ export class IOTOPeriodTraceView
 	}
 
 	private bindBodyEvents(bodyEl: HTMLElement): void {
+		const toEl = (node: EventTarget | null): HTMLElement | null =>
+			node instanceof HTMLElement
+				? node
+				: node instanceof Element
+					? node.parentElement
+					: null;
+
 		bodyEl.addEventListener('click', (event: MouseEvent) => {
-			const target = event.target;
-			if (!(target instanceof HTMLElement)) return;
+			const target = toEl(event.target);
+			if (!target) return;
+			if (event.metaKey || event.ctrlKey) {
+				const el = target.closest<HTMLElement>('[data-pt-open], [data-pt-drill]');
+				if (!el) return;
+				const path = el.dataset.ptOpen ?? el.dataset.ptPath;
+				if (!path) return;
+				event.preventDefault();
+				event.stopPropagation();
+				void this.openLink(
+					path,
+					el.dataset.ptKind === 'task' ? 'task' : 'note',
+					event,
+				);
+				return;
+			}
 			const openEl = target.closest<HTMLElement>('[data-pt-open]');
 			if (openEl) {
 				event.preventDefault();
@@ -464,30 +467,48 @@ export class IOTOPeriodTraceView
 				return;
 			}
 			const actionEl = target.closest<HTMLElement>('[data-pt-action]');
-			if (!actionEl) return;
-			const action = actionEl.dataset.ptAction;
-			if (action === 'toggle-project' && actionEl.dataset.project) {
-				this.toggleProject(actionEl.dataset.project);
-			} else if (action === 'toggle-task' && actionEl.dataset.task) {
-				this.toggleTask(actionEl.dataset.task);
-			} else if (
-				action === 'toggle-more' &&
-				actionEl.dataset.task &&
-				actionEl.dataset.category
-			) {
-				const category = actionEl.dataset.category;
-				if ((PERIOD_TRACE_CATEGORIES as readonly string[]).includes(category)) {
-					this.toggleOutOfBounds(
-						actionEl.dataset.task,
-						category as PeriodTraceCategory,
-					);
+			if (actionEl) {
+				const action = actionEl.dataset.ptAction;
+				if (action === 'back') {
+					this.back();
+					return;
 				}
+				if (action === 'home') {
+					this.goToProjects();
+					return;
+				}
+				if (
+					action === 'toggle-more' &&
+					actionEl.dataset.task &&
+					actionEl.dataset.category
+				) {
+					const category = actionEl.dataset.category;
+					if ((PERIOD_TRACE_CATEGORIES as readonly string[]).includes(category)) {
+						this.toggleOutOfBounds(
+							actionEl.dataset.task,
+							category as PeriodTraceCategory,
+						);
+					}
+					return;
+				}
+			}
+			const drillEl = target.closest<HTMLElement>('[data-pt-drill]');
+			if (!drillEl) return;
+			const drill = drillEl.dataset.ptDrill;
+			if (drill === 'project' && drillEl.dataset.ptName) {
+				this.enterProject(drillEl.dataset.ptName);
+			} else if (
+				drill === 'task' &&
+				drillEl.dataset.ptProject &&
+				drillEl.dataset.ptPath
+			) {
+				this.enterTask(drillEl.dataset.ptProject, drillEl.dataset.ptPath);
 			}
 		});
 
 		bodyEl.addEventListener('mouseover', (event: MouseEvent) => {
-			const target = event.target;
-			if (!(target instanceof HTMLElement)) return;
+			const target = toEl(event.target);
+			if (!target) return;
 			const openEl = target.closest<HTMLElement>('[data-pt-open]');
 			if (!openEl) return;
 			const path = openEl.dataset.ptOpen;
@@ -499,13 +520,22 @@ export class IOTOPeriodTraceView
 
 		bodyEl.addEventListener('keydown', (event: KeyboardEvent) => {
 			if (event.key !== 'Enter' && event.key !== ' ') return;
-			const target = event.target;
-			if (!(target instanceof HTMLElement)) return;
+			const target = toEl(event.target);
+			if (!target) return;
 			const openEl = target.closest<HTMLElement>('[data-pt-open]');
 			const path = openEl?.dataset.ptOpen;
-			if (!path) return;
+			if (path) {
+				event.preventDefault();
+				void this.openLink(path, openEl?.dataset.ptKind === 'task' ? 'task' : 'note', null);
+				return;
+			}
+			// L1 卡片是 button，Enter/Space 由原生 click 下钻；L2 是 div[role=button]，需显式处理。
+			const drillEl = target.closest<HTMLElement>('[data-pt-drill]');
+			if (!drillEl || drillEl.tagName === 'BUTTON') return;
 			event.preventDefault();
-			void this.openLink(path, openEl?.dataset.ptKind === 'task' ? 'task' : 'note', null);
+			if (drillEl.dataset.ptDrill === 'task' && drillEl.dataset.ptProject && drillEl.dataset.ptPath) {
+				this.enterTask(drillEl.dataset.ptProject, drillEl.dataset.ptPath);
+			}
 		});
 	}
 
@@ -521,6 +551,6 @@ export class IOTOPeriodTraceView
 					: 'idle';
 		if (!this.headerHandle || !this.bodyEl) return;
 		this.headerHandle.update();
-		renderPeriodTraceTree(this.bodyEl, this.snapshot, this);
+		renderPeriodTraceCards(this.bodyEl, this.snapshot, this);
 	}
 }

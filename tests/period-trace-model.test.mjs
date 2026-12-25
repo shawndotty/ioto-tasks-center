@@ -8,14 +8,22 @@ const {
 	DEFAULT_PERIOD_TRACE_FILTER,
 	PERIOD_TRACE_CATEGORIES,
 	PERIOD_TRACE_PRESET_KEYS,
+	buildPeriodTraceProjectCard,
 	buildPeriodTraceSnapshot,
 	classifyOutlinkPaths,
 	collapseOutOfBounds,
 	decodePeriodTraceFilter,
 	encodePeriodTraceFilter,
+	prunePeriodTraceDrill,
 	resolvePeriodTraceBounds,
 	sortPeriodTraceProjects,
 } = await jiti.import('../src/tasks-center/period-trace-model.ts');
+const {
+	DEFAULT_PERIOD_TRACE_DRILL,
+	encodePeriodTraceState,
+	mergePeriodTraceViewState,
+	parsePeriodTraceViewState,
+} = await jiti.import('../src/views/period-trace/constants.ts');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = new Date(2026, 11, 25, 15, 0, 0).getTime(); // 2026-12-25（周五）15:00
@@ -328,4 +336,161 @@ test('本库量级烟测：128 任务 × 400 关联在百毫秒内完成', () =>
 	assert.equal(snapshot.summary.projectCount, 16);
 	assert.equal(snapshot.summary.taskCount, 128);
 	assert.equal(snapshot.summary.outcome, 128);
+});
+
+test('项目卡四类去重：同路径被同项目两个任务引用只计 1，且只统计时段内', () => {
+	const bounds = resolvePeriodTraceBounds(DEFAULT_PERIOD_TRACE_FILTER, NOW);
+	const shared = '4-成果/P/共享.md';
+	const inOnly = '2-输出/P/时段内.md';
+	const outOnly = '4-成果/P/时段外.md';
+	const notes = {
+		[shared]: note(shared, { time: IN }),
+		[inOnly]: note(inOnly, { time: IN }),
+		[outOnly]: note(outOnly, { time: OUT }),
+	};
+	const snapshot = buildPeriodTraceSnapshot({
+		bounds,
+		projects: ['P'],
+		tasks: [
+			task('3-任务/P/A.md', 'P', { time: IN }),
+			task('3-任务/P/B.md', 'P', { time: OUT }),
+		],
+		resolvedLinks: {
+			'3-任务/P/A.md': { [shared]: 1, [inOnly]: 1, [outOnly]: 1 },
+			'3-任务/P/B.md': { [shared]: 2 },
+		},
+		notes,
+		roots: ROOTS,
+	});
+	const card = buildPeriodTraceProjectCard(snapshot.projects[0]);
+	assert.equal(card.categoryCounts.output, 1);
+	assert.equal(card.categoryCounts.outcome, 1);
+	assert.equal(card.categoryCounts.input, 0);
+	assert.equal(card.categoryCounts.other, 0);
+	assert.equal(card.taskCount, 2);
+	assert.equal(card.inBoundsTaskCount, 1);
+	assert.equal(card.lastActivityMs, snapshot.projects[0].lastActivityMs);
+});
+
+test('项目卡主指标与徽章口径分离：inBoundsLinkCount 按任务累加，允许 ≥ 徽章和', () => {
+	const bounds = resolvePeriodTraceBounds(DEFAULT_PERIOD_TRACE_FILTER, NOW);
+	const shared = '4-成果/P/共享.md';
+	const snapshot = buildPeriodTraceSnapshot({
+		bounds,
+		projects: ['P'],
+		tasks: [
+			task('3-任务/P/A.md', 'P', { time: IN }),
+			task('3-任务/P/B.md', 'P', { time: IN }),
+		],
+		resolvedLinks: {
+			'3-任务/P/A.md': { [shared]: 1 },
+			'3-任务/P/B.md': { [shared]: 1 },
+		},
+		notes: { [shared]: note(shared, { time: IN }) },
+		roots: ROOTS,
+	});
+	const card = buildPeriodTraceProjectCard(snapshot.projects[0]);
+	assert.equal(card.inBoundsLinkCount, 2);
+	assert.equal(card.categoryCounts.outcome, 1);
+	assert.equal(card.recentLinks.length, 1);
+	assert.equal(card.recentLinks[0].path, shared);
+});
+
+test('项目卡最近产出：只取 output/outcome 的时段内，按 mtime 降序最多 3 条且稳定', () => {
+	const bounds = resolvePeriodTraceBounds(DEFAULT_PERIOD_TRACE_FILTER, NOW);
+	const paths = [
+		'2-输出/P/O1.md',
+		'2-输出/P/O2.md',
+		'2-输出/P/O3.md',
+		'4-成果/P/R1.md',
+		'4-成果/P/R2.md',
+		'1-输入/P/I1.md',
+		'4-成果/P/Out.md',
+	];
+	const notes = {
+		'2-输出/P/O1.md': note('2-输出/P/O1.md', { time: IN - 4 * 3600_000 }),
+		'2-输出/P/O2.md': note('2-输出/P/O2.md', { time: IN - 2 * 3600_000 }),
+		'2-输出/P/O3.md': note('2-输出/P/O3.md', { time: IN }),
+		'4-成果/P/R1.md': note('4-成果/P/R1.md', { time: IN }), // 同 mtime，按路径稳定
+		'4-成果/P/R2.md': note('4-成果/P/R2.md', { time: IN - 3600_000 }),
+		'1-输入/P/I1.md': note('1-输入/P/I1.md', { time: IN }),
+		'4-成果/P/Out.md': note('4-成果/P/Out.md', { time: OUT }),
+	};
+	const links = Object.fromEntries(paths.map((p) => [p, 1]));
+	const snapshot = buildPeriodTraceSnapshot({
+		bounds,
+		projects: ['P'],
+		tasks: [task('3-任务/P/T.md', 'P', { time: IN })],
+		resolvedLinks: { '3-任务/P/T.md': links },
+		notes,
+		roots: ROOTS,
+	});
+	const card = buildPeriodTraceProjectCard(snapshot.projects[0]);
+	assert.deepEqual(
+		card.recentLinks.map((l) => l.path),
+		['2-输出/P/O3.md', '4-成果/P/R1.md', '4-成果/P/R2.md'],
+	);
+	assert.equal(card.recentLinks.length, 3);
+});
+
+test('prunePeriodTraceDrill 全分支：projects 原样 / 项目失效→L1 / 仅任务失效→L2', () => {
+	const bounds = resolvePeriodTraceBounds(DEFAULT_PERIOD_TRACE_FILTER, NOW);
+	const snapshot = buildPeriodTraceSnapshot({
+		bounds,
+		projects: ['P', 'Q'],
+		tasks: [
+			task('3-任务/P/A.md', 'P', { time: IN }),
+			task('3-任务/Q/B.md', 'Q', { time: IN }),
+		],
+		resolvedLinks: {},
+		notes: {},
+		roots: ROOTS,
+	});
+	const l1 = { level: 'projects' };
+	const l2 = { level: 'project', project: 'P' };
+	const l3 = { level: 'task', project: 'P', task: '3-任务/P/A.md' };
+	assert.deepEqual(prunePeriodTraceDrill(l1, snapshot), l1);
+	assert.deepEqual(prunePeriodTraceDrill(l2, snapshot), l2);
+	assert.deepEqual(prunePeriodTraceDrill(l3, snapshot), l3);
+	assert.deepEqual(prunePeriodTraceDrill({ level: 'project', project: 'Z' }, snapshot), l1);
+	assert.deepEqual(prunePeriodTraceDrill({ level: 'task', project: 'Z', task: '3-任务/Z/T.md' }, snapshot), l1);
+	assert.deepEqual(prunePeriodTraceDrill({ level: 'task', project: 'P', task: '3-任务/P/Missing.md' }, snapshot), l2);
+});
+
+test('drill 编解码脏值与旧展开集合忽略：合法值 round-trip 一致，旧字段被静默忽略', () => {
+	const drill = { level: 'task', project: 'P', task: '3-任务/P/T.md' };
+	const filter = { kind: 'preset', value: 'updated-two-weeks' };
+	const encoded = encodePeriodTraceState({ filter, drill });
+	assert.deepEqual(encoded, { filter: 'preset:updated-two-weeks', drill });
+	const parsed = parsePeriodTraceViewState(encoded);
+	assert.deepEqual(parsed, { filter, drill });
+	assert.deepEqual(
+		parsePeriodTraceViewState({
+			...encoded,
+			collapsedProjectNames: ['Old'],
+			expandedTaskPaths: ['3-任务/Old/T.md'],
+		}),
+		{ filter, drill },
+	);
+	for (const bad of [
+		null,
+		42,
+		'projects',
+		{},
+		{ level: 'nope' },
+		{ level: 'project', project: '' },
+		{ level: 'project', project: 7 },
+		{ level: 'task', project: 'P', task: '' },
+		{ level: 'task', project: 'P', task: null },
+	]) {
+		assert.equal(parsePeriodTraceViewState({ drill: bad }).drill, undefined);
+	}
+	assert.deepEqual(parsePeriodTraceViewState({ drill: { level: 'projects', project: 123 } }).drill, { level: 'projects' });
+	assert.deepEqual(
+		mergePeriodTraceViewState(
+			{ filter: DEFAULT_PERIOD_TRACE_FILTER, drill: DEFAULT_PERIOD_TRACE_DRILL },
+			{ drill },
+		).drill,
+		drill,
+	);
 });

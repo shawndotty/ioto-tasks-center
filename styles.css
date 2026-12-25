@@ -11192,14 +11192,96 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	gap: 10px;
 }
 
+.ioto-pt-body[data-drill-level="projects"],
+.ioto-pt-body[data-drill-level="project"] {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	align-content: start;
+	gap: 12px;
+}
+
+.ioto-pt-body[data-drill-level="task"] {
+	display: flex;
+	flex-direction: column;
+	align-content: start;
+	gap: 8px;
+}
+
 .ioto-pt-empty {
 	padding: 24px 12px;
 	color: var(--text-muted);
 	text-align: center;
 }
 
-.ioto-pt-project,
-.ioto-pt-task {
+.ioto-pt-breadcrumb {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	min-width: 0;
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-pt-breadcrumb__home,
+.ioto-pt-breadcrumb__back {
+	padding: 3px 8px;
+	border: var(--ioto-pt-chip-border);
+	border-radius: var(--ioto-pt-chip-radius);
+	background: var(--ioto-pt-chip-bg);
+	color: var(--text-normal);
+	cursor: pointer;
+}
+
+.ioto-pt-breadcrumb__home:hover,
+.ioto-pt-breadcrumb__back:hover {
+	border-color: var(--interactive-accent);
+	color: var(--text-accent);
+}
+
+.ioto-pt-breadcrumb__back {
+	margin-inline-start: auto;
+}
+
+.ioto-pt-breadcrumb__sep {
+	color: var(--text-faint);
+}
+
+.ioto-pt-breadcrumb__item {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-muted);
+}
+
+.ioto-pt-breadcrumb__item.is-current {
+	color: var(--text-normal);
+	font-weight: 600;
+}
+
+.ioto-pt-summary-bar {
+	grid-column: 1 / -1;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-pt-project-grid,
+.ioto-pt-task-grid {
+	grid-column: 1 / -1;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	align-content: start;
+	gap: 12px;
+}
+
+.ioto-pt-project-card,
+.ioto-pt-task-card {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: var(--ioto-pt-card-pad);
 	border: var(--ioto-pt-card-border);
 	border-radius: var(--ioto-pt-card-radius);
 	background: var(--ioto-pt-card);
@@ -11207,49 +11289,110 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	transition: border-color var(--ioto-pt-motion), box-shadow var(--ioto-pt-motion);
 }
 
-.ioto-pt-project__header,
-.ioto-pt-task__header {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 6px;
-	width: 100%;
-	padding: var(--ioto-pt-card-pad);
-	border: 0;
-	background: transparent;
+.ioto-pt-project-card {
+	/* 盖掉核心 `button` 的 height:var(--input-height) 与 align-items:center */
+	height: auto;
+	align-items: stretch;
+	justify-content: flex-start;
 	color: var(--text-normal);
 	text-align: start;
 	cursor: pointer;
 }
 
-.ioto-pt-project__header:hover,
-.ioto-pt-task__header:hover {
+.ioto-pt-task-card {
+	cursor: pointer;
+}
+
+.ioto-pt-project-card:hover,
+.ioto-pt-task-card:hover {
 	border-color: var(--interactive-accent);
 }
 
-.ioto-pt-caret {
-	display: inline-flex;
-	width: 14px;
-	flex: 0 0 14px;
-	color: var(--text-muted);
-}
-
-.ioto-pt-project__name {
+.ioto-pt-project-card__name,
+.ioto-pt-task-card__title {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	font-weight: 600;
 }
 
-.ioto-pt-project__meta,
-.ioto-pt-task__out {
+.ioto-pt-project-card__metrics {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+.ioto-pt-project-card__metric {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 4px;
+}
+
+.ioto-pt-project-card__metric-value {
+	color: var(--text-accent);
+	font-size: var(--font-ui-larger);
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.ioto-pt-project-card__metric-label {
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 }
 
-.ioto-pt-project__content,
-.ioto-pt-task__content {
+.ioto-pt-project-card__meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-pt-project-card__recent {
 	display: flex;
 	flex-direction: column;
+	gap: 3px;
+	padding-top: 4px;
+	border-top: var(--ioto-pt-chip-border);
+}
+
+.ioto-pt-project-card__recent-item {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.ioto-pt-task-card__top {
+	display: flex;
+	align-items: center;
 	gap: 6px;
-	padding: 0 8px 8px;
+	min-width: 0;
+}
+
+.ioto-pt-task-card__date {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+}
+
+.ioto-pt-task-card__open {
+	flex: 0 0 24px;
+	width: 24px;
+	height: 24px;
+	margin-inline-start: auto;
+}
+
+.ioto-pt-card__badges {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	margin-inline-start: auto;
 }
 
 .ioto-pt-task__type {
@@ -11261,21 +11404,15 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	font-size: var(--font-ui-smaller);
 }
 
-.ioto-pt-task__title {
-	font-weight: 500;
-	cursor: pointer;
+.ioto-pt-task__out {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
 }
 
-.ioto-pt-task__title:hover,
-.ioto-pt-chip:hover {
-	color: var(--text-accent);
-}
-
-.ioto-pt-task__badges {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	margin-inline-start: auto;
+.ioto-pt-task__content {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
 }
 
 .ioto-pt-badge {
@@ -11287,6 +11424,26 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 	text-align: center;
+}
+
+.ioto-pt-badge--input {
+	color: var(--text-normal);
+	border-color: color-mix(in srgb, var(--text-normal) 20%, transparent);
+}
+
+.ioto-pt-badge--output {
+	color: var(--text-accent);
+	border-color: color-mix(in srgb, var(--interactive-accent) 35%, transparent);
+}
+
+.ioto-pt-badge--outcome {
+	color: var(--text-success);
+	border-color: color-mix(in srgb, var(--text-success) 35%, transparent);
+}
+
+.ioto-pt-badge--other {
+	color: var(--text-muted);
+	border-color: color-mix(in srgb, var(--text-muted) 25%, transparent);
 }
 
 .ioto-pt-section {
@@ -11327,6 +11484,10 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	cursor: pointer;
 }
 
+.ioto-pt-chip:hover {
+	color: var(--text-accent);
+}
+
 .ioto-pt-chip__title {
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -11354,6 +11515,13 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 
 	.ioto-pt-summary {
 		flex-basis: 100%;
+	}
+
+	.ioto-pt-body[data-drill-level="projects"],
+	.ioto-pt-body[data-drill-level="project"],
+	.ioto-pt-project-grid,
+	.ioto-pt-task-grid {
+		grid-template-columns: 1fr;
 	}
 }
 

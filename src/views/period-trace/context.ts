@@ -6,6 +6,7 @@ import type { App } from 'obsidian';
 
 import type {
 	PeriodTraceCategory,
+	PeriodTraceDrill,
 	PeriodTraceFilter,
 	PeriodTraceSnapshot,
 } from '../../tasks-center/period-trace-model';
@@ -16,16 +17,16 @@ export interface PeriodTraceViewContext {
 	getFilter(): PeriodTraceFilter;
 	getField(): TaskTimeField;
 	getSnapshot(): PeriodTraceSnapshot | null;
-	isProjectCollapsed(projectName: string): boolean;
-	isTaskExpanded(taskPath: string): boolean;
+	getDrill(): PeriodTraceDrill;
+	enterProject(projectName: string): void;
+	enterTask(projectName: string, taskPath: string): void;
+	goToProjects(): void;
+	back(): void;
 	isOutOfBoundsExpanded(
 		taskPath: string,
 		category: PeriodTraceCategory,
 	): boolean;
-	toggleProject(projectName: string): void;
-	toggleTask(taskPath: string): void;
 	toggleOutOfBounds(taskPath: string, category: PeriodTraceCategory): void;
-	setAllExpanded(expanded: boolean): void;
 	setFilter(filter: PeriodTraceFilter): void;
 	setField(field: TaskTimeField): void;
 	refresh(): void;

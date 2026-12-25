@@ -47,8 +47,35 @@ function rangeText(snapshot: PeriodTraceSnapshot | null, nowMs: number): string 
 	return '';
 }
 
-function summaryText(snapshot: PeriodTraceSnapshot | null): string {
+function summaryText(
+	snapshot: PeriodTraceSnapshot | null,
+	ctx: PeriodTraceViewContext,
+	nowMs: number,
+): string {
 	if (!snapshot) return '';
+	const drill = ctx.getDrill();
+	if (drill.level === 'project') {
+		const project = snapshot.projects.find((p) => p.name === drill.project);
+		if (project) {
+			return t('periodTrace.summary.project', [
+				project.name,
+				String(project.tasks.length),
+				String(project.inBoundsLinkCount),
+				shortDate(toLocalDateString(project.lastActivityMs), nowMs),
+			]);
+		}
+	}
+	if (drill.level === 'task') {
+		const project = snapshot.projects.find((p) => p.name === drill.project);
+		const task = project?.tasks.find((item) => item.path === drill.task);
+		if (task) {
+			return t('periodTrace.summary.task', [
+				task.title,
+				String(task.inBoundsCount),
+				String(task.outOfBoundsCount),
+			]);
+		}
+	}
 	const { summary } = snapshot;
 	return `${t('periodTrace.summary', [
 		String(summary.projectCount),
@@ -76,16 +103,6 @@ export function buildPeriodTraceHeader(
 	});
 	setIcon(refreshEl, 'refresh-cw');
 	refreshEl.addEventListener('click', () => ctx.refresh());
-
-	const toggleAllEl = actionsEl.createEl('button', {
-		cls: 'ioto-pt-icon-btn',
-		attr: { 'aria-label': t('periodTrace.collapseAll'), type: 'button' },
-	});
-	let allExpanded = false;
-	toggleAllEl.addEventListener('click', () => {
-		allExpanded = !allExpanded;
-		ctx.setAllExpanded(allExpanded);
-	});
 
 	const controlsEl = headerEl.createDiv({ cls: 'ioto-pt-header__controls' });
 	const presetLabelEl = controlsEl.createEl('label', { cls: 'ioto-pt-preset' });
@@ -204,12 +221,7 @@ export function buildPeriodTraceHeader(
 					: 'priorityQuadrant.time.fieldUpdated',
 			),
 		);
-		summaryEl.setText(summaryText(snapshot));
-		toggleAllEl.setAttribute(
-			'aria-label',
-			t(allExpanded ? 'periodTrace.collapseAll' : 'periodTrace.expandAll'),
-		);
-		setIcon(toggleAllEl, allExpanded ? 'fold-vertical' : 'unfold-vertical');
+		summaryEl.setText(summaryText(snapshot, ctx, nowMs));
 	}
 
 	update();

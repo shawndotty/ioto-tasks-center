@@ -110,6 +110,23 @@ export interface PeriodTraceSnapshot {
 	};
 }
 
+/** 三级卡片下钻状态：L1 项目卡片墙 → L2 单项目 → L3 单任务。 */
+export type PeriodTraceDrill =
+	| { level: 'projects' }
+	| { level: 'project'; project: string }
+	| { level: 'task'; project: string; task: string };
+
+/** L1 项目卡摘要：主指标按任务去向累加，四类徽章按路径跨任务去重。 */
+export interface PeriodTraceProjectCard {
+	name: string;
+	inBoundsLinkCount: number;
+	taskCount: number;
+	inBoundsTaskCount: number;
+	lastActivityMs: number;
+	categoryCounts: Record<PeriodTraceCategory, number>;
+	recentLinks: PeriodTraceLink[];
+}
+
 export interface PeriodTraceNoteMeta {
 	path: string;
 	title: string;
@@ -409,4 +426,63 @@ export function collapseOutOfBounds(
 	expanded: boolean,
 ): PeriodTraceLink[] {
 	return expanded ? [...links] : links.filter((link) => link.inBounds);
+}
+
+/** 四类徽章跨任务按路径去重（只统计时段内），最近产出取 output/outcome 时段内前 3。 */
+export function buildPeriodTraceProjectCard(
+	project: PeriodTraceProjectNode,
+): PeriodTraceProjectCard {
+	const seenByCategory: Record<PeriodTraceCategory, Set<string>> = {
+		input: new Set(),
+		output: new Set(),
+		outcome: new Set(),
+		other: new Set(),
+	};
+	const recentByPath = new Map<string, PeriodTraceLink>();
+
+	for (const task of project.tasks) {
+		for (const category of PERIOD_TRACE_CATEGORIES) {
+			for (const link of task.links[category]) {
+				if (!link.inBounds) continue;
+				seenByCategory[category].add(link.path);
+				if (category === 'output' || category === 'outcome') {
+					if (!recentByPath.has(link.path)) recentByPath.set(link.path, link);
+				}
+			}
+		}
+	}
+
+	const categoryCounts = {} as Record<PeriodTraceCategory, number>;
+	for (const category of PERIOD_TRACE_CATEGORIES) {
+		categoryCounts[category] = seenByCategory[category].size;
+	}
+
+	const recentLinks = [...recentByPath.values()]
+		.sort(compareByTimeDesc)
+		.slice(0, 3);
+
+	return {
+		name: project.name,
+		inBoundsLinkCount: project.inBoundsLinkCount,
+		taskCount: project.tasks.length,
+		inBoundsTaskCount: project.inBoundsTaskCount,
+		lastActivityMs: project.lastActivityMs,
+		categoryCounts,
+		recentLinks,
+	};
+}
+
+/** 保留当前下钻层级；项目或任务失效时逐级回落，绝不越级保留脏路径。 */
+export function prunePeriodTraceDrill(
+	drill: PeriodTraceDrill,
+	snapshot: PeriodTraceSnapshot,
+): PeriodTraceDrill {
+	if (drill.level === 'projects') return { level: 'projects' };
+	const project = snapshot.projects.find((p) => p.name === drill.project);
+	if (!project) return { level: 'projects' };
+	if (drill.level === 'project') return { level: 'project', project: drill.project };
+	if (!project.tasks.some((task) => task.path === drill.task)) {
+		return { level: 'project', project: drill.project };
+	}
+	return { level: 'task', project: drill.project, task: drill.task };
 }
