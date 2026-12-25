@@ -11300,6 +11300,7 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	text-align: start;
 	cursor: pointer;
 	container-type: inline-size;
+	gap: 6px;
 }
 
 /* 核心 `button:not(.clickable-icon)` (0,1,1) 的 background 会盖掉上方卡片规则 (0,1,0)；
@@ -11363,7 +11364,9 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 .ioto-pt-project-card__stats {
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: 4px;
+	gap: 0;
+	padding-top: 4px;
+	border-top: 1px solid color-mix(in srgb, var(--text-normal) 8%, transparent);
 }
 
 .ioto-pt-stat {
@@ -11371,17 +11374,18 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 2px;
-	padding: 4px 2px;
-	border: var(--ioto-pt-chip-border);
-	border-radius: var(--ioto-pt-chip-radius);
-	background: var(--ioto-pt-chip-bg);
+	gap: 0;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
 	text-align: center;
 }
 
 .ioto-pt-stat__value {
 	font-weight: 600;
-	font-size: var(--font-ui-medium);
+	font-size: var(--font-ui-small);
+	line-height: 1.3;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -11392,34 +11396,19 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	white-space: nowrap;
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
-}
-
-.ioto-pt-stat--input {
-	border-color: color-mix(in srgb, var(--text-normal) 20%, transparent);
+	line-height: 1.3;
 }
 
 .ioto-pt-stat--input .ioto-pt-stat__value {
 	color: var(--text-normal);
 }
 
-.ioto-pt-stat--output {
-	border-color: color-mix(in srgb, var(--interactive-accent) 35%, transparent);
-}
-
 .ioto-pt-stat--output .ioto-pt-stat__value {
 	color: var(--text-accent);
 }
 
-.ioto-pt-stat--outcome {
-	border-color: color-mix(in srgb, var(--text-success) 35%, transparent);
-}
-
 .ioto-pt-stat--outcome .ioto-pt-stat__value {
 	color: var(--text-success);
-}
-
-.ioto-pt-stat--other {
-	border-color: color-mix(in srgb, var(--text-muted) 25%, transparent);
 }
 
 .ioto-pt-stat--other .ioto-pt-stat__value {
@@ -11435,7 +11424,7 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	font-size: var(--font-ui-smaller);
 }
 
-@container (max-width: 299px) {
+@container (max-width: 229px) {
 	.ioto-pt-project-card__stats {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
