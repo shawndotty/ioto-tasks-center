@@ -11799,21 +11799,46 @@ button:not(.clickable-icon).ioto-pt-search-clear:focus-visible {
 }
 
 .ioto-pt-oob {
-	padding-top: 6px;
+	padding-top: 8px;
 	border-top: 1px solid color-mix(in srgb, var(--text-normal) 7%, transparent);
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
 }
 
-.ioto-pt-oob__toggle {
+/* 提权：核心 `button:not(.clickable-icon)` 为 (0,1,1)，会把开关覆盖成核心默认实心按钮。
+   改用与 L3 Tab 同源的小胶囊（chip token 描边 / 内边距），对齐时段内列表的左缘。 */
+button:not(.clickable-icon).ioto-pt-oob__toggle {
+	display: inline-flex;
+	align-items: center;
 	align-self: flex-start;
-	padding: 2px 0;
-	border: 0;
-	background: transparent;
-	color: var(--text-accent);
+	height: auto;
+	padding: var(--ioto-pt-chip-pad);
+	border: var(--ioto-pt-chip-border);
+	border-radius: var(--ioto-pt-chip-radius);
+	background: var(--ioto-pt-chip-bg);
+	box-shadow: none;
+	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
+	line-height: 1.4;
+	white-space: nowrap;
 	cursor: pointer;
+}
+
+button:not(.clickable-icon).ioto-pt-oob__toggle:hover {
+	border-color: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+	background: var(--background-modifier-hover);
+	color: var(--text-accent);
+}
+
+button:not(.clickable-icon).ioto-pt-oob__toggle[aria-expanded="true"] {
+	border-color: color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+	color: var(--text-accent);
+}
+
+button:not(.clickable-icon).ioto-pt-oob__toggle:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
 }
 
 .ioto-pt-link-list.is-out-of-bounds .ioto-pt-link-row {

@@ -84,3 +84,41 @@ test('720 容器查询隐藏目录列，时段外开关规则存在', () => {
 	const toggle = findRule(css, '\\.ioto-pt-oob__toggle');
 	assert.ok(toggle, '缺少 .ioto-pt-oob__toggle 规则');
 });
+
+test('时段外开关：提权 + chip 胶囊内边距 + 交互态', () => {
+	assert.match(
+		css,
+		/button:not\(\.clickable-icon\)\.ioto-pt-oob__toggle\s*\{/,
+		'时段外开关需提权到 button:not(.clickable-icon) 之上，避免核心按钮基线覆盖',
+	);
+	const toggle = findRule(css, 'button:not\\(\\.clickable-icon\\)\\.ioto-pt-oob__toggle');
+	assert.ok(toggle, '缺少提权后的 .ioto-pt-oob__toggle 规则');
+	assert.match(toggle, /padding\s*:\s*var\(--ioto-pt-chip-pad\)\s*;/);
+	assert.doesNotMatch(toggle, /padding\s*:\s*0\s*;/);
+	assert.match(toggle, /border\s*:\s*var\(--ioto-pt-chip-border\)\s*;/);
+	assert.match(toggle, /border-radius\s*:\s*var\(--ioto-pt-chip-radius\)\s*;/);
+	assert.match(toggle, /background\s*:\s*var\(--ioto-pt-chip-bg\)\s*;/);
+	assert.match(toggle, /box-shadow\s*:\s*none\s*;/);
+
+	const hover = findRule(
+		css,
+		'button:not\\(\\.clickable-icon\\)\\.ioto-pt-oob__toggle:hover',
+	);
+	assert.ok(hover, '缺少 :hover 规则');
+	assert.match(hover, /background\s*:\s*var\(--background-modifier-hover\)\s*;/);
+	assert.match(hover, /color\s*:\s*var\(--text-accent\)\s*;/);
+
+	const expanded = findRule(
+		css,
+		'button:not\\(\\.clickable-icon\\)\\.ioto-pt-oob__toggle\\[aria-expanded="true"\\]',
+	);
+	assert.ok(expanded, '缺少展开态规则');
+	assert.match(expanded, /color\s*:\s*var\(--text-accent\)\s*;/);
+
+	const focus = findRule(
+		css,
+		'button:not\\(\\.clickable-icon\\)\\.ioto-pt-oob__toggle:focus-visible',
+	);
+	assert.ok(focus, '缺少 :focus-visible 规则');
+	assert.match(focus, /outline\s*:\s*2px\s+solid\s+var\(--interactive-accent\)\s*;/);
+});
