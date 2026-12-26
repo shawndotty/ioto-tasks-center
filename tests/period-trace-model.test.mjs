@@ -14,9 +14,12 @@ const {
 	collapseOutOfBounds,
 	decodePeriodTraceFilter,
 	encodePeriodTraceFilter,
+	pickPeriodTraceDefaultCategory,
 	prunePeriodTraceDrill,
 	resolvePeriodTraceBounds,
+	resolvePeriodTraceLinkCategory,
 	sortPeriodTraceProjects,
+	splitPeriodTraceLinks,
 } = await jiti.import('../src/tasks-center/period-trace-model.ts');
 const {
 	DEFAULT_PERIOD_TRACE_DRILL,
@@ -459,4 +462,94 @@ test('drill 编解码脏值与旧展开集合忽略：合法值 round-trip 一�
 		).drill,
 		drill,
 	);
+});
+
+function link(path, inBounds) {
+	return {
+		path,
+		title: path.split('/').pop(),
+		subPath: path.replace(/\.md$/i, ''),
+		mtime: IN,
+		ctime: IN,
+		kind: 'note',
+		inBounds,
+	};
+}
+
+function byCategory(entries) {
+	return {
+		input: entries.input ?? [],
+		output: entries.output ?? [],
+		outcome: entries.outcome ?? [],
+		other: entries.other ?? [],
+	};
+}
+
+test('默认分类：取时段内条目最多的分类', () => {
+	const links = byCategory({
+		output: [link('2-输出/P/a.md', true)],
+		outcome: Array.from({ length: 5 }, (_, i) => link(`4-成果/P/n${i}.md`, true)),
+		other: [link('0-辅助/P/x.md', true)],
+	});
+	assert.equal(pickPeriodTraceDefaultCategory(links), 'outcome');
+});
+
+test('默认分类：时段内并列取先者（input→output→outcome→other）', () => {
+	const tieInputOutput = byCategory({
+		input: [link('1-输入/A/1.md', true), link('1-输入/A/2.md', true)],
+		output: [link('2-输出/A/1.md', true), link('2-输出/A/2.md', true)],
+	});
+	assert.equal(pickPeriodTraceDefaultCategory(tieInputOutput), 'input');
+
+	const tieOutputOutcome = byCategory({
+		output: Array.from({ length: 3 }, (_, i) => link(`2-输出/A/o${i}.md`, true)),
+		outcome: Array.from({ length: 3 }, (_, i) => link(`4-成果/A/c${i}.md`, true)),
+	});
+	assert.equal(pickPeriodTraceDefaultCategory(tieOutputOutcome), 'output');
+});
+
+test('默认分类：时段内全为 0 时取第一个有总数的分类；全空返回 input', () => {
+	const allOut = byCategory({
+		output: [
+			link('2-输出/A/1.md', false),
+			link('2-输出/A/2.md', false),
+			link('2-输出/A/3.md', false),
+		],
+		outcome: [link('4-成果/A/1.md', false)],
+	});
+	assert.equal(pickPeriodTraceDefaultCategory(allOut), 'output');
+	assert.equal(pickPeriodTraceDefaultCategory(byCategory({})), 'input');
+});
+
+test('拆分：按 inBounds 分两数组且各自保序', () => {
+	const input = [
+		link('4-成果/P/1.md', true),
+		link('4-成果/P/2.md', false),
+		link('4-成果/P/3.md', true),
+		link('4-成果/P/4.md', false),
+		link('4-成果/P/5.md', true),
+	];
+	const { inBounds, outOfBounds } = splitPeriodTraceLinks(input);
+	assert.deepEqual(
+		inBounds.map((l) => l.path),
+		['4-成果/P/1.md', '4-成果/P/3.md', '4-成果/P/5.md'],
+	);
+	assert.deepEqual(
+		outOfBounds.map((l) => l.path),
+		['4-成果/P/2.md', '4-成果/P/4.md'],
+	);
+	assert.ok(inBounds.every((l) => l.inBounds));
+	assert.ok(outOfBounds.every((l) => !l.inBounds));
+	assert.equal(inBounds.length + outOfBounds.length, input.length);
+	assert.equal(input.length, 5);
+});
+
+test('解析选中分类：仍有条目则沿用，否则回落默认分类', () => {
+	const links = byCategory({
+		outcome: [link('4-成果/P/1.md', false)],
+		output: [link('2-输出/P/1.md', true)],
+	});
+	assert.equal(resolvePeriodTraceLinkCategory(links, 'outcome'), 'outcome');
+	assert.equal(resolvePeriodTraceLinkCategory(links, 'input'), 'output');
+	assert.equal(resolvePeriodTraceLinkCategory(links, null), 'output');
 });

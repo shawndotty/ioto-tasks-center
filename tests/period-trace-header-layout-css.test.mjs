@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const rawCss = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
+
+function findRule(source, selectorPattern) {
+	const re = new RegExp(`${selectorPattern}\\s*\\{([^{}]*)\\}`, 'm');
+	const match = source.match(re);
+	return match ? match[1] : null;
+}
+
+// 从容器查询开头按花括号配对切出整块，避免跨块命中外层基础规则。
+function findContainerBlock(source, headerPattern) {
+	const match = new RegExp(`${headerPattern}\\s*\\{`, 'm').exec(source);
+	if (!match) return null;
+	let depth = 0;
+	for (let i = match.index + match[0].length - 1; i < source.length; i++) {
+		const ch = source[i];
+		if (ch === '{') depth++;
+		else if (ch === '}') {
+			depth--;
+			if (depth === 0) return source.slice(match.index + match[0].length, i);
+		}
+	}
+	return null;
+}
+
+test('头部第一行 __top 为 Grid 三列布局，第二行 __controls 仍为 flex', () => {
+	const top = findRule(css, '\\.ioto-pt-header__top');
+	assert.ok(top, '缺少 .ioto-pt-header__top 规则');
+	assert.match(top, /display\s*:\s*grid\s*;/);
+	assert.doesNotMatch(top, /display\s*:\s*flex\s*;/);
+	assert.match(top, /grid-template-areas\s*:\s*"title summary actions"\s*;/);
+
+	const controls = findRule(css, '\\.ioto-pt-header__controls');
+	assert.ok(controls, '缺少 .ioto-pt-header__controls 规则');
+	assert.match(controls, /display\s*:\s*flex\s*;/);
+	assert.match(controls, /flex-wrap\s*:\s*wrap\s*;/);
+});
+
+test('头部子元素带正确 grid-area 与收缩约束', () => {
+	const title = findRule(css, '\\.ioto-pt-header__title');
+	assert.ok(title, '缺少 .ioto-pt-header__title 规则');
+	assert.match(title, /grid-area\s*:\s*title\s*;/);
+	assert.match(title, /white-space\s*:\s*nowrap\s*;/);
+
+	const summary = findRule(css, '\\.ioto-pt-summary');
+	assert.ok(summary, '缺少 .ioto-pt-summary 规则');
+	assert.match(summary, /grid-area\s*:\s*summary\s*;/);
+	assert.match(summary, /min-width\s*:\s*0\s*;/);
+
+	const actions = findRule(css, '\\.ioto-pt-header__actions');
+	assert.ok(actions, '缺少 .ioto-pt-header__actions 规则');
+	assert.match(actions, /grid-area\s*:\s*actions\s*;/);
+	assert.match(actions, /margin-inline-start\s*:\s*0\s*;/);
+});
+
+test('620px 容器查询内头部两行重排且移除 flex-basis 死声明', () => {
+	const block = findContainerBlock(css, '@container ioto-pt \\(max-width:\\s*620px\\)');
+	assert.ok(block, '缺少 @container ioto-pt (max-width: 620px) 块');
+
+	const narrowTop = findRule(block, '\\.ioto-pt-header__top');
+	assert.ok(narrowTop, '容器查询内缺少 .ioto-pt-header__top 重排规则');
+	assert.match(narrowTop, /grid-template-columns\s*:\s*minmax\(0,\s*1fr\)\s*auto\s*;/);
+	assert.match(narrowTop, /grid-template-areas\s*:\s*"title actions"\s*"summary summary"\s*;/);
+
+	const narrowTitle = findRule(block, '\\.ioto-pt-header__title');
+	assert.ok(narrowTitle, '容器查询内缺少 .ioto-pt-header__title 省略规则');
+	assert.match(narrowTitle, /overflow\s*:\s*hidden\s*;/);
+	assert.match(narrowTitle, /text-overflow\s*:\s*ellipsis\s*;/);
+
+	assert.doesNotMatch(block, /flex-basis\s*:\s*100%\s*;/);
+	assert.doesNotMatch(css, /\.ioto-pt-summary\s*\{[^{}]*flex-basis\s*:\s*100%\s*;/);
+});

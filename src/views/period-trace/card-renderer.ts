@@ -11,7 +11,8 @@ import { t, type TranslationKey } from '../../lang/helpter';
 import {
 	PERIOD_TRACE_CATEGORIES,
 	buildPeriodTraceProjectCard,
-	collapseOutOfBounds,
+	resolvePeriodTraceLinkCategory,
+	splitPeriodTraceLinks,
 	type PeriodTraceCategory,
 	type PeriodTraceDrill,
 	type PeriodTraceLink,
@@ -42,8 +43,9 @@ function typeLabel(taskType: string | undefined): string {
 	return t(TYPE_LABEL_KEYS.normal);
 }
 
-function chipTitle(link: PeriodTraceLink): string {
-	return link.alias ? `${link.title} (${link.alias})` : link.title;
+function folderLabel(link: PeriodTraceLink): string {
+	const slash = link.path.lastIndexOf('/');
+	return slash < 0 ? '' : link.path.slice(0, slash);
 }
 
 function formatLocalDateTime(ms: number): string {
@@ -287,9 +289,13 @@ function renderTaskCards(
 	}
 }
 
-function addChip(parent: HTMLElement, link: PeriodTraceLink): void {
-	const chipEl = parent.createSpan({
-		cls: 'ioto-pt-chip',
+function renderLinkRow(
+	parent: HTMLElement,
+	link: PeriodTraceLink,
+	nowMs: number,
+): void {
+	const rowEl = parent.createSpan({
+		cls: 'ioto-pt-link-row',
 		attr: {
 			'data-pt-open': link.path,
 			'data-pt-kind': link.kind,
@@ -297,16 +303,48 @@ function addChip(parent: HTMLElement, link: PeriodTraceLink): void {
 			tabindex: '0',
 		},
 	});
-	chipEl.createSpan({
-		cls: 'ioto-pt-chip__title',
-		text: chipTitle(link),
+	const folder = folderLabel(link);
+	const alias = link.alias ?? '';
+	const date = shortDate(toLocalDateString(link.mtime), nowMs);
+	rowEl.createSpan({
+		cls: 'ioto-pt-link-row__title',
+		text: link.title,
+		attr: { title: link.title },
 	});
+	rowEl.createSpan({
+		cls: 'ioto-pt-link-row__alias',
+		text: alias,
+		attr: alias ? { title: alias } : {},
+	});
+	rowEl.createSpan({
+		cls: 'ioto-pt-link-row__folder',
+		text: folder,
+		attr: folder ? { title: folder } : {},
+	});
+	rowEl.createSpan({
+		cls: 'ioto-pt-link-row__date',
+		text: date,
+		attr: { title: formatLocalDateTime(link.mtime) },
+	});
+}
+
+function renderLinkList(
+	parent: HTMLElement,
+	links: readonly PeriodTraceLink[],
+	nowMs: number,
+	oob = false,
+): void {
+	const listEl = parent.createDiv({
+		cls: `ioto-pt-link-list${oob ? ' is-out-of-bounds' : ''}`,
+	});
+	for (const link of links) renderLinkRow(listEl, link, nowMs);
 }
 
 function renderTaskLinks(
 	bodyEl: HTMLElement,
 	task: PeriodTraceTaskNode,
 	ctx: PeriodTraceViewContext,
+	nowMs: number,
 ): void {
 	bodyEl.createDiv({
 		cls: 'ioto-pt-summary-bar',
@@ -317,59 +355,89 @@ function renderTaskLinks(
 		]),
 	});
 
-	let hasSection = false;
+	let totalLinks = 0;
+	for (const category of PERIOD_TRACE_CATEGORIES) {
+		totalLinks += task.links[category].length;
+	}
+	if (totalLinks === 0) {
+		bodyEl.createDiv({
+			cls: 'ioto-pt-empty',
+			text: t('periodTrace.empty.task'),
+		});
+		return;
+	}
+
 	const taskEl = bodyEl.createDiv({ cls: 'ioto-pt-task' });
 	taskEl.dataset.taskPath = task.path;
 	taskEl.dataset.taskInBounds = task.taskInBounds ? 'true' : 'false';
 	const contentEl = taskEl.createDiv({ cls: 'ioto-pt-task__content' });
 
+	const selected = resolvePeriodTraceLinkCategory(
+		task.links,
+		ctx.getSelectedLinkCategory(),
+	);
+	const tabsEl = contentEl.createDiv({
+		cls: 'ioto-pt-tabs',
+		attr: { role: 'tablist' },
+	});
 	for (const category of PERIOD_TRACE_CATEGORIES) {
-		const allLinks = task.links[category];
-		if (allLinks.length === 0) continue;
-		const outOfBounds = allLinks.filter((link) => !link.inBounds).length;
-		const expandedMore = ctx.isOutOfBoundsExpanded(task.path, category);
-		const visible = collapseOutOfBounds(allLinks, expandedMore);
-		if (visible.length === 0 && outOfBounds === 0) continue;
-		hasSection = true;
-
-		const sectionEl = contentEl.createDiv({
-			cls: `ioto-pt-section ioto-pt-section--${category}`,
+		const count = task.links[category].length;
+		const isSelected = category === selected;
+		const tabEl = tabsEl.createEl('button', {
+			cls: `ioto-pt-tab ioto-pt-tab--${category}${isSelected ? ' is-active' : ''}${count === 0 ? ' is-empty' : ''}`,
+			attr: {
+				type: 'button',
+				role: 'tab',
+				'data-pt-action': 'select-category',
+				'data-category': category,
+				'aria-selected': isSelected ? 'true' : 'false',
+				'aria-label': `${t(CATEGORY_LABEL_KEYS[category])} ${count}`,
+			},
 		});
-		const sectionHeaderEl = sectionEl.createDiv({ cls: 'ioto-pt-section__header' });
-		sectionHeaderEl.createSpan({
-			cls: 'ioto-pt-section__title',
+		if (count === 0) tabEl.disabled = true;
+		tabEl.createSpan({
+			cls: 'ioto-pt-tab__label',
 			text: t(CATEGORY_LABEL_KEYS[category]),
 		});
-		sectionHeaderEl.createSpan({
-			cls: 'ioto-pt-section__count',
-			text: String(visible.length),
+		tabEl.createSpan({
+			cls: 'ioto-pt-tab__count',
+			text: String(count),
 		});
-
-		const chipsEl = sectionEl.createDiv({ cls: 'ioto-pt-chips' });
-		for (const link of visible) addChip(chipsEl, link);
-
-		if (outOfBounds > 0) {
-			const moreEl = sectionEl.createEl('button', {
-				cls: 'ioto-pt-section__more',
-				text: expandedMore
-					? t('periodTrace.link.hideOutOfBounds')
-					: t('periodTrace.link.moreOutOfBounds', [String(outOfBounds)]),
-				attr: {
-					type: 'button',
-					'data-pt-action': 'toggle-more',
-					'data-task': task.path,
-					'data-category': category,
-				},
-			});
-			moreEl.setAttribute('aria-expanded', expandedMore ? 'true' : 'false');
-		}
 	}
-	if (!hasSection) {
-		taskEl.remove();
-		bodyEl.createDiv({
-			cls: 'ioto-pt-empty',
-			text: t('periodTrace.empty.task'),
+
+	const panelEl = contentEl.createDiv({
+		cls: 'ioto-pt-tab-panel',
+		attr: { 'data-category': selected },
+	});
+	const { inBounds, outOfBounds } = splitPeriodTraceLinks(
+		task.links[selected],
+	);
+	if (inBounds.length > 0) {
+		renderLinkList(panelEl, inBounds, nowMs);
+	} else {
+		panelEl.createDiv({
+			cls: 'ioto-pt-link-empty',
+			text: t('periodTrace.link.noneInPeriod'),
 		});
+	}
+
+	if (outOfBounds.length > 0) {
+		const oobEl = panelEl.createDiv({ cls: 'ioto-pt-oob' });
+		const expanded = ctx.isOutOfBoundsExpanded(task.path, selected);
+		const moreEl = oobEl.createEl('button', {
+			cls: 'ioto-pt-oob__toggle',
+			text: expanded
+				? t('periodTrace.link.hideOutOfBounds')
+				: t('periodTrace.link.moreOutOfBounds', [String(outOfBounds.length)]),
+			attr: {
+				type: 'button',
+				'data-pt-action': 'toggle-more',
+				'data-task': task.path,
+				'data-category': selected,
+			},
+		});
+		moreEl.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+		if (expanded) renderLinkList(oobEl, outOfBounds, nowMs, true);
 	}
 }
 
@@ -405,5 +473,5 @@ export function renderPeriodTraceCards(
 		renderTaskCards(bodyEl, project, nowMs);
 		return;
 	}
-	renderTaskLinks(bodyEl, task, ctx);
+	renderTaskLinks(bodyEl, task, ctx, nowMs);
 }

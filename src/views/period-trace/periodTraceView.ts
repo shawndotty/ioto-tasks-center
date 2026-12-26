@@ -80,6 +80,7 @@ export class IOTOPeriodTraceView
 	private filter: PeriodTraceFilter = { ...DEFAULT_PERIOD_TRACE_VIEW_STATE.filter };
 	private drill: PeriodTraceDrill = { ...DEFAULT_PERIOD_TRACE_VIEW_STATE.drill };
 	private readonly expandedOutOfBounds = new Set<string>();
+	private selectedLinkCategory: PeriodTraceCategory | null = null;
 	private snapshot: PeriodTraceSnapshot | null = null;
 	private rootMissing = false;
 	private loadToken = 0;
@@ -201,6 +202,7 @@ export class IOTOPeriodTraceView
 
 	enterProject(projectName: string): void {
 		this.drill = { level: 'project', project: projectName };
+		this.selectedLinkCategory = null;
 		this.persistState();
 		this.render();
 		if (this.bodyEl) this.bodyEl.scrollTop = 0;
@@ -208,6 +210,7 @@ export class IOTOPeriodTraceView
 
 	enterTask(projectName: string, taskPath: string): void {
 		this.drill = { level: 'task', project: projectName, task: taskPath };
+		this.selectedLinkCategory = null;
 		this.persistState();
 		this.render();
 		if (this.bodyEl) this.bodyEl.scrollTop = 0;
@@ -215,6 +218,7 @@ export class IOTOPeriodTraceView
 
 	goToProjects(): void {
 		this.drill = { level: 'projects' };
+		this.selectedLinkCategory = null;
 		this.persistState();
 		this.render();
 		if (this.bodyEl) this.bodyEl.scrollTop = 0;
@@ -228,6 +232,7 @@ export class IOTOPeriodTraceView
 		} else {
 			return;
 		}
+		this.selectedLinkCategory = null;
 		this.persistState();
 		this.render();
 		if (this.bodyEl) this.bodyEl.scrollTop = 0;
@@ -248,6 +253,17 @@ export class IOTOPeriodTraceView
 			this.expandedOutOfBounds.add(key);
 		}
 		this.render();
+	}
+
+	getSelectedLinkCategory(): PeriodTraceCategory | null {
+		return this.selectedLinkCategory;
+	}
+
+	selectLinkCategory(category: PeriodTraceCategory): void {
+		if (this.selectedLinkCategory === category) return;
+		this.selectedLinkCategory = category;
+		this.render();
+		if (this.bodyEl) this.bodyEl.scrollTop = 0;
 	}
 
 	setFilter(filter: PeriodTraceFilter): void {
@@ -492,6 +508,13 @@ export class IOTOPeriodTraceView
 							actionEl.dataset.task,
 							category as PeriodTraceCategory,
 						);
+					}
+					return;
+				}
+				if (action === 'select-category' && actionEl.dataset.category) {
+					const category = actionEl.dataset.category;
+					if ((PERIOD_TRACE_CATEGORIES as readonly string[]).includes(category)) {
+						this.selectLinkCategory(category as PeriodTraceCategory);
 					}
 					return;
 				}

@@ -426,6 +426,51 @@ export function collapseOutOfBounds(
 	return expanded ? [...links] : links.filter((link) => link.inBounds);
 }
 
+/** 默认分类：时段内条目最多者；并列按 PERIOD_TRACE_CATEGORIES 顺序；全为 0 时取第一个总数 >0 者；全空返回 'input'。 */
+export function pickPeriodTraceDefaultCategory(
+	links: Readonly<Record<PeriodTraceCategory, readonly PeriodTraceLink[]>>,
+): PeriodTraceCategory {
+	let best: PeriodTraceCategory = 'input';
+	let bestCount = 0;
+	for (const category of PERIOD_TRACE_CATEGORIES) {
+		const count = links[category].filter((link) => link.inBounds).length;
+		if (count > bestCount) {
+			best = category;
+			bestCount = count;
+		}
+	}
+	if (bestCount > 0) return best;
+	for (const category of PERIOD_TRACE_CATEGORIES) {
+		if (links[category].length > 0) return category;
+	}
+	return 'input';
+}
+
+/** 按 inBounds 拆成两个保序数组（不混排、不改原数组）。 */
+export function splitPeriodTraceLinks(
+	links: readonly PeriodTraceLink[],
+): { inBounds: PeriodTraceLink[]; outOfBounds: PeriodTraceLink[] } {
+	const inBounds: PeriodTraceLink[] = [];
+	const outOfBounds: PeriodTraceLink[] = [];
+	for (const link of links) {
+		if (link.inBounds) {
+			inBounds.push(link);
+		} else {
+			outOfBounds.push(link);
+		}
+	}
+	return { inBounds, outOfBounds };
+}
+
+/** 选中分类仍有任一条目（含时段外）则沿用，否则回落默认分类（供 render 期兜底，刷新后无需额外清理）。 */
+export function resolvePeriodTraceLinkCategory(
+	links: Readonly<Record<PeriodTraceCategory, readonly PeriodTraceLink[]>>,
+	selected: PeriodTraceCategory | null,
+): PeriodTraceCategory {
+	if (selected !== null && links[selected].length > 0) return selected;
+	return pickPeriodTraceDefaultCategory(links);
+}
+
 /** 四类计数跨任务按路径去重（只统计时段内）。 */
 export function buildPeriodTraceProjectCard(
 	project: PeriodTraceProjectNode,

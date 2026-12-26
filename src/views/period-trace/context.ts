@@ -27,6 +27,8 @@ export interface PeriodTraceViewContext {
 		category: PeriodTraceCategory,
 	): boolean;
 	toggleOutOfBounds(taskPath: string, category: PeriodTraceCategory): void;
+	getSelectedLinkCategory(): PeriodTraceCategory | null;
+	selectLinkCategory(category: PeriodTraceCategory): void;
 	setFilter(filter: PeriodTraceFilter): void;
 	setField(field: TaskTimeField): void;
 	refresh(): void;

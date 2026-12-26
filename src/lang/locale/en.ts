@@ -1674,6 +1674,7 @@ const en = {
 	'periodTrace.summary.task': '{0} · {1} linked outputs in period · {2} outside period',
 	'periodTrace.empty.project': 'No task files in this project',
 	'periodTrace.empty.task': 'No linked notes in this period',
+	'periodTrace.link.noneInPeriod': 'No links in this category within the period',
 } as const;
 
 export default en;
