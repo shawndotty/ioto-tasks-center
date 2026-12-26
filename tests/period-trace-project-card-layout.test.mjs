@@ -63,3 +63,13 @@ test('极窄卡统计条 2×2 兜底仍在', () => {
 	assert.ok(container, '缺少 @container (max-width: 229px) 块');
 	assert.match(container[1], /\.ioto-pt-project-card__stats\s*\{[\s\S]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)\s*;/);
 });
+
+test('项目卡局部 padding 覆盖为 12px 10px 且不改共享 token', () => {
+	const card = findBlock(css, '\\.ioto-pt-project-card');
+	assert.ok(card, '缺少 .ioto-pt-project-card 局部覆盖规则');
+	assert.match(card, /padding\s*:\s*12px\s+10px\s*;/);
+
+	// 共享 token 定义未被改动（避免扩散到 L2 与四象限）：
+	assert.match(css, /--ioto-pq-card-pad\s*:\s*8px\s+10px\s*;/);
+	assert.match(css, /--ioto-pt-card-pad\s*:\s*var\(--ioto-pq-card-pad\)\s*;/);
+});

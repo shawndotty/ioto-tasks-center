@@ -11350,6 +11350,8 @@ button:not(.clickable-icon).ioto-pt-field__btn:focus-visible {
 	cursor: pointer;
 	container-type: inline-size;
 	gap: 6px;
+	/* 项目卡纵向留白：不动共享 --ioto-pt-card-pad（L2 任务卡 / 四象限共用） */
+	padding: 12px 10px;
 }
 
 /* 核心 `button:not(.clickable-icon)` (0,1,1) 的 background 会盖掉上方卡片规则 (0,1,0)；
