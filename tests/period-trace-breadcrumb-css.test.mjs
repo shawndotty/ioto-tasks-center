@@ -14,7 +14,7 @@ function findRule(source, selectorPattern) {
 test('面包屑 __link 与 __home/__back 共用 chip 规则与 hover', () => {
 	const shared = findRule(
 		css,
-		'\\.ioto-pt-breadcrumb__home,\\s*\\.ioto-pt-breadcrumb__link,\\s*\\.ioto-pt-breadcrumb__back',
+		'button:not\\(\\.clickable-icon\\)\\.ioto-pt-breadcrumb__home,\\s*button:not\\(\\.clickable-icon\\)\\.ioto-pt-breadcrumb__link,\\s*button:not\\(\\.clickable-icon\\)\\.ioto-pt-breadcrumb__back',
 	);
 	assert.ok(shared, '缺少面包屑三按钮公共规则');
 	assert.match(shared, /border\s*:\s*var\(--ioto-pt-chip-border\)\s*;/);
@@ -23,7 +23,7 @@ test('面包屑 __link 与 __home/__back 共用 chip 规则与 hover', () => {
 
 	const hover = findRule(
 		css,
-		'\\.ioto-pt-breadcrumb__home:hover,\\s*\\.ioto-pt-breadcrumb__link:hover,\\s*\\.ioto-pt-breadcrumb__back:hover',
+		'button:not\\(\\.clickable-icon\\)\\.ioto-pt-breadcrumb__home:hover,\\s*button:not\\(\\.clickable-icon\\)\\.ioto-pt-breadcrumb__link:hover,\\s*button:not\\(\\.clickable-icon\\)\\.ioto-pt-breadcrumb__back:hover',
 	);
 	assert.ok(hover, '缺少面包屑三按钮 hover 公共规则');
 	assert.match(hover, /border-color\s*:\s*var\(--interactive-accent\)\s*;/);

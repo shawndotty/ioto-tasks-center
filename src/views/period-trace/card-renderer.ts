@@ -569,9 +569,6 @@ function renderTaskLinks(
 		const expanded = ctx.isOutOfBoundsExpanded(task.path, selected);
 		const moreEl = oobEl.createEl('button', {
 			cls: 'ioto-pt-oob__toggle',
-			text: expanded
-				? t('periodTrace.link.hideOutOfBounds')
-				: t('periodTrace.link.moreOutOfBounds', [String(outOfBounds.length)]),
 			attr: {
 				type: 'button',
 				'data-pt-action': 'toggle-more',
@@ -580,6 +577,17 @@ function renderTaskLinks(
 			},
 		});
 		moreEl.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+		moreEl.createSpan({
+			cls: 'ioto-pt-oob__toggle-label',
+			text: expanded
+				? t('periodTrace.link.hideOutOfBounds')
+				: t('periodTrace.link.moreOutOfBounds', [String(outOfBounds.length)]),
+		});
+		const iconEl = moreEl.createSpan({
+			cls: 'ioto-pt-oob__toggle-icon',
+			attr: { 'aria-hidden': 'true' },
+		});
+		setIcon(iconEl, expanded ? 'chevron-up' : 'chevron-down');
 		if (expanded) renderLinkList(oobEl, outOfBounds, nowMs, tokens, ctx, true);
 	}
 

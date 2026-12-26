@@ -11019,6 +11019,16 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 
 /* ===== Period Trace View（[[Plan-20261225-223738]] §4 P4） ===== */
 
+/* Period Trace 次要操作规范（[[Plan-20261226-234523]] §2.2）：
+   1) 可切换 / 有状态（如 L3 时段外关联开关、分类 Tab）→ 胶囊 chip：
+      复用 --ioto-pt-chip-border / -bg / -radius / -pad，基础态 muted，
+      hover / 激活 / 展开切换 accent。
+   2) 一次性动作（如空态「清除搜索」）→ 轻量文字按钮：透明底、无边框、
+      padding: 2px 8px、border-radius: var(--ioto-pt-chip-radius)，
+      hover 用 --background-modifier-hover，focus-visible 用 2px accent 焦点环。
+   3) 两类都是原生 <button>，选择器必须带 button:not(.clickable-icon) 前缀，
+      并显式声明所需 box-shadow / height，避免被核心按钮基线覆盖（见 §2.3）。 */
+
 .ioto-pt-view {
 	/* 别名层逐项等于 `.ioto-pq-view` 的 card 基线；7 档覆盖写在共用
 	   `:is(.ioto-pq-view, .ioto-pt-view).is-*` 变量块里，零漂移。 */
@@ -11116,7 +11126,7 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	margin-inline-start: 0;
 }
 
-.ioto-pt-icon-btn {
+button:not(.clickable-icon).ioto-pt-icon-btn {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -11126,11 +11136,12 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	border: var(--ioto-pt-card-border);
 	border-radius: var(--ioto-pt-card-radius);
 	background: var(--ioto-pt-card);
+	box-shadow: none;
 	color: var(--text-normal);
 	cursor: pointer;
 }
 
-.ioto-pt-icon-btn:hover {
+button:not(.clickable-icon).ioto-pt-icon-btn:hover {
 	border-color: var(--interactive-accent);
 }
 
@@ -11164,7 +11175,7 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	font-size: var(--font-ui-smaller);
 }
 
-.ioto-pt-preset__menu {
+button:not(.clickable-icon).ioto-pt-preset__menu {
 	display: none;
 	align-items: center;
 	gap: 6px;
@@ -11173,6 +11184,7 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	border: var(--ioto-pt-chip-border);
 	border-radius: var(--ioto-pt-chip-radius);
 	background: var(--ioto-pt-chip-bg);
+	box-shadow: none;
 	color: var(--text-normal);
 	cursor: pointer;
 }
@@ -11327,7 +11339,8 @@ button:not(.clickable-icon).ioto-pt-field__btn:focus-visible {
 	grid-column: 1 / -1;
 }
 
-/* 提权：核心 `button:not(.clickable-icon){background/color}` 为 (0,1,1)，加前缀抬到 (0,2,1)。 */
+/* 次要操作规范：一次性动作 → 轻量文字按钮（见区段头 §2.2）。
+   提权：核心 `button:not(.clickable-icon){background/color}` 为 (0,1,1)，加前缀抬到 (0,2,1)。 */
 button:not(.clickable-icon).ioto-pt-search-clear {
 	display: inline-flex;
 	align-items: center;
@@ -11370,20 +11383,22 @@ button:not(.clickable-icon).ioto-pt-search-clear:focus-visible {
 	font-size: var(--font-ui-smaller);
 }
 
-.ioto-pt-breadcrumb__home,
-.ioto-pt-breadcrumb__link,
-.ioto-pt-breadcrumb__back {
+button:not(.clickable-icon).ioto-pt-breadcrumb__home,
+button:not(.clickable-icon).ioto-pt-breadcrumb__link,
+button:not(.clickable-icon).ioto-pt-breadcrumb__back {
+	height: auto;
 	padding: 3px 8px;
 	border: var(--ioto-pt-chip-border);
 	border-radius: var(--ioto-pt-chip-radius);
 	background: var(--ioto-pt-chip-bg);
+	box-shadow: none;
 	color: var(--text-normal);
 	cursor: pointer;
 }
 
-.ioto-pt-breadcrumb__home:hover,
-.ioto-pt-breadcrumb__link:hover,
-.ioto-pt-breadcrumb__back:hover {
+button:not(.clickable-icon).ioto-pt-breadcrumb__home:hover,
+button:not(.clickable-icon).ioto-pt-breadcrumb__link:hover,
+button:not(.clickable-icon).ioto-pt-breadcrumb__back:hover {
 	border-color: var(--interactive-accent);
 	color: var(--text-accent);
 }
@@ -11447,7 +11462,7 @@ button:not(.clickable-icon).ioto-pt-search-clear:focus-visible {
 	transition: border-color var(--ioto-pt-motion), box-shadow var(--ioto-pt-motion);
 }
 
-.ioto-pt-project-card {
+button:not(.clickable-icon).ioto-pt-project-card {
 	/* 盖掉核心 `button` 的 height:var(--input-height) 与 align-items:center */
 	height: auto;
 	align-items: stretch;
@@ -11459,10 +11474,12 @@ button:not(.clickable-icon).ioto-pt-search-clear:focus-visible {
 	gap: 6px;
 	/* 项目卡纵向留白：不动共享 --ioto-pt-card-pad（L2 任务卡 / 四象限共用） */
 	padding: 12px 10px;
+	/* 共享卡片规则（0,1,0）的这两条会被核心 (0,1,1) 覆盖，在提权规则内重申 */
+	background: var(--ioto-pt-card);
+	box-shadow: var(--ioto-pt-card-shadow);
 }
 
-/* 核心 `button:not(.clickable-icon)` (0,1,1) 的 background 会盖掉上方卡片规则 (0,1,0)；
-   玻璃档抬到 (0,3,0)，让卡片面 token（暗 72% / 浅 86%）真正生效。 */
+/* 已由提权规则兜底，玻璃档保留专属面 token。 */
 :is(.ioto-pq-view, .ioto-pt-view).is-glass .ioto-pt-project-card {
 	background: var(--ioto-pt-card);
 }
@@ -11471,7 +11488,8 @@ button:not(.clickable-icon).ioto-pt-search-clear:focus-visible {
 	cursor: pointer;
 }
 
-.ioto-pt-project-card:hover,
+/* 共享卡片 hover 规则拆分：项目卡提权，任务卡（div）保持原选择器 */
+button:not(.clickable-icon).ioto-pt-project-card:hover,
 .ioto-pt-task-card:hover {
 	border-color: var(--interactive-accent);
 }
@@ -11613,7 +11631,7 @@ button:not(.clickable-icon).ioto-pt-search-clear:focus-visible {
 	font-variant-numeric: tabular-nums;
 }
 
-.ioto-pt-task-card__open {
+button:not(.clickable-icon).ioto-pt-icon-btn.ioto-pt-task-card__open {
 	flex: 0 0 24px;
 	width: 24px;
 	height: 24px;
@@ -11687,7 +11705,7 @@ button:not(.clickable-icon).ioto-pt-search-clear:focus-visible {
 	min-width: 0;
 }
 
-.ioto-pt-tab {
+button:not(.clickable-icon).ioto-pt-tab {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
@@ -11696,23 +11714,24 @@ button:not(.clickable-icon).ioto-pt-search-clear:focus-visible {
 	border: 1px solid var(--ioto-pt-card-border);
 	border-radius: var(--ioto-pt-chip-radius);
 	background: transparent;
+	box-shadow: none;
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 	white-space: nowrap;
 	cursor: pointer;
 }
 
-.ioto-pt-tab:hover:not(:disabled) {
+button:not(.clickable-icon).ioto-pt-tab:hover:not(:disabled) {
 	color: var(--text-normal);
 }
 
-.ioto-pt-tab.is-active {
+button:not(.clickable-icon).ioto-pt-tab.is-active {
 	border-color: var(--interactive-accent);
 	color: var(--text-accent);
 	font-weight: 600;
 }
 
-.ioto-pt-tab:disabled {
+button:not(.clickable-icon).ioto-pt-tab:disabled {
 	opacity: 0.45;
 	cursor: default;
 }
@@ -11806,11 +11825,13 @@ button:not(.clickable-icon).ioto-pt-search-clear:focus-visible {
 	gap: 6px;
 }
 
-/* 提权：核心 `button:not(.clickable-icon)` 为 (0,1,1)，会把开关覆盖成核心默认实心按钮。
+/* 次要操作规范：可切换 / 有状态 → chip 胶囊（见区段头 §2.2）。
+   提权：核心 `button:not(.clickable-icon)` 为 (0,1,1)，会把开关覆盖成核心默认实心按钮。
    改用与 L3 Tab 同源的小胶囊（chip token 描边 / 内边距），对齐时段内列表的左缘。 */
 button:not(.clickable-icon).ioto-pt-oob__toggle {
 	display: inline-flex;
 	align-items: center;
+	gap: 4px;
 	align-self: flex-start;
 	height: auto;
 	padding: var(--ioto-pt-chip-pad);
@@ -11841,6 +11862,16 @@ button:not(.clickable-icon).ioto-pt-oob__toggle:focus-visible {
 	outline-offset: 1px;
 }
 
+.ioto-pt-oob__toggle-icon {
+	display: inline-flex;
+	align-items: center;
+}
+
+.ioto-pt-oob__toggle-icon svg {
+	width: 14px;
+	height: 14px;
+}
+
 .ioto-pt-link-list.is-out-of-bounds .ioto-pt-link-row {
 	color: var(--text-muted);
 }
@@ -11855,7 +11886,7 @@ button:not(.clickable-icon).ioto-pt-oob__toggle:focus-visible {
 		display: none;
 	}
 
-	.ioto-pt-preset__menu {
+	button:not(.clickable-icon).ioto-pt-preset__menu {
 		display: inline-flex;
 	}
 

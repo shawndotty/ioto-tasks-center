@@ -4,6 +4,10 @@ import test from 'node:test';
 
 const rawCss = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
+const cardRendererSource = readFileSync(
+	new URL('../src/views/period-trace/card-renderer.ts', import.meta.url),
+	'utf8',
+);
 
 function findRule(source, selectorPattern) {
 	const re = new RegExp(`${selectorPattern}\\s*\\{([^{}]*)\\}`, 'm');
@@ -121,4 +125,45 @@ test('时段外开关：提权 + chip 胶囊内边距 + 交互态', () => {
 	);
 	assert.ok(focus, '缺少 :focus-visible 规则');
 	assert.match(focus, /outline\s*:\s*2px\s+solid\s+var\(--interactive-accent\)\s*;/);
+
+	assert.match(toggle, /gap\s*:\s*4px\s*;/);
+	const icon = findRule(css, '\\.ioto-pt-oob__toggle-icon');
+	assert.ok(icon, '缺少 .ioto-pt-oob__toggle-icon 规则');
+	assert.match(icon, /display\s*:\s*inline-flex\s*;/);
+	const iconSvg = findRule(css, '\\.ioto-pt-oob__toggle-icon svg');
+	assert.ok(iconSvg, '缺少图标 svg 尺寸规则');
+	assert.match(iconSvg, /width\s*:\s*14px\s*;/);
+	assert.match(iconSvg, /height\s*:\s*14px\s*;/);
+	assert.match(cardRendererSource, /cls:\s*'ioto-pt-oob__toggle-label'/);
+	assert.match(cardRendererSource, /cls:\s*'ioto-pt-oob__toggle-icon'/);
+	assert.match(
+		cardRendererSource,
+		/setIcon\(iconEl,\s*expanded\s*\?\s*'chevron-up'\s*:\s*'chevron-down'\)/,
+	);
+	assert.match(cardRendererSource, /'aria-hidden':\s*'true'/);
+});
+
+test('L3 次要操作规范：可切换用胶囊、一次性动作用文字按钮', () => {
+	assert.match(rawCss, /Period Trace 次要操作规范/);
+
+	const toggle = findRule(
+		css,
+		'button:not\\(\\.clickable-icon\\)\\.ioto-pt-oob__toggle',
+	);
+	assert.ok(toggle, '缺少提权后的时段外开关规则');
+	assert.match(toggle, /border\s*:\s*var\(--ioto-pt-chip-border\)\s*;/);
+	assert.match(toggle, /background\s*:\s*var\(--ioto-pt-chip-bg\)\s*;/);
+	assert.match(toggle, /border-radius\s*:\s*var\(--ioto-pt-chip-radius\)\s*;/);
+
+	const clear = findRule(
+		css,
+		'button:not\\(\\.clickable-icon\\)\\.ioto-pt-search-clear',
+	);
+	assert.ok(clear, '缺少提权后的清除搜索规则');
+	assert.match(clear, /border\s*:\s*0\s*;/);
+	assert.match(clear, /background\s*:\s*transparent\s*;/);
+	assert.match(clear, /border-radius\s*:\s*var\(--ioto-pt-chip-radius\)\s*;/);
+	const clearHover = findRule(css, '\\.ioto-pt-search-clear:hover');
+	assert.ok(clearHover, '缺少清除搜索 :hover 规则');
+	assert.match(clearHover, /background\s*:\s*var\(--background-modifier-hover\)\s*;/);
 });
