@@ -165,7 +165,13 @@ export function buildPeriodTraceHeader(
 		menu.showAtMouseEvent(event);
 	});
 
-	const fieldGroupEl = controlsEl.createDiv({ cls: 'ioto-pt-field' });
+	const fieldGroupEl = controlsEl.createDiv({
+		cls: 'ioto-pt-field',
+		attr: {
+			role: 'group',
+			'aria-label': t('priorityQuadrant.time.label'),
+		},
+	});
 	const fieldButtons = new Map<
 		'created' | 'updated',
 		HTMLButtonElement
@@ -185,7 +191,6 @@ export function buildPeriodTraceHeader(
 	}
 
 	const rangeEl = controlsEl.createSpan({ cls: 'ioto-pt-range-text' });
-	const fieldBadgeEl = controlsEl.createSpan({ cls: 'ioto-pt-field-badge' });
 
 	function syncSelect(selectElRef: HTMLSelectElement, filter: PeriodTraceFilter): void {
 		selectElRef.value =
@@ -213,13 +218,6 @@ export function buildPeriodTraceHeader(
 		rangeEl.setText(
 			rangeText(snapshot, nowMs) ||
 				`${shortDate(toLocalDateString(bounds.startMs ?? nowMs), nowMs)} –`,
-		);
-		fieldBadgeEl.setText(
-			t(
-				bounds.field === 'created'
-					? 'priorityQuadrant.time.fieldCreated'
-					: 'priorityQuadrant.time.fieldUpdated',
-			),
 		);
 		summaryEl.setText(summaryText(snapshot, ctx, nowMs));
 	}

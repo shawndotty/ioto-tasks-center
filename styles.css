@@ -11136,11 +11136,16 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	min-height: var(--ioto-pt-control-h);
 }
 
-.ioto-pt-preset,
-.ioto-pt-field {
+.ioto-pt-preset {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
+}
+
+.ioto-pt-field {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
 }
 
 .ioto-pt-preset__label {
@@ -11148,8 +11153,7 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	font-size: var(--font-ui-smaller);
 }
 
-.ioto-pt-preset__select,
-.ioto-pt-field__btn {
+.ioto-pt-preset__select {
 	height: var(--ioto-pt-control-h);
 	border: var(--ioto-pt-chip-border);
 	border-radius: var(--ioto-pt-chip-radius);
@@ -11171,30 +11175,50 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 	cursor: pointer;
 }
 
-.ioto-pt-field__btn {
-	padding: 0 10px;
+/* 核心 button:not(.clickable-icon) 的底色/阴影为 (0,1,1)，
+   必须带同款前缀抬到 (0,2,1) 才能真正透明；否则会变成核心默认按钮。 */
+button:not(.clickable-icon).ioto-pt-field__btn {
+	height: var(--ioto-pt-control-h);
+	padding: 0 2px;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: inset 0 -2px 0 transparent;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: 500; /* 两态统一字重：切换不抖宽（英文文案也会变宽） */
 	cursor: pointer;
 }
 
-.ioto-pt-field__btn.is-active {
-	border-color: var(--interactive-accent);
-	color: var(--text-accent);
-	font-weight: 600;
+button:not(.clickable-icon).ioto-pt-field__btn:hover {
+	border-color: transparent;
+	background: transparent;
+	box-shadow: inset 0 -2px 0 var(--background-modifier-border);
+	color: var(--text-normal);
+}
+
+button:not(.clickable-icon).ioto-pt-field__btn.is-active {
+	color: var(--text-normal);
+	box-shadow: inset 0 -2px 0 var(--interactive-accent);
+}
+
+/* 覆盖核心焦点环：box-shadow 被上面占用后，用 outline 保留键盘可见焦点。 */
+button:not(.clickable-icon).ioto-pt-field__btn:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+/* 平板核心规则 .is-tablet button:not(.clickable-icon){padding:4px 20px} 是 (0,2,1)；
+   本规则 (0,3,1) 确保不撑宽。 */
+.is-tablet button:not(.clickable-icon).ioto-pt-field__btn {
+	height: var(--ioto-pt-control-h);
+	padding: 0 2px;
 }
 
 .ioto-pt-range-text {
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 	font-variant-numeric: tabular-nums;
-}
-
-.ioto-pt-field-badge {
-	padding: 2px 8px;
-	border: var(--ioto-pt-chip-border);
-	border-radius: var(--ioto-pt-chip-radius);
-	background: var(--ioto-pt-chip-bg);
-	color: var(--text-muted);
-	font-size: var(--font-ui-smaller);
 }
 
 .ioto-pt-body {

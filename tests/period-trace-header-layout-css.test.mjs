@@ -4,6 +4,10 @@ import test from 'node:test';
 
 const rawCss = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
+const headerSource = readFileSync(
+	new URL('../src/views/period-trace/header.ts', import.meta.url),
+	'utf8',
+);
 
 function findRule(source, selectorPattern) {
 	const re = new RegExp(`${selectorPattern}\\s*\\{([^{}]*)\\}`, 'm');
@@ -73,4 +77,78 @@ test('620px 容器查询内头部两行重排且移除 flex-basis 死声明', ()
 
 	assert.doesNotMatch(block, /flex-basis\s*:\s*100%\s*;/);
 	assert.doesNotMatch(css, /\.ioto-pt-summary\s*\{[^{}]*flex-basis\s*:\s*100%\s*;/);
+});
+
+test('时间段字段 badge 已移除，字段按钮不再共用预设 chip 规则', () => {
+	assert.doesNotMatch(css, /\.ioto-pt-field-badge/);
+	assert.doesNotMatch(headerSource, /ioto-pt-field-badge/);
+	assert.doesNotMatch(headerSource, /fieldBadgeEl/);
+
+	const select = findRule(css, '\\.ioto-pt-preset__select');
+	assert.ok(select, '缺少 .ioto-pt-preset__select chip 规则');
+	assert.doesNotMatch(select, /ioto-pt-field__btn/);
+	assert.ok(
+		!css.includes('.ioto-pt-preset__select,\n.ioto-pt-field__btn') &&
+			findRule(css, '\\.ioto-pt-preset__select\\s*,\\s*\\.ioto-pt-field__btn') === null,
+		'.ioto-pt-field__btn 不应再与预设 select 共用规则',
+	);
+});
+
+test('时间段字段按钮弱化样式契约（透明底 + 激活下划线）', () => {
+	const btnPattern = 'button:not\\(\\.clickable-icon\\)\\.ioto-pt-field__btn';
+	const base = findRule(css, btnPattern);
+	assert.ok(base, '缺少字段按钮基础规则');
+	assert.match(base, /background\s*:\s*transparent/);
+	assert.match(base, /border\s*:\s*none/);
+	assert.match(base, /border-radius\s*:\s*0/);
+	assert.match(base, /box-shadow\s*:\s*inset 0 -2px 0 transparent/);
+	assert.match(base, /color\s*:\s*var\(--text-muted\)/);
+	assert.match(base, /font-weight\s*:\s*500/);
+	assert.match(base, /height\s*:\s*var\(--ioto-pt-control-h\)/);
+
+	const hover = findRule(css, `${btnPattern}:hover`);
+	assert.ok(hover, '缺少字段按钮 :hover 规则');
+	assert.match(hover, /background\s*:\s*transparent/);
+
+	const active = findRule(css, `${btnPattern}\\.is-active`);
+	assert.ok(active, '缺少字段按钮 .is-active 规则');
+	assert.match(
+		active,
+		/box-shadow\s*:\s*inset 0 -2px 0 var\(--interactive-accent\)/,
+	);
+	assert.match(active, /color\s*:\s*var\(--text-normal\)/);
+
+	const focus = findRule(css, `${btnPattern}:focus-visible`);
+	assert.ok(focus, '缺少字段按钮 :focus-visible 规则');
+	assert.match(focus, /outline\s*:/);
+
+	const tablet = findRule(
+		css,
+		'\\.is-tablet button:not\\(\\.clickable-icon\\)\\.ioto-pt-field__btn',
+	);
+	assert.ok(tablet, '缺少平板字段按钮覆盖规则');
+	assert.match(tablet, /padding\s*:\s*0 2px/);
+
+	const fieldGroup = findRule(css, '\\.ioto-pt-field');
+	assert.ok(fieldGroup, '缺少 .ioto-pt-field 规则');
+	assert.match(fieldGroup, /gap\s*:\s*10px/);
+
+	// 规则顺序：基础 → :hover → .is-active（激活项悬停仍保持 accent 下划线）。
+	const baseIdx = css.search(
+		/button:not\(\.clickable-icon\)\.ioto-pt-field__btn\s*\{/,
+	);
+	const hoverIdx = css.search(
+		/button:not\(\.clickable-icon\)\.ioto-pt-field__btn:hover\s*\{/,
+	);
+	const activeIdx = css.search(
+		/button:not\(\.clickable-icon\)\.ioto-pt-field__btn\.is-active\s*\{/,
+	);
+	assert.ok(baseIdx >= 0 && hoverIdx > baseIdx && activeIdx > hoverIdx);
+});
+
+test('时间段字段组带无障碍分组标签且保留切换语义', () => {
+	assert.match(headerSource, /role:\s*'group'/);
+	assert.match(headerSource, /aria-label':\s*t\(['"]priorityQuadrant\.time\.label['"]\)/);
+	assert.match(headerSource, /toggleClass\('is-active'/);
+	assert.match(headerSource, /setAttribute\('aria-pressed'/);
 });
