@@ -7739,7 +7739,7 @@ body:not(.is-phone) .ioto-project-note-modal {
 /* ============================================================
    IOTOTask 视图 · 移动端布局修复（[[Research-20261007-105032]] / [[Plan-20261007-111215]]）
    - 问题二（键盘）：核心把 .view-content 的 padding-bottom 撑成键盘高度 → 内容盒被压成 0。
-     解法 2-A：手机端把 padding 归零，与核心 markdown / backlink / outgoing-link 视图同套路。
+     解法 2-A：手机端除顶部保留核心 12px 外，其余 padding 归零，与核心 markdown / backlink / outgoing-link 视图同套路。
    - 问题一（导航栏）：80px fixed 导航栏不占流、只跟随核心上报的滚动隐藏；本视图用内层
      滚动容器、从不上报。解法 1-B：给滚动容器预留 --view-bottom-spacing 底部留白（静态兜底）。
    - 观感补偿：归零后把核心原本提供的 12px 内边距补回工具栏 / 滚动区两侧，保持原观感。
@@ -7753,8 +7753,10 @@ body:not(.is-phone) .ioto-project-note-modal {
    `.view-content … .cm-scroller { padding-top: var(--view-top-spacing-markdown) }` 在本元素后代
    求值时取到归零值 → 顶距消失（不参与特异度竞争，核心选择器再长也不怕）。
    实测：.cm-scroller padding-top 99.71px → 0px，编辑态卡片 177.4px → 79.3px。 */
+/* 2-A 修正：键盘修复只需归零底部/左右；顶部保留核心 .view-content 的 12px，
+   否则有主题画布的任务视图 toolbar 会贴顶（[[Research-20261226-203840]]）。 */
 .is-phone .ioto-task-view {
-	padding: 0;
+	padding: var(--size-4-3, 12px) 0 0;
 	--view-top-spacing-markdown: 0;
 }
 
