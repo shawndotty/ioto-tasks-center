@@ -91,6 +91,8 @@ export interface PeriodTraceTaskNode {
 export interface PeriodTraceProjectNode {
 	name: string;
 	tasks: PeriodTraceTaskNode[];
+	/** 项目全部任务文件数（可见且非隐藏，过滤前统计，跨时间范围稳定） */
+	totalTaskCount: number;
 	inBoundsTaskCount: number;
 	inBoundsLinkCount: number;
 	lastActivityMs: number;
@@ -120,7 +122,10 @@ export type PeriodTraceDrill =
 /** L1 项目卡摘要：任务数按时段内任务计，四类计数按路径跨任务去重。 */
 export interface PeriodTraceProjectCard {
 	name: string;
+	/** 参与本次统计的任务文件并集数（旧口径，保留兼容） */
 	taskCount: number;
+	/** 项目全部任务文件数（卡片右上角展示口径） */
+	totalTaskCount: number;
 	inBoundsTaskCount: number;
 	lastActivityMs: number;
 	categoryCounts: Record<PeriodTraceCategory, number>;
@@ -332,11 +337,16 @@ export function buildPeriodTraceSnapshot(
 		input.projects.filter((name) => !hidden.has(name)),
 	);
 	const tasksByProject = new Map<string, PeriodTraceTaskNode[]>();
+	const totalTasksByProject = new Map<string, number>();
 
 	for (const task of input.tasks) {
 		if (hidden.has(task.projectName) || !visibleProjects.has(task.projectName)) {
 			continue;
 		}
+		totalTasksByProject.set(
+			task.projectName,
+			(totalTasksByProject.get(task.projectName) ?? 0) + 1,
+		);
 		const classified = classifyOutlinkPaths(
 			input.resolvedLinks[task.path],
 			input.roots,
@@ -401,6 +411,7 @@ export function buildPeriodTraceSnapshot(
 		projects.push({
 			name,
 			tasks,
+			totalTaskCount: totalTasksByProject.get(name) ?? tasks.length,
 			inBoundsTaskCount,
 			inBoundsLinkCount,
 			lastActivityMs,
@@ -531,6 +542,7 @@ export function buildPeriodTraceProjectCard(
 	return {
 		name: project.name,
 		taskCount: project.tasks.length,
+		totalTaskCount: project.totalTaskCount,
 		inBoundsTaskCount: project.inBoundsTaskCount,
 		lastActivityMs: project.lastActivityMs,
 		categoryCounts,

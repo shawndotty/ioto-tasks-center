@@ -444,10 +444,78 @@ test('项目卡四类去重：同路径被同项目两个任务引用只计 1，
 	assert.equal(card.categoryCounts.input, 0);
 	assert.equal(card.categoryCounts.other, 0);
 	assert.equal(card.taskCount, 2);
+	assert.equal(card.totalTaskCount, 2);
 	assert.equal(card.inBoundsTaskCount, 1);
 	assert.equal(card.lastActivityMs, snapshot.projects[0].lastActivityMs);
 	assert.equal('inBoundsLinkCount' in card, false);
 	assert.equal('recentLinks' in card, false);
+});
+
+test('totalTaskCount 统计项目全部任务文件，含时段外无关联任务', () => {
+	const bounds = resolvePeriodTraceBounds(DEFAULT_PERIOD_TRACE_FILTER, NOW);
+	const linked = '4-成果/P/时段内.md';
+	const snapshot = buildPeriodTraceSnapshot({
+		bounds,
+		projects: ['P'],
+		tasks: [
+			task('3-任务/P/A.md', 'P', { time: IN }),
+			task('3-任务/P/B.md', 'P', { time: OUT }),
+			task('3-任务/P/C.md', 'P', { time: OUT }),
+		],
+		resolvedLinks: {
+			'3-任务/P/C.md': { [linked]: 1 },
+		},
+		notes: { [linked]: note(linked, { time: IN }) },
+		roots: ROOTS,
+	});
+	const project = snapshot.projects[0];
+	const card = buildPeriodTraceProjectCard(project);
+	assert.equal(project.tasks.length, 2);
+	assert.equal(project.totalTaskCount, 3);
+	assert.equal(card.taskCount, 2);
+	assert.equal(card.inBoundsTaskCount, 1);
+	assert.equal(card.totalTaskCount, 3);
+});
+
+test('totalTaskCount 跨时间范围稳定且排除隐藏/不可见项目', () => {
+	const wideBounds = resolvePeriodTraceBounds(
+		{ kind: 'preset', value: 'updated-two-weeks' },
+		NOW,
+	);
+	const narrowBounds = resolvePeriodTraceBounds(
+		{ kind: 'preset', value: 'updated-today' },
+		NOW,
+	);
+	const recent = NOW - 60 * 60 * 1000;
+	const old = NOW - 5 * DAY_MS;
+	const tasks = [
+		task('3-任务/P/A.md', 'P', { time: recent }),
+		task('3-任务/P/B.md', 'P', { time: old }),
+		task('3-任务/P/C.md', 'P', { time: OUT }),
+		task('3-任务/H/T.md', 'H', { time: recent }),
+		task('3-任务/G/T.md', 'G', { time: recent }),
+	];
+	const build = (bounds) =>
+		buildPeriodTraceSnapshot({
+			bounds,
+			projects: ['P', 'H'],
+			tasks,
+			resolvedLinks: {},
+			notes: {},
+			roots: ROOTS,
+			hiddenProjectNames: ['H'],
+		});
+
+	const wide = build(wideBounds);
+	const narrow = build(narrowBounds);
+	assert.deepEqual(wide.projects.map((p) => p.name), ['P']);
+	assert.deepEqual(narrow.projects.map((p) => p.name), ['P']);
+	assert.equal(wide.projects[0].tasks.length, 2);
+	assert.equal(narrow.projects[0].tasks.length, 1);
+	assert.equal(wide.projects[0].totalTaskCount, 3);
+	assert.equal(narrow.projects[0].totalTaskCount, 3);
+	assert.equal(buildPeriodTraceProjectCard(wide.projects[0]).totalTaskCount, 3);
+	assert.equal(buildPeriodTraceProjectCard(narrow.projects[0]).totalTaskCount, 3);
 });
 
 test('项目节点 inBoundsLinkCount 按任务累加，与卡片四类去重口径分离', () => {

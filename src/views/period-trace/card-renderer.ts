@@ -189,9 +189,8 @@ function renderProjectWall(
 			text: t('periodTrace.metric.tasksInPeriod'),
 		});
 		metricsEl.createSpan({
-			cls: 'ioto-pt-project-card__meta-item',
-			text: `${t('periodTrace.metric.lastUpdated')} ${shortDate(toLocalDateString(card.lastActivityMs), nowMs)}`,
-			attr: { title: formatLocalDateTime(card.lastActivityMs) },
+			cls: 'ioto-pt-project-card__total',
+			text: t('periodTrace.metric.taskFilesTotal', [String(card.totalTaskCount)]),
 		});
 
 		const statsEl = cardEl.createDiv({ cls: 'ioto-pt-project-card__stats' });
@@ -210,12 +209,11 @@ function renderProjectWall(
 			});
 		}
 
-		if (card.taskCount !== card.inBoundsTaskCount) {
-			cardEl.createDiv({
-				cls: 'ioto-pt-project-card__foot',
-				text: t('periodTrace.metric.taskFilesTotal', [String(card.taskCount)]),
-			});
-		}
+		cardEl.createDiv({
+			cls: 'ioto-pt-project-card__foot',
+			text: `${t('periodTrace.metric.lastUpdated')} ${shortDate(toLocalDateString(card.lastActivityMs), nowMs)}`,
+			attr: { title: formatLocalDateTime(card.lastActivityMs) },
+		});
 	}
 }
 
