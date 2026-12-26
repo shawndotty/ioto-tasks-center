@@ -7386,9 +7386,12 @@ body:not(.is-phone) .ioto-project-note-modal {
 	--ioto-tv-d-input-bg: rgba(255, 255, 255, .8);
 	--ioto-tv-d-toggle-bg: rgba(255, 255, 255, .7);
 	--ioto-tv-d-pill-hover-bg: rgba(65, 118, 230, .18);
-	--ioto-tv-d-card-selected-bg: color-mix(in srgb, var(--ioto-tv-d-brand) 7%, var(--ioto-tv-d-row));
-	--ioto-tv-d-edit-ring: rgba(77, 107, 254, .14);
-	--ioto-tv-d-card-hover-border: rgba(65, 118, 230, .25);
+	--ioto-tv-d-card-selected-bg: color-mix(in srgb, var(--ioto-tv-d-brand) 12%, var(--ioto-tv-d-row));
+	--ioto-tv-d-card-selected-border: color-mix(in srgb, var(--ioto-tv-d-brand) 55%, var(--ioto-tv-d-row));
+	--ioto-tv-d-card-selected-bar: var(--ioto-tv-d-brand);
+	--ioto-tv-d-card-selected-ring: color-mix(in srgb, var(--ioto-tv-d-brand) 20%, transparent);
+	--ioto-tv-d-edit-ring: rgba(77, 107, 254, .22);
+	--ioto-tv-d-card-hover-border: rgba(9, 45, 78, .14);
 	--ioto-tv-d-pq-hover-shadow: 0 4px 14px rgba(9, 45, 78, .06);
 
 	--ioto-tv-d-ink-model: #3B6786;
@@ -7472,9 +7475,12 @@ body:not(.is-phone) .ioto-project-note-modal {
 	--ioto-tv-d-input-bg: rgba(255, 255, 255, .06);
 	--ioto-tv-d-toggle-bg: rgba(255, 255, 255, .05);
 	--ioto-tv-d-pill-hover-bg: rgba(103, 153, 254, .2);
-	--ioto-tv-d-card-selected-bg: color-mix(in srgb, var(--ioto-tv-d-brand) 16%, var(--ioto-tv-d-row));
-	--ioto-tv-d-edit-ring: rgba(103, 153, 254, .22);
-	--ioto-tv-d-card-hover-border: rgba(103, 153, 254, .4);
+	--ioto-tv-d-card-selected-bg: color-mix(in srgb, var(--ioto-tv-d-brand) 24%, var(--ioto-tv-d-row));
+	--ioto-tv-d-card-selected-border: color-mix(in srgb, var(--ioto-tv-d-brand) 60%, var(--ioto-tv-d-row));
+	--ioto-tv-d-card-selected-bar: var(--ioto-tv-d-brand);
+	--ioto-tv-d-card-selected-ring: color-mix(in srgb, var(--ioto-tv-d-brand) 30%, transparent);
+	--ioto-tv-d-edit-ring: rgba(103, 153, 254, .30);
+	--ioto-tv-d-card-hover-border: rgba(103, 153, 254, .28);
 	--ioto-tv-d-pq-hover-shadow: 0 4px 14px rgba(0, 0, 0, .28);
 	--ioto-tv-surface: #121929;
 
@@ -7533,7 +7539,14 @@ body:not(.is-phone) .ioto-project-note-modal {
 	border-inline-start-color: var(--ioto-tv-d-border);
 	border-radius: var(--ioto-tv-radius-row);
 	box-shadow: none;
-	transition: background-color var(--ioto-tv-d-motion), border-color var(--ioto-tv-d-motion);
+	transition: background-color var(--ioto-tv-d-motion), border-color var(--ioto-tv-d-motion), box-shadow var(--ioto-tv-d-motion);
+}
+.ioto-task-view.is-deepseek .ioto-task-view__card[data-task="x"],
+.ioto-task-view.is-deepseek .ioto-task-view__card[data-task="X"] {
+	background: var(--ioto-tv-d-row-done);
+	border-inline-start-color: var(--ioto-tv-d-border);
+	color: var(--text-muted);
+	opacity: var(--ioto-tv-done-opacity);
 }
 .ioto-task-view.is-deepseek .ioto-task-view__card:hover {
 	background: var(--ioto-tv-d-row-hover);
@@ -7544,7 +7557,10 @@ body:not(.is-phone) .ioto-project-note-modal {
 .ioto-task-view.is-deepseek .ioto-task-view__card.is-selected {
 	border-inline-start-width: 1px;
 	background: var(--ioto-tv-d-card-selected-bg);
-	border-color: var(--ioto-tv-d-pill-border);
+	border-color: var(--ioto-tv-d-card-selected-border);
+	box-shadow:
+		inset 3px 0 0 var(--ioto-tv-d-card-selected-bar),
+		0 0 0 2px var(--ioto-tv-d-card-selected-ring);
 }
 .ioto-task-view.is-deepseek .ioto-task-view__card.is-selected:focus-visible {
 	outline: 2px solid var(--ioto-tv-d-brand);
@@ -7552,16 +7568,11 @@ body:not(.is-phone) .ioto-project-note-modal {
 }
 .ioto-task-view.is-deepseek .ioto-task-view__card.is-editing {
 	border-inline-start-width: 1px;
-	background: var(--ioto-tv-d-row);
-	border-color: var(--ioto-tv-d-pill-border);
-	box-shadow: 0 0 0 3px var(--ioto-tv-d-edit-ring);
-}
-.ioto-task-view.is-deepseek .ioto-task-view__card[data-task="x"],
-.ioto-task-view.is-deepseek .ioto-task-view__card[data-task="X"] {
-	background: var(--ioto-tv-d-row-done);
-	border-inline-start-color: var(--ioto-tv-d-border);
-	color: var(--text-muted);
-	opacity: var(--ioto-tv-done-opacity);
+	background: var(--ioto-tv-d-card-selected-bg);
+	border-color: var(--ioto-tv-d-card-selected-border);
+	box-shadow:
+		inset 3px 0 0 var(--ioto-tv-d-card-selected-bar),
+		0 0 0 3px var(--ioto-tv-d-edit-ring);
 }
 
 .ioto-task-view.is-deepseek .ioto-task-view__card-checkbox {
@@ -7723,10 +7734,14 @@ body:not(.is-phone) .ioto-project-note-modal {
 	:is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-deepseek {
 		--ioto-tv-d-panel-border: rgba(9, 45, 78, .35);
 		--ioto-tv-d-border: rgba(9, 45, 78, .25);
+		--ioto-tv-d-card-selected-border: var(--ioto-tv-d-brand);
+		--ioto-tv-d-card-selected-ring: color-mix(in srgb, var(--ioto-tv-d-brand) 45%, transparent);
 	}
 	.theme-dark :is(.ioto-task-view, .ioto-pq-view, .ioto-tasks-center-view, .ioto-pt-view).is-deepseek {
 		--ioto-tv-d-panel-border: rgba(255, 255, 255, .3);
 		--ioto-tv-d-border: rgba(255, 255, 255, .22);
+		--ioto-tv-d-card-selected-border: var(--ioto-tv-d-brand);
+		--ioto-tv-d-card-selected-ring: color-mix(in srgb, var(--ioto-tv-d-brand) 45%, transparent);
 	}
 }
 
