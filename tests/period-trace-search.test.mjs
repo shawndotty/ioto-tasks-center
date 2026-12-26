@@ -402,3 +402,32 @@ test('CSS：搜索栏 / 片段 / 列表布局选择器迁移到位', () => {
 		'旧 body 布局选择器应已迁移到 .ioto-pt-list',
 	);
 });
+
+test('CSS：空态跨列居中（L1 / L2 网格布局）', () => {
+	const empty = findRule(css, '\\.ioto-pt-empty');
+	assert.ok(empty, '缺少 .ioto-pt-empty 规则');
+	assert.match(empty, /grid-column\s*:\s*1\s*\/\s*-1\s*;/);
+	assert.match(empty, /text-align\s*:\s*center\s*;/);
+});
+
+test('CSS：空态清除搜索按钮具备内边距与悬停 / 焦点态', () => {
+	const clear = findRule(css, '\\.ioto-pt-search-clear');
+	assert.ok(clear, '缺少 .ioto-pt-search-clear 规则');
+	assert.match(
+		css,
+		/button:not\(\.clickable-icon\)\.ioto-pt-search-clear\s*\{/,
+		'清除按钮需提权到 button:not(.clickable-icon) 之上，避免核心按钮底色/文字色覆盖',
+	);
+	assert.match(clear, /display\s*:\s*inline-flex\s*;/);
+	assert.match(clear, /padding\s*:\s*2px\s+8px\s*;/);
+	assert.doesNotMatch(clear, /padding\s*:\s*0\s*;/);
+	assert.match(clear, /border-radius\s*:\s*var\(--ioto-pt-chip-radius\)\s*;/);
+	assert.ok(findRule(css, '\\.ioto-pt-search-clear:hover'), '缺少 :hover 规则');
+	assert.match(
+		findRule(css, '\\.ioto-pt-search-clear:hover'),
+		/background\s*:\s*var\(--background-modifier-hover\)\s*;/,
+	);
+	const focus = findRule(css, '\\.ioto-pt-search-clear:focus-visible');
+	assert.ok(focus, '缺少 :focus-visible 规则');
+	assert.match(focus, /outline\s*:\s*2px\s+solid\s+var\(--interactive-accent\)\s*;/);
+});
