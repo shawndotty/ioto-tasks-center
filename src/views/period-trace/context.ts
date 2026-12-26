@@ -43,4 +43,8 @@ export interface PeriodTraceViewContext {
 		targetEl: HTMLElement,
 		path: string,
 	): void;
+	getSearchQuery(): string;
+	setSearchQuery(query: string): void;
+	getBody(path: string): string | undefined;
+	isBodyIndexing(): boolean;
 }

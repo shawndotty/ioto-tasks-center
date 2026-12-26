@@ -1676,6 +1676,14 @@ const en = {
 	'periodTrace.empty.task': 'No linked notes in this period',
 	'periodTrace.link.noneInPeriod': 'No links in this category within the period',
 	'periodTrace.time.untilNow': 'To date',
+	'periodTrace.search.placeholder': 'Search title or body…',
+	'periodTrace.search.label': 'Search tasks or linked notes',
+	'periodTrace.search.clear': 'Clear search',
+	'periodTrace.search.count': 'Matched {0} / {1}',
+	'periodTrace.search.indexing': 'Indexing note bodies…',
+	'periodTrace.search.emptyTasks': 'No matching tasks for “{0}”',
+	'periodTrace.search.emptyLinks': 'No matching linked notes for “{0}”',
+	'periodTrace.search.emptyInPeriod': 'No matches in this category within the period',
 } as const;
 
 export default en;

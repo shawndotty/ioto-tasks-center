@@ -20,8 +20,29 @@ import {
 	type PeriodTraceSnapshot,
 	type PeriodTraceTaskNode,
 } from '../../tasks-center/period-trace-model';
+import {
+	applySearchHighlight,
+	compileSearchTokens,
+	tokenizeQuery,
+} from '../../tasks-center/search-highlight';
+import {
+	countPeriodTraceLinkMatches,
+	extractPeriodTraceSnippet,
+	filterPeriodTraceLinks,
+	filterPeriodTraceTasks,
+	hasPeriodTraceQuery,
+	matchesPeriodTraceLinkWithoutBody,
+	matchesPeriodTraceTaskWithoutBody,
+} from '../../tasks-center/period-trace-search';
 import { shortDate, toLocalDateString } from '../../tasks-center/task-time-range';
 import type { PeriodTraceViewContext } from './context';
+
+export interface PeriodTraceRenderSummary {
+	searchVisible: boolean;
+	matched: number;
+	total: number;
+	clearVisible: boolean;
+}
 
 const CATEGORY_LABEL_KEYS: Record<PeriodTraceCategory, TranslationKey> = {
 	input: 'periodTrace.category.input',
@@ -217,12 +238,26 @@ function renderProjectWall(
 	}
 }
 
+function renderSearchEmpty(parent: HTMLElement, message: string): void {
+	const emptyEl = parent.createDiv({ cls: 'ioto-pt-empty', text: message });
+	emptyEl.createEl('button', {
+		cls: 'ioto-pt-search-clear',
+		text: t('periodTrace.search.clear'),
+		attr: { type: 'button', 'data-pt-action': 'clear-search' },
+	});
+}
+
 function renderTaskCards(
-	bodyEl: HTMLElement,
+	listEl: HTMLElement,
 	project: PeriodTraceProjectNode,
+	ctx: PeriodTraceViewContext,
 	nowMs: number,
-): void {
-	bodyEl.createDiv({
+): PeriodTraceRenderSummary {
+	const query = ctx.getSearchQuery();
+	const tokens = tokenizeQuery(query);
+	const compiled = compileSearchTokens(tokens);
+	const queryActive = tokens.length > 0;
+	listEl.createDiv({
 		cls: 'ioto-pt-summary-bar',
 		text: t('periodTrace.summary.project', [
 			project.name,
@@ -232,15 +267,44 @@ function renderTaskCards(
 		]),
 	});
 	if (project.tasks.length === 0) {
-		bodyEl.createDiv({
+		listEl.createDiv({
 			cls: 'ioto-pt-empty',
 			text: t('periodTrace.empty.project'),
 		});
-		return;
+		return {
+			searchVisible: true,
+			matched: 0,
+			total: 0,
+			clearVisible: hasPeriodTraceQuery(query),
+		};
 	}
 
-	const gridEl = bodyEl.createDiv({ cls: 'ioto-pt-task-grid' });
-	for (const task of project.tasks) {
+	const filtered = queryActive
+		? filterPeriodTraceTasks(project.tasks, (path) => ctx.getBody(path), query)
+		: { items: project.tasks, matched: project.tasks.length, total: project.tasks.length };
+
+	if (queryActive && filtered.items.length === 0) {
+		if (ctx.isBodyIndexing()) {
+			listEl.createDiv({
+				cls: 'ioto-pt-empty',
+				text: t('periodTrace.search.indexing'),
+			});
+		} else {
+			renderSearchEmpty(
+				listEl,
+				t('periodTrace.search.emptyTasks', [query.trim()]),
+			);
+		}
+		return {
+			searchVisible: true,
+			matched: 0,
+			total: project.tasks.length,
+			clearVisible: true,
+		};
+	}
+
+	const gridEl = listEl.createDiv({ cls: 'ioto-pt-task-grid' });
+	for (const task of filtered.items) {
 		const cardEl = gridEl.createDiv({
 			cls: 'ioto-pt-task-card',
 			attr: {
@@ -274,10 +338,25 @@ function renderTaskCards(
 		});
 		setIcon(openBtn, 'external-link');
 
-		cardEl.createDiv({
+		const titleEl = cardEl.createDiv({
 			cls: 'ioto-pt-task-card__title',
 			text: task.title,
 		});
+		if (queryActive) applySearchHighlight(titleEl, tokens);
+		if (queryActive && !matchesPeriodTraceTaskWithoutBody(task, compiled)) {
+			const body = ctx.getBody(task.path);
+			const snippet = body !== undefined
+				? extractPeriodTraceSnippet(body, tokens)
+				: null;
+			if (snippet !== null) {
+				const snippetEl = cardEl.createDiv({
+					cls: 'ioto-pt-task-card__snippet ioto-pt-snippet',
+					text: snippet,
+					attr: { title: snippet },
+				});
+				applySearchHighlight(snippetEl, tokens);
+			}
+		}
 
 		const counts = {} as Record<PeriodTraceCategory, number>;
 		for (const category of PERIOD_TRACE_CATEGORIES) {
@@ -285,12 +364,20 @@ function renderTaskCards(
 		}
 		renderBadges(cardEl, counts, task.outOfBoundsCount);
 	}
+	return {
+		searchVisible: true,
+		matched: filtered.items.length,
+		total: project.tasks.length,
+		clearVisible: queryActive,
+	};
 }
 
 function renderLinkRow(
 	parent: HTMLElement,
 	link: PeriodTraceLink,
 	nowMs: number,
+	tokens: readonly string[],
+	ctx: PeriodTraceViewContext,
 ): void {
 	const rowEl = parent.createSpan({
 		cls: 'ioto-pt-link-row',
@@ -304,12 +391,12 @@ function renderLinkRow(
 	const folder = folderLabel(link);
 	const alias = link.alias ?? '';
 	const date = shortDate(toLocalDateString(link.mtime), nowMs);
-	rowEl.createSpan({
+	const titleEl = rowEl.createSpan({
 		cls: 'ioto-pt-link-row__title',
 		text: link.title,
 		attr: { title: link.title },
 	});
-	rowEl.createSpan({
+	const aliasEl = rowEl.createSpan({
 		cls: 'ioto-pt-link-row__alias',
 		text: alias,
 		attr: alias ? { title: alias } : {},
@@ -324,27 +411,45 @@ function renderLinkRow(
 		text: date,
 		attr: { title: formatLocalDateTime(link.mtime) },
 	});
+	if (tokens.length === 0) return;
+	applySearchHighlight(titleEl, tokens);
+	applySearchHighlight(aliasEl, tokens);
+	const compiled = compileSearchTokens(tokens);
+	if (matchesPeriodTraceLinkWithoutBody(link, compiled)) return;
+	const body = ctx.getBody(link.path);
+	const snippet = body !== undefined
+		? extractPeriodTraceSnippet(body, tokens)
+		: null;
+	if (snippet === null) return;
+	const snippetEl = rowEl.createSpan({
+		cls: 'ioto-pt-link-row__snippet ioto-pt-snippet',
+		text: snippet,
+		attr: { title: snippet },
+	});
+	applySearchHighlight(snippetEl, tokens);
 }
 
 function renderLinkList(
 	parent: HTMLElement,
 	links: readonly PeriodTraceLink[],
 	nowMs: number,
+	tokens: readonly string[],
+	ctx: PeriodTraceViewContext,
 	oob = false,
 ): void {
 	const listEl = parent.createDiv({
 		cls: `ioto-pt-link-list${oob ? ' is-out-of-bounds' : ''}`,
 	});
-	for (const link of links) renderLinkRow(listEl, link, nowMs);
+	for (const link of links) renderLinkRow(listEl, link, nowMs, tokens, ctx);
 }
 
 function renderTaskLinks(
-	bodyEl: HTMLElement,
+	listEl: HTMLElement,
 	task: PeriodTraceTaskNode,
 	ctx: PeriodTraceViewContext,
 	nowMs: number,
-): void {
-	bodyEl.createDiv({
+): PeriodTraceRenderSummary {
+	listEl.createDiv({
 		cls: 'ioto-pt-summary-bar',
 		text: t('periodTrace.summary.task', [
 			task.title,
@@ -357,19 +462,32 @@ function renderTaskLinks(
 	for (const category of PERIOD_TRACE_CATEGORIES) {
 		totalLinks += task.links[category].length;
 	}
+	const query = ctx.getSearchQuery();
+	const tokens = tokenizeQuery(query);
+	const queryActive = tokens.length > 0;
 	if (totalLinks === 0) {
-		bodyEl.createDiv({
+		listEl.createDiv({
 			cls: 'ioto-pt-empty',
 			text: t('periodTrace.empty.task'),
 		});
-		return;
+		return {
+			searchVisible: true,
+			matched: 0,
+			total: 0,
+			clearVisible: queryActive,
+		};
 	}
 
-	const taskEl = bodyEl.createDiv({ cls: 'ioto-pt-task' });
+	const taskEl = listEl.createDiv({ cls: 'ioto-pt-task' });
 	taskEl.dataset.taskPath = task.path;
 	taskEl.dataset.taskInBounds = task.taskInBounds ? 'true' : 'false';
 	const contentEl = taskEl.createDiv({ cls: 'ioto-pt-task__content' });
 
+	const tabCounts = countPeriodTraceLinkMatches(
+		task,
+		(path) => ctx.getBody(path),
+		query,
+	);
 	const selected = resolvePeriodTraceLinkCategory(
 		task.links,
 		ctx.getSelectedLinkCategory(),
@@ -379,27 +497,28 @@ function renderTaskLinks(
 		attr: { role: 'tablist' },
 	});
 	for (const category of PERIOD_TRACE_CATEGORIES) {
-		const count = task.links[category].length;
+		const rawCount = task.links[category].length;
+		const displayCount = tabCounts.counts[category];
 		const isSelected = category === selected;
 		const tabEl = tabsEl.createEl('button', {
-			cls: `ioto-pt-tab ioto-pt-tab--${category}${isSelected ? ' is-active' : ''}${count === 0 ? ' is-empty' : ''}`,
+			cls: `ioto-pt-tab ioto-pt-tab--${category}${isSelected ? ' is-active' : ''}${rawCount === 0 ? ' is-empty' : ''}`,
 			attr: {
 				type: 'button',
 				role: 'tab',
 				'data-pt-action': 'select-category',
 				'data-category': category,
 				'aria-selected': isSelected ? 'true' : 'false',
-				'aria-label': `${t(CATEGORY_LABEL_KEYS[category])} ${count}`,
+				'aria-label': `${t(CATEGORY_LABEL_KEYS[category])} ${displayCount}`,
 			},
 		});
-		if (count === 0) tabEl.disabled = true;
+		if (rawCount === 0) tabEl.disabled = true;
 		tabEl.createSpan({
 			cls: 'ioto-pt-tab__label',
 			text: t(CATEGORY_LABEL_KEYS[category]),
 		});
 		tabEl.createSpan({
 			cls: 'ioto-pt-tab__count',
-			text: String(count),
+			text: String(displayCount),
 		});
 	}
 
@@ -407,16 +526,42 @@ function renderTaskLinks(
 		cls: 'ioto-pt-tab-panel',
 		attr: { 'data-category': selected },
 	});
-	const { inBounds, outOfBounds } = splitPeriodTraceLinks(
-		task.links[selected],
-	);
+	const filteredLinks = queryActive
+		? filterPeriodTraceLinks(
+			task.links[selected],
+			(path) => ctx.getBody(path),
+			query,
+		)
+		: {
+			items: [...task.links[selected]],
+			matched: task.links[selected].length,
+			total: task.links[selected].length,
+		};
+	const { inBounds, outOfBounds } = splitPeriodTraceLinks(filteredLinks.items);
+	const pendingSelected =
+		tabCounts.pendingBody[selected] || ctx.isBodyIndexing();
 	if (inBounds.length > 0) {
-		renderLinkList(panelEl, inBounds, nowMs);
-	} else {
+		renderLinkList(panelEl, inBounds, nowMs, tokens, ctx);
+	} else if (!queryActive) {
 		panelEl.createDiv({
 			cls: 'ioto-pt-link-empty',
 			text: t('periodTrace.link.noneInPeriod'),
 		});
+	} else if (pendingSelected) {
+		panelEl.createDiv({
+			cls: 'ioto-pt-search-status',
+			text: t('periodTrace.search.indexing'),
+		});
+	} else if (outOfBounds.length > 0) {
+		panelEl.createDiv({
+			cls: 'ioto-pt-link-empty',
+			text: t('periodTrace.search.emptyInPeriod'),
+		});
+	} else {
+		renderSearchEmpty(
+			panelEl,
+			t('periodTrace.search.emptyLinks', [query.trim()]),
+		);
 	}
 
 	if (outOfBounds.length > 0) {
@@ -435,41 +580,68 @@ function renderTaskLinks(
 			},
 		});
 		moreEl.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-		if (expanded) renderLinkList(oobEl, outOfBounds, nowMs, true);
+		if (expanded) renderLinkList(oobEl, outOfBounds, nowMs, tokens, ctx, true);
 	}
+
+	if (queryActive && inBounds.length > 0 && pendingSelected) {
+		panelEl.createDiv({
+			cls: 'ioto-pt-search-status',
+			text: t('periodTrace.search.indexing'),
+		});
+	}
+
+	return {
+		searchVisible: true,
+		matched: filteredLinks.items.length,
+		total: task.links[selected].length,
+		clearVisible: queryActive,
+	};
 }
 
-export function renderPeriodTraceCards(
-	bodyEl: HTMLElement,
+const NO_SEARCH_SUMMARY: PeriodTraceRenderSummary = {
+	searchVisible: false,
+	matched: 0,
+	total: 0,
+	clearVisible: false,
+};
+
+export function renderPeriodTraceBreadcrumb(
+	breadcrumbEl: HTMLElement,
 	snapshot: PeriodTraceSnapshot | null,
 	ctx: PeriodTraceViewContext,
 ): void {
-	bodyEl.empty();
-	const drill = ctx.getDrill();
-	bodyEl.dataset.drillLevel = drill.level;
+	breadcrumbEl.empty();
+	if (!snapshot || snapshot.projects.length === 0) return;
+	renderBreadcrumb(breadcrumbEl, ctx.getDrill(), snapshot);
+}
+
+export function renderPeriodTraceCards(
+	listEl: HTMLElement,
+	snapshot: PeriodTraceSnapshot | null,
+	ctx: PeriodTraceViewContext,
+): PeriodTraceRenderSummary {
+	listEl.empty();
 	if (!snapshot || snapshot.projects.length === 0) {
-		bodyEl.createDiv({ cls: 'ioto-pt-empty', text: t('periodTrace.empty') });
-		return;
+		listEl.createDiv({ cls: 'ioto-pt-empty', text: t('periodTrace.empty') });
+		return { ...NO_SEARCH_SUMMARY };
 	}
-	renderBreadcrumb(bodyEl, drill, snapshot);
+	const drill = ctx.getDrill();
 	const nowMs = Date.now();
 	if (drill.level === 'projects') {
-		renderProjectWall(bodyEl, snapshot, nowMs);
-		return;
+		renderProjectWall(listEl, snapshot, nowMs);
+		return { ...NO_SEARCH_SUMMARY };
 	}
 	const project = findProject(snapshot, drill.project);
 	if (!project) {
-		renderProjectWall(bodyEl, snapshot, nowMs);
-		return;
+		renderProjectWall(listEl, snapshot, nowMs);
+		return { ...NO_SEARCH_SUMMARY };
 	}
 	if (drill.level === 'project') {
-		renderTaskCards(bodyEl, project, nowMs);
-		return;
+		return renderTaskCards(listEl, project, ctx, nowMs);
 	}
 	const task = findTask(project, drill.task);
 	if (!task) {
-		renderTaskCards(bodyEl, project, nowMs);
-		return;
+		return renderTaskCards(listEl, project, ctx, nowMs);
 	}
-	renderTaskLinks(bodyEl, task, ctx, nowMs);
+	return renderTaskLinks(listEl, task, ctx, nowMs);
 }

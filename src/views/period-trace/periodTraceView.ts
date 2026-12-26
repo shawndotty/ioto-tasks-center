@@ -25,6 +25,13 @@ import {
 	type PeriodTraceSnapshot,
 } from '../../tasks-center/period-trace-model';
 import type { TaskTimeField } from '../../tasks-center/task-time-range';
+import { peekNoteBody } from '../../tasks-center/note-body-cache';
+import { indexNoteBodies } from '../../tasks-center/note-body-indexer';
+import {
+	collectPeriodTraceLinkBodyCandidates,
+	collectPeriodTraceTaskBodyCandidates,
+	hasPeriodTraceQuery,
+} from '../../tasks-center/period-trace-search';
 import { applyAppearanceStyleClasses } from '../appearance-style';
 import { IOTO_TASKS_CENTER_TASK_HOVER_SOURCE_ID, shouldTriggerTaskHoverPreview } from '../task-hover-preview';
 import {
@@ -50,10 +57,17 @@ import {
 	parsePeriodTraceViewState,
 } from './constants';
 import type { PeriodTraceViewContext } from './context';
-import { renderPeriodTraceCards } from './card-renderer';
+import {
+	renderPeriodTraceBreadcrumb,
+	renderPeriodTraceCards,
+} from './card-renderer';
 import { loadPeriodTraceSnapshot } from './data-loader';
 import { buildPeriodTraceHeader, type PeriodTraceHeaderHandle } from './header';
+import { PeriodTraceSearchBar } from './search-bar';
 import { PeriodTraceTimeControls } from './time-controls';
+
+const PERIOD_TRACE_MAX_BODY_CHARS = 2_000_000;
+const PERIOD_TRACE_INDEX_REFRESH_MS = 150;
 
 export interface PeriodTraceDeps {
 	getTasksRootPath(): string;
@@ -87,7 +101,19 @@ export class IOTOPeriodTraceView
 
 	private headerHandle: PeriodTraceHeaderHandle | null = null;
 	private bodyEl: HTMLElement | null = null;
+	private breadcrumbEl: HTMLElement | null = null;
+	private listEl: HTMLElement | null = null;
+	private searchBar: PeriodTraceSearchBar | null = null;
 	private timeControls: PeriodTraceTimeControls | null = null;
+	private searchQuery = '';
+	private bodyIndexToken = 0;
+	private bodyIndexing = false;
+	private indexRefreshTimer: number | null = null;
+	private readonly bodyCache = new Map<
+		string,
+		{ mtime: number; size: number; body: string }
+	>();
+	private bodyCacheChars = 0;
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -159,8 +185,18 @@ export class IOTOPeriodTraceView
 
 	async onClose(): Promise<void> {
 		this.clearLoadingTimer();
+		this.clearIndexRefreshTimer();
+		this.bodyIndexToken += 1;
+		this.bodyIndexing = false;
 		this.timeControls?.destroy();
 		this.timeControls = null;
+		this.searchBar?.destroy();
+		this.searchBar = null;
+		this.breadcrumbEl = null;
+		this.listEl = null;
+		this.bodyEl = null;
+		this.bodyCache.clear();
+		this.bodyCacheChars = 0;
 		this.contentEl.empty();
 	}
 
@@ -201,6 +237,7 @@ export class IOTOPeriodTraceView
 	enterProject(projectName: string): void {
 		this.drill = { level: 'project', project: projectName };
 		this.selectedLinkCategory = null;
+		this.resetSearch();
 		this.persistState();
 		this.render();
 		if (this.bodyEl) this.bodyEl.scrollTop = 0;
@@ -209,6 +246,7 @@ export class IOTOPeriodTraceView
 	enterTask(projectName: string, taskPath: string): void {
 		this.drill = { level: 'task', project: projectName, task: taskPath };
 		this.selectedLinkCategory = null;
+		this.resetSearch();
 		this.persistState();
 		this.render();
 		if (this.bodyEl) this.bodyEl.scrollTop = 0;
@@ -217,6 +255,7 @@ export class IOTOPeriodTraceView
 	goToProjects(): void {
 		this.drill = { level: 'projects' };
 		this.selectedLinkCategory = null;
+		this.resetSearch();
 		this.persistState();
 		this.render();
 		if (this.bodyEl) this.bodyEl.scrollTop = 0;
@@ -231,6 +270,7 @@ export class IOTOPeriodTraceView
 			return;
 		}
 		this.selectedLinkCategory = null;
+		this.resetSearch();
 		this.persistState();
 		this.render();
 		if (this.bodyEl) this.bodyEl.scrollTop = 0;
@@ -341,6 +381,39 @@ export class IOTOPeriodTraceView
 		});
 	}
 
+	getSearchQuery(): string {
+		return this.searchQuery;
+	}
+
+	setSearchQuery(query: string): void {
+		if (query === this.searchQuery) return;
+		this.searchQuery = query;
+		this.bodyIndexing = false;
+		this.bodyIndexToken += 1;
+		this.clearIndexRefreshTimer();
+		this.render();
+		void this.ensureBodyIndex();
+	}
+
+	getBody(path: string): string | undefined {
+		const entry = this.bodyCache.get(path);
+		if (!entry) return undefined;
+		const file = this.app.vault.getAbstractFileByPath(path);
+		if (!(file instanceof TFile)) {
+			this.dropBody(path);
+			return undefined;
+		}
+		if (file.stat.mtime !== entry.mtime || file.stat.size !== entry.size) {
+			this.dropBody(path);
+			return undefined;
+		}
+		return entry.body;
+	}
+
+	isBodyIndexing(): boolean {
+		return this.bodyIndexing;
+	}
+
 	// --- TaskPreviewOpenHost ---
 
 	isLeafAvailable(leaf: WorkspaceLeaf): boolean {
@@ -423,7 +496,12 @@ export class IOTOPeriodTraceView
 		if (this.snapshot) {
 			this.drill = prunePeriodTraceDrill(this.drill, this.snapshot);
 		}
+		// 刷新保留查询；取消旧索引轮后按当前层级重算候选。
+		this.bodyIndexing = false;
+		this.bodyIndexToken += 1;
+		this.clearIndexRefreshTimer();
 		this.render();
+		void this.ensureBodyIndex();
 	}
 
 	private clearLoadingTimer(): void {
@@ -438,6 +516,9 @@ export class IOTOPeriodTraceView
 		root.empty();
 		this.headerHandle = buildPeriodTraceHeader(root, this);
 		this.bodyEl = root.createDiv({ cls: 'ioto-pt-body' });
+		this.breadcrumbEl = this.bodyEl.createDiv({ cls: 'ioto-pt-breadcrumb-host' });
+		this.searchBar = new PeriodTraceSearchBar(this.bodyEl, this);
+		this.listEl = this.bodyEl.createDiv({ cls: 'ioto-pt-list' });
 		this.bindBodyEvents(this.bodyEl);
 	}
 
@@ -511,6 +592,11 @@ export class IOTOPeriodTraceView
 					}
 					return;
 				}
+				if (action === 'clear-search') {
+					this.searchBar?.setValue('');
+					this.setSearchQuery('');
+					return;
+				}
 			}
 			const drillEl = target.closest<HTMLElement>('[data-pt-drill]');
 			if (!drillEl) return;
@@ -569,8 +655,153 @@ export class IOTOPeriodTraceView
 				: this.loadingVisible
 					? 'loading'
 					: 'idle';
-		if (!this.headerHandle || !this.bodyEl) return;
+		if (
+			!this.headerHandle ||
+			!this.bodyEl ||
+			!this.breadcrumbEl ||
+			!this.listEl
+		) {
+			return;
+		}
 		this.headerHandle.update();
-		renderPeriodTraceCards(this.bodyEl, this.snapshot, this);
+		this.listEl.dataset.drillLevel = this.drill.level;
+		renderPeriodTraceBreadcrumb(this.breadcrumbEl, this.snapshot, this);
+		const summary = renderPeriodTraceCards(this.listEl, this.snapshot, this);
+		if (!this.searchBar) return;
+		this.searchBar.setVisible(summary.searchVisible);
+		this.searchBar.setClearVisible(summary.clearVisible);
+		if (summary.clearVisible) {
+			let meta = t('periodTrace.search.count', [
+				String(summary.matched),
+				String(summary.total),
+			]);
+			if (this.isBodyIndexing()) {
+				meta = `${meta} · ${t('periodTrace.search.indexing')}`;
+			}
+			this.searchBar.setMeta(meta, true);
+		} else {
+			this.searchBar.setMeta('', false);
+		}
+	}
+
+	private resetSearch(): void {
+		this.searchQuery = '';
+		this.bodyIndexToken += 1;
+		this.bodyIndexing = false;
+		this.clearIndexRefreshTimer();
+		this.searchBar?.setValue('');
+	}
+
+	private dropBody(path: string): void {
+		const entry = this.bodyCache.get(path);
+		if (!entry) return;
+		this.bodyCache.delete(path);
+		this.bodyCacheChars -= entry.body.length;
+	}
+
+	private putBody(path: string, file: TFile, body: string): void {
+		if (body.length > PERIOD_TRACE_MAX_BODY_CHARS) return;
+		this.dropBody(path);
+		this.bodyCache.set(path, {
+			mtime: file.stat.mtime,
+			size: file.stat.size,
+			body,
+		});
+		this.bodyCacheChars += body.length;
+		while (
+			this.bodyCacheChars > PERIOD_TRACE_MAX_BODY_CHARS &&
+			this.bodyCache.size > 0
+		) {
+			const oldest = this.bodyCache.keys().next().value;
+			if (oldest === undefined) break;
+			this.dropBody(oldest);
+		}
+	}
+
+	private collectBodyCandidates(query: string): string[] {
+		const snapshot = this.snapshot;
+		if (!snapshot) return [];
+		const drill = this.drill;
+		if (drill.level === 'projects') return [];
+		const project = snapshot.projects.find((p) => p.name === drill.project);
+		if (!project) return [];
+		const getBody = (path: string): string | undefined => this.getBody(path);
+		if (drill.level === 'project') {
+			return collectPeriodTraceTaskBodyCandidates(
+				project.tasks,
+				getBody,
+				query,
+			);
+		}
+		const task = project.tasks.find((item) => item.path === drill.task);
+		if (!task) return [];
+		const links = PERIOD_TRACE_CATEGORIES.flatMap(
+			(category) => task.links[category],
+		);
+		return collectPeriodTraceLinkBodyCandidates(links, getBody, query);
+	}
+
+	private async ensureBodyIndex(): Promise<void> {
+		const query = this.searchQuery;
+		if (
+			!this.snapshot ||
+			!hasPeriodTraceQuery(query) ||
+			this.drill.level === 'projects'
+		) {
+			this.bodyIndexing = false;
+			return;
+		}
+		const paths = this.collectBodyCandidates(query);
+		if (paths.length === 0) {
+			this.bodyIndexing = false;
+			return;
+		}
+		const token = ++this.bodyIndexToken;
+		this.bodyIndexing = true;
+		this.render();
+		try {
+			await indexNoteBodies<TFile>({
+				paths,
+				resolveFile: (path) => {
+					const file = this.app.vault.getAbstractFileByPath(path);
+					return file instanceof TFile &&
+						file.extension.toLowerCase() === 'md'
+						? file
+						: null;
+				},
+				peekBody: (file) => peekNoteBody(file),
+				readBody: (file) => this.app.vault.cachedRead(file),
+				isCancelled: () =>
+					token !== this.bodyIndexToken || !this.contentEl.isConnected,
+				onBody: (path, body) => {
+					if (token !== this.bodyIndexToken) return;
+					const file = this.app.vault.getAbstractFileByPath(path);
+					if (file instanceof TFile) this.putBody(path, file, body);
+					this.scheduleIndexRefresh(token);
+				},
+			});
+		} catch (error: unknown) {
+			console.error('[IOTO Task Center] 项目轨迹正文索引失败', error);
+		}
+		if (token !== this.bodyIndexToken) return;
+		this.bodyIndexing = false;
+		this.clearIndexRefreshTimer();
+		this.render();
+	}
+
+	private scheduleIndexRefresh(token: number): void {
+		if (this.indexRefreshTimer !== null) return;
+		this.indexRefreshTimer = window.setTimeout(() => {
+			this.indexRefreshTimer = null;
+			if (token !== this.bodyIndexToken) return;
+			this.render();
+		}, PERIOD_TRACE_INDEX_REFRESH_MS);
+	}
+
+	private clearIndexRefreshTimer(): void {
+		if (this.indexRefreshTimer !== null) {
+			window.clearTimeout(this.indexRefreshTimer);
+			this.indexRefreshTimer = null;
+		}
 	}
 }
