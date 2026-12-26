@@ -73,25 +73,46 @@ function renderBreadcrumb(
 	snapshot: PeriodTraceSnapshot,
 ): void {
 	const barEl = parent.createDiv({ cls: 'ioto-pt-breadcrumb' });
+	if (drill.level === 'projects') {
+		barEl.createSpan({
+			cls: 'ioto-pt-breadcrumb__item is-current',
+			text: t('periodTrace.breadcrumb.all'),
+			attr: { 'aria-current': 'page' },
+		});
+		return;
+	}
+
 	barEl.createEl('button', {
 		cls: 'ioto-pt-breadcrumb__home',
 		text: t('periodTrace.breadcrumb.all'),
 		attr: { type: 'button', 'data-pt-action': 'home' },
 	});
-	if (drill.level === 'projects') return;
-
 	barEl.createSpan({ cls: 'ioto-pt-breadcrumb__sep', text: '›' });
-	barEl.createSpan({
-		cls: 'ioto-pt-breadcrumb__item is-current',
-		text: drill.project,
-	});
-	if (drill.level === 'task') {
-		const project = findProject(snapshot, drill.project);
-		const task = project ? findTask(project, drill.task) : undefined;
-		barEl.createSpan({ cls: 'ioto-pt-breadcrumb__sep', text: '›' });
+	if (drill.level === 'project') {
 		barEl.createSpan({
 			cls: 'ioto-pt-breadcrumb__item is-current',
-			text: task?.title ?? drill.task,
+			text: drill.project,
+			attr: { 'aria-current': 'page', title: drill.project },
+		});
+	} else {
+		const project = findProject(snapshot, drill.project);
+		const task = project ? findTask(project, drill.task) : undefined;
+		barEl.createEl('button', {
+			cls: 'ioto-pt-breadcrumb__link',
+			text: drill.project,
+			attr: {
+				type: 'button',
+				'data-pt-action': 'project',
+				'data-pt-project': drill.project,
+				title: drill.project,
+			},
+		});
+		barEl.createSpan({ cls: 'ioto-pt-breadcrumb__sep', text: '›' });
+		const taskLabel = task?.title ?? drill.task;
+		barEl.createSpan({
+			cls: 'ioto-pt-breadcrumb__item is-current',
+			text: taskLabel,
+			attr: { 'aria-current': 'page', title: taskLabel },
 		});
 	}
 	barEl.createEl('button', {

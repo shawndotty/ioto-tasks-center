@@ -477,6 +477,10 @@ export class IOTOPeriodTraceView
 					this.goToProjects();
 					return;
 				}
+				if (action === 'project' && actionEl.dataset.ptProject) {
+					this.enterProject(actionEl.dataset.ptProject);
+					return;
+				}
 				if (
 					action === 'toggle-more' &&
 					actionEl.dataset.task &&

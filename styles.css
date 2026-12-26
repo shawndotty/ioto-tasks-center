@@ -11226,6 +11226,7 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 }
 
 .ioto-pt-breadcrumb__home,
+.ioto-pt-breadcrumb__link,
 .ioto-pt-breadcrumb__back {
 	padding: 3px 8px;
 	border: var(--ioto-pt-chip-border);
@@ -11236,9 +11237,18 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 }
 
 .ioto-pt-breadcrumb__home:hover,
+.ioto-pt-breadcrumb__link:hover,
 .ioto-pt-breadcrumb__back:hover {
 	border-color: var(--interactive-accent);
 	color: var(--text-accent);
+}
+
+.ioto-pt-breadcrumb__link {
+	min-width: 0;
+	max-width: min(260px, 40vw);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .ioto-pt-breadcrumb__back {
@@ -11251,6 +11261,7 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 
 .ioto-pt-breadcrumb__item {
 	min-width: 0;
+	max-width: min(260px, 40vw);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
