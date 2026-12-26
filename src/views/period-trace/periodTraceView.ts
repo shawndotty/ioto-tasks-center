@@ -15,6 +15,7 @@ import {
 import { t } from '../../lang/helpter';
 import {
 	PERIOD_TRACE_CATEGORIES,
+	applyPeriodTraceField,
 	encodePeriodTraceFilter,
 	prunePeriodTraceDrill,
 	resolvePeriodTraceBounds,
@@ -23,10 +24,7 @@ import {
 	type PeriodTraceFilter,
 	type PeriodTraceSnapshot,
 } from '../../tasks-center/period-trace-model';
-import {
-	toLocalDateString,
-	type TaskTimeField,
-} from '../../tasks-center/task-time-range';
+import type { TaskTimeField } from '../../tasks-center/task-time-range';
 import { applyAppearanceStyleClasses } from '../appearance-style';
 import { IOTO_TASKS_CENTER_TASK_HOVER_SOURCE_ID, shouldTriggerTaskHoverPreview } from '../task-hover-preview';
 import {
@@ -269,22 +267,17 @@ export class IOTOPeriodTraceView
 	setFilter(filter: PeriodTraceFilter): void {
 		this.filter = filter;
 		this.persistState();
+		this.contentEl.dataset.timeFilter = encodePeriodTraceFilter(this.filter);
+		this.headerHandle?.update();
 		void this.reload();
 	}
 
 	setField(field: TaskTimeField): void {
-		const nowMs = Date.now();
-		if (this.filter.kind === 'custom') {
-			this.setFilter({ ...this.filter, field });
+		const next = applyPeriodTraceField(this.filter, field);
+		if (encodePeriodTraceFilter(next) === encodePeriodTraceFilter(this.filter)) {
 			return;
 		}
-		const bounds = resolvePeriodTraceBounds(this.filter, nowMs);
-		const start =
-			bounds.startMs === undefined
-				? toLocalDateString(nowMs - 14 * 24 * 60 * 60 * 1000)
-				: toLocalDateString(bounds.startMs);
-		const end = toLocalDateString(bounds.endMs ?? nowMs);
-		this.setFilter({ kind: 'custom', field, start, end });
+		this.setFilter(next);
 	}
 
 	refresh(): void {

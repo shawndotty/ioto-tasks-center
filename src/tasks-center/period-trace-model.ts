@@ -14,6 +14,7 @@ import {
 	isTaskInTimeBounds,
 	resolveTaskTimeBounds,
 	type QuadrantTimeFilter,
+	type QuadrantTimePreset,
 	type TaskTimeBounds,
 	type TaskTimeField,
 } from './task-time-range';
@@ -36,7 +37,7 @@ export const PERIOD_TRACE_PRESET_KEYS: readonly PeriodTracePreset[] = [
 ];
 
 export type PeriodTraceFilter =
-	| { kind: 'preset'; value: PeriodTracePreset }
+	| { kind: 'preset'; value: PeriodTracePreset; field?: TaskTimeField }
 	| { kind: 'custom'; field: TaskTimeField; start: string; end: string };
 
 export const DEFAULT_PERIOD_TRACE_PRESET: PeriodTracePreset =
@@ -163,9 +164,28 @@ export interface PeriodTraceSnapshotInput {
 const PRESET_KEYS: ReadonlySet<string> = new Set(PERIOD_TRACE_PRESET_KEYS);
 const HIDDEN_PROJECTS_DEFAULT: readonly string[] = [];
 
+function toQuadrantPresetKey(
+	value: PeriodTracePreset,
+	field?: TaskTimeField,
+): QuadrantTimePreset {
+	const mapped =
+		field === 'created' ? value.replace(/^updated-/, 'created-') : value;
+	return mapped as QuadrantTimePreset;
+}
+
+export function applyPeriodTraceField(
+	filter: PeriodTraceFilter,
+	field: TaskTimeField,
+): PeriodTraceFilter {
+	if (filter.kind === 'custom') return { ...filter, field };
+	return field === 'created'
+		? { kind: 'preset', value: filter.value, field: 'created' }
+		: { kind: 'preset', value: filter.value };
+}
+
 function toQuadrantFilter(filter: PeriodTraceFilter): QuadrantTimeFilter {
 	return filter.kind === 'preset'
-		? { kind: 'preset', value: filter.value }
+		? { kind: 'preset', value: toQuadrantPresetKey(filter.value, filter.field) }
 		: {
 				kind: 'custom',
 				field: filter.field,
@@ -181,8 +201,20 @@ export function encodePeriodTraceFilter(filter: PeriodTraceFilter): string {
 /** 脏值一律回落「最近两周」预设，不抛错。 */
 export function decodePeriodTraceFilter(value: unknown): PeriodTraceFilter {
 	const decoded = decodeQuadrantTimeFilter(value);
-	if (decoded.kind === 'preset' && PRESET_KEYS.has(decoded.value)) {
-		return { kind: 'preset', value: decoded.value as PeriodTracePreset };
+	if (decoded.kind === 'preset') {
+		if (PRESET_KEYS.has(decoded.value)) {
+			return { kind: 'preset', value: decoded.value as PeriodTracePreset };
+		}
+		if (decoded.value.startsWith('created-')) {
+			const mapped = `updated-${decoded.value.slice('created-'.length)}`;
+			if (PRESET_KEYS.has(mapped)) {
+				return {
+					kind: 'preset',
+					value: mapped as PeriodTracePreset,
+					field: 'created',
+				};
+			}
+		}
 	}
 	if (
 		decoded.kind === 'custom' &&

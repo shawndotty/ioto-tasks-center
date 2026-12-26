@@ -41,7 +41,7 @@ export class PeriodTraceTimeControls {
 					: toLocalDateString(bounds.startMs),
 			end:
 				bounds.endMs === undefined
-					? toLocalDateString(nowMs)
+					? ''
 					: toLocalDateString(bounds.endMs),
 		};
 		const onApply = (

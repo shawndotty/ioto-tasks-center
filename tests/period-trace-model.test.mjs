@@ -8,6 +8,7 @@ const {
 	DEFAULT_PERIOD_TRACE_FILTER,
 	PERIOD_TRACE_CATEGORIES,
 	PERIOD_TRACE_PRESET_KEYS,
+	applyPeriodTraceField,
 	buildPeriodTraceProjectCard,
 	buildPeriodTraceSnapshot,
 	classifyOutlinkPaths,
@@ -128,6 +129,78 @@ test('自定义校验与脏值回落：非法日期、顺序倒置、双端空�
 	assert.equal(bounds.field, 'created');
 	assert.equal(bounds.startMs, new Date(2026, 11, 1).getTime());
 	assert.equal(bounds.endMs, new Date(2026, 11, 26).getTime() - 1);
+});
+
+test('预设字段覆盖：created 映射 created-* 预设键，编解码往返一致', () => {
+	const created = { kind: 'preset', value: 'updated-two-weeks', field: 'created' };
+	assert.equal(encodePeriodTraceFilter(created), 'preset:created-two-weeks');
+	assert.deepEqual(decodePeriodTraceFilter('preset:created-two-weeks'), created);
+
+	for (const [preset, encoded] of [
+		['updated-today', 'preset:created-today'],
+		['updated-calendar-week', 'preset:created-calendar-week'],
+		['updated-two-weeks', 'preset:created-two-weeks'],
+		['updated-month', 'preset:created-month'],
+	]) {
+		const filter = { kind: 'preset', value: preset, field: 'created' };
+		assert.equal(encodePeriodTraceFilter(filter), encoded);
+		assert.deepEqual(decodePeriodTraceFilter(encoded), filter);
+	}
+
+	// 旧状态兼容：无 field 的 updated-* 解码结果不携带多余 field 键。
+	assert.deepEqual(decodePeriodTraceFilter('preset:updated-two-weeks'), {
+		kind: 'preset',
+		value: 'updated-two-weeks',
+	});
+	assert.equal(
+		Object.prototype.hasOwnProperty.call(
+			decodePeriodTraceFilter('preset:updated-two-weeks'),
+			'field',
+		),
+		false,
+	);
+	// 非项目轨迹预设继续回落默认「最近两周」。
+	for (const bad of ['preset:created-week', 'preset:created-calendar-month']) {
+		assert.deepEqual(decodePeriodTraceFilter(bad), DEFAULT_PERIOD_TRACE_FILTER);
+	}
+});
+
+test('预设字段覆盖：resolvePeriodTraceBounds 返回 created 字段且起止边界不变', () => {
+	const plain = resolvePeriodTraceBounds(
+		{ kind: 'preset', value: 'updated-calendar-week' },
+		NOW,
+	);
+	const created = resolvePeriodTraceBounds(
+		{ kind: 'preset', value: 'updated-calendar-week', field: 'created' },
+		NOW,
+	);
+	assert.equal(plain.field, 'updated');
+	assert.equal(created.field, 'created');
+	assert.equal(created.startMs, plain.startMs);
+	assert.equal(created.endMs, plain.endMs);
+	assert.equal(created.endMs, undefined);
+});
+
+test('applyPeriodTraceField：预设保留预设并覆盖字段，自定义只替换字段', () => {
+	assert.deepEqual(
+		applyPeriodTraceField({ kind: 'preset', value: 'updated-two-weeks' }, 'created'),
+		{ kind: 'preset', value: 'updated-two-weeks', field: 'created' },
+	);
+	const back = applyPeriodTraceField(
+		{ kind: 'preset', value: 'updated-two-weeks', field: 'created' },
+		'updated',
+	);
+	assert.deepEqual(back, { kind: 'preset', value: 'updated-two-weeks' });
+	assert.equal(Object.prototype.hasOwnProperty.call(back, 'field'), false);
+
+	const custom = { kind: 'custom', field: 'updated', start: '2026-12-01', end: '' };
+	assert.deepEqual(applyPeriodTraceField(custom, 'created'), {
+		kind: 'custom',
+		field: 'created',
+		start: '2026-12-01',
+		end: '',
+	});
+	assert.deepEqual(applyPeriodTraceField(custom, 'updated'), custom);
 });
 
 test('并集命中：任务在窗口内 / 产出在窗口内 / 两者皆外', () => {

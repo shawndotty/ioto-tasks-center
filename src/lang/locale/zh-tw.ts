@@ -1350,6 +1350,7 @@ const zhTW = [
 	"該專案下沒有任務檔案",
 	"該時段內沒有關聯筆記",
 	"該分類在時段內沒有關聯",
+	"至今",
 ] as const;
 
 export default zhTW;

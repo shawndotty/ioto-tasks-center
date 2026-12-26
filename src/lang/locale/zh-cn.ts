@@ -1350,6 +1350,7 @@ const zhCN = [
 	"该项目下没有任务文件",
 	"该时段内没有关联笔记",
 	"该分类在时段内没有关联",
+	"至今",
 ] as const;
 
 export default zhCN;

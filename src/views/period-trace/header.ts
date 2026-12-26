@@ -15,6 +15,7 @@ import {
 } from '../../tasks-center/period-trace-model';
 import { shortDate, toLocalDateString } from '../../tasks-center/task-time-range';
 import type { PeriodTraceViewContext } from './context';
+import { formatPeriodTraceRange } from './range-text';
 
 const PRESET_LABEL_KEYS: Record<PeriodTracePreset, TranslationKey> = {
 	'updated-today': 'periodTrace.time.today',
@@ -32,19 +33,6 @@ export interface PeriodTraceHeaderHandle {
 
 function presetOptionValue(preset: PeriodTracePreset): string {
 	return encodePeriodTraceFilter({ kind: 'preset', value: preset });
-}
-
-function rangeText(snapshot: PeriodTraceSnapshot | null, nowMs: number): string {
-	if (!snapshot) return '';
-	const { bounds } = snapshot;
-	const start =
-		bounds.startMs === undefined ? '' : shortDate(toLocalDateString(bounds.startMs), nowMs);
-	const end =
-		bounds.endMs === undefined ? '' : shortDate(toLocalDateString(bounds.endMs), nowMs);
-	if (start && end) return `${start} – ${end}`;
-	if (start) return `${start} –`;
-	if (end) return `– ${end}`;
-	return '';
 }
 
 function summaryText(
@@ -132,7 +120,7 @@ export function buildPeriodTraceHeader(
 			(preset) => presetOptionValue(preset) === selectEl.value,
 		);
 		if (chosen) {
-			ctx.setFilter({ kind: 'preset', value: chosen });
+			ctx.setFilter(presetFilter(chosen));
 		}
 	});
 
@@ -153,7 +141,7 @@ export function buildPeriodTraceHeader(
 						currentFilter.kind === 'preset' &&
 							currentFilter.value === preset,
 					)
-					.onClick(() => ctx.setFilter({ kind: 'preset', value: preset })),
+					.onClick(() => ctx.setFilter(presetFilter(preset))),
 			);
 		}
 		menu.addSeparator();
@@ -192,6 +180,13 @@ export function buildPeriodTraceHeader(
 
 	const rangeEl = controlsEl.createSpan({ cls: 'ioto-pt-range-text' });
 
+	function presetFilter(preset: PeriodTracePreset): PeriodTraceFilter {
+		const current = ctx.getFilter();
+		return current.kind === 'preset' && current.field === 'created'
+			? { kind: 'preset', value: preset, field: 'created' }
+			: { kind: 'preset', value: preset };
+	}
+
 	function syncSelect(selectElRef: HTMLSelectElement, filter: PeriodTraceFilter): void {
 		selectElRef.value =
 			filter.kind === 'custom'
@@ -216,8 +211,7 @@ export function buildPeriodTraceHeader(
 			btn.setAttribute('aria-pressed', bounds.field === field ? 'true' : 'false');
 		}
 		rangeEl.setText(
-			rangeText(snapshot, nowMs) ||
-				`${shortDate(toLocalDateString(bounds.startMs ?? nowMs), nowMs)} –`,
+			formatPeriodTraceRange(bounds, nowMs, t('periodTrace.time.untilNow')),
 		);
 		summaryEl.setText(summaryText(snapshot, ctx, nowMs));
 	}
