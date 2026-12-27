@@ -205,46 +205,69 @@ test('isOverlayFocusGuardTarget：null / 无 closest / 抛异常 → false（防
 	);
 });
 
-// 链接焦点守卫（[[Research-20261012-143254]] §4.1、[[Plan-20261012-151027]] §3）：
+// 链接焦点守卫（由来：[[Research-20261012-143254]] §4.1、[[Plan-20261012-151027]] §3；
+// 收窄依据：[[Research-20261227-075024]]、[[Plan-20261227-075450]] §3.3）：
 // 只锁选择器契约 + null/异常兜底；真实 mousedown 时序与是否 blur 走真机验收
 // （与文件头部既有约定一致）。
-test('EDITOR_LINK_FOCUS_GUARD_SELECTOR：契约覆盖 LP 链接 span（cm-link / cm-underline / cm-hmd-internal-link）与只读态 a.external-link', () => {
+// 注意：按逗号拆分后做精确 token 比较，避免 `a.external-link` 与 `.external-link` 子串误判。
+const guardSelectorTokens = EDITOR_LINK_FOCUS_GUARD_SELECTOR.split(',').map((t) =>
+	t.trim(),
+);
+// 模拟真实 `closest`：选择器列表按逗号拆分后做精确 token 匹配
+const closestMatchingToken = (token) => (s) =>
+	s
+		.split(',')
+		.map((t) => t.trim())
+		.includes(token)
+		? {}
+		: null;
+
+test('EDITOR_LINK_FOCUS_GUARD_SELECTOR：契约只含渲染态可点击链接（.cm-underline / a.internal-link / a.external-link）', () => {
 	assert.equal(typeof EDITOR_LINK_FOCUS_GUARD_SELECTOR, 'string');
-	for (const cls of [
-		'.cm-link',
-		'.cm-hmd-internal-link',
+	assert.deepEqual(guardSelectorTokens, [
 		'.cm-underline',
-		'.external-link',
+		'a.internal-link',
+		'a.external-link',
+	]);
+	for (const cls of [
+		'.cm-underline',
+		'a.internal-link',
+		'a.external-link',
 	]) {
 		assert.ok(
-			EDITOR_LINK_FOCUS_GUARD_SELECTOR.includes(cls),
+			guardSelectorTokens.includes(cls),
 			`选择器应包含 ${cls}`,
 		);
 	}
 });
 
-test('isEditorLinkFocusGuardTarget：命中链接 span / 链接 a → true', () => {
-	assert.equal(
-		isEditorLinkFocusGuardTarget({
-			closest: (s) => (s.includes('.cm-underline') ? {} : null),
-		}),
-		true,
-	);
-	assert.equal(
-		isEditorLinkFocusGuardTarget({
-			closest: (s) => (s.includes('.cm-hmd-internal-link') ? {} : null),
-		}),
-		true,
-	);
-	assert.equal(
-		isEditorLinkFocusGuardTarget({
-			closest: (s) => (s.includes('a.external-link') ? {} : null),
-		}),
-		true,
-	);
+test('EDITOR_LINK_FOCUS_GUARD_SELECTOR：契约不含源码态 markdown token 类', () => {
+	for (const cls of [
+		'.cm-link',
+		'.cm-hmd-internal-link',
+		'.cm-url',
+		'.external-link',
+	]) {
+		assert.ok(
+			!guardSelectorTokens.includes(cls),
+			`选择器不应包含源码态 token 类 ${cls}`,
+		);
+	}
 });
 
-test('isEditorLinkFocusGuardTarget：普通正文 / 标签 span 不命中 → false', () => {
+test('isEditorLinkFocusGuardTarget：命中渲染态链接装饰 / 链接 a → true', () => {
+	for (const token of ['.cm-underline', 'a.internal-link', 'a.external-link']) {
+		assert.equal(
+			isEditorLinkFocusGuardTarget({
+				closest: closestMatchingToken(token),
+			}),
+			true,
+			`应命中 ${token}`,
+		);
+	}
+});
+
+test('isEditorLinkFocusGuardTarget：普通正文 / 标签 span / 源码态 token 类不命中 → false', () => {
 	assert.equal(isEditorLinkFocusGuardTarget({ closest: () => null }), false);
 	// 标签 span（.cm-hashtag*）无 draggable，本就不该被拦
 	assert.equal(
@@ -253,6 +276,21 @@ test('isEditorLinkFocusGuardTarget：普通正文 / 标签 span 不命中 → fa
 		}),
 		false,
 	);
+	// 源码态 markdown token 类：无 .cm-underline，必须放行给 CM6 落光标
+	for (const token of [
+		'.cm-hmd-internal-link',
+		'.cm-link',
+		'.cm-url',
+		'.external-link',
+	]) {
+		assert.equal(
+			isEditorLinkFocusGuardTarget({
+				closest: closestMatchingToken(token),
+			}),
+			false,
+			`源码态 token 类 ${token} 不应命中`,
+		);
+	}
 });
 
 test('isEditorLinkFocusGuardTarget：null / 无 closest / 抛异常 → false（防御性）', () => {

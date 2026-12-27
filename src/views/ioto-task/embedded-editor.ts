@@ -155,14 +155,21 @@ export function isOverlayFocusGuardTarget(
  * 该 span 带 draggable/tabindex → 左键 mousedown 不会把光标放进 `.cm-content`，
  * 焦点被甩出编辑器（落到该 span 或 `<body>`）→ CM blur → onBlur → commitXxxEdit
  * （销毁编辑器、退出编辑态）。捕获阶段 preventDefault 掉「移焦 / 起拖」这一默认行为
- * 即可保住编辑态；click 不受影响，仍由核心 `onEditorClick` 正常打开链接。
+ * 即可保住编辑态。
+ *
+ * 只覆盖**渲染态可点击链接装饰**（[[Research-20261227-075024]]）：源码态（光标贴近链接）
+ * 的 `.cm-hmd-internal-link` / `.cm-link` / `.cm-url` / `.external-link` 只是 markdown token 类，
+ * 没有 `.cm-underline`，也不能拦截其 mousedown——否则会阻断 CodeMirror 6 的原生落光标与
+ * 鼠标选区。渲染态 click 仍由核心 `onEditorClick` 正常打开链接；源码态核心因缺少
+ * `.cm-underline` 本就不会开链，点击应放行给 CM6。
  * 只管**链接**：标签 span（`.cm-hashtag*`）无 draggable，实测本就没有该问题。
  */
 export const EDITOR_LINK_FOCUS_GUARD_SELECTOR =
-	'.cm-link, .cm-underline, .cm-hmd-internal-link, .cm-url, .external-link, a.internal-link, a.external-link';
+	'.cm-underline, a.internal-link, a.external-link';
 
 /**
- * 纯判断：mousedown 目标是否落在「编辑器内链接」上；命中则调用方应 `preventDefault`。
+ * 纯判断：mousedown 目标是否落在「编辑器内渲染态可点击链接装饰」上；命中则调用方应
+ * `preventDefault`。
  * 与 `isOverlayFocusGuardTarget` 同构，便于用假对象单测选择器契约（不触 DOM）。
  */
 export function isEditorLinkFocusGuardTarget(
@@ -658,6 +665,8 @@ export async function mountEmbeddedEditor(
 		ownerDoc?.addEventListener('mousedown', onOverlayMouseDown, true);
 
 		// 链接 span 保焦点：点编辑器里的链接不退出编辑态（[[Research-20261012-143254]] §4.1）。
+		// 选择器收窄后（[[Research-20261227-075024]]）只对渲染态可点击链接 `preventDefault()`
+		// 并开启 linkNavigationUntil；源码态不命中，mousedown 交回 CM6 与核心原生处理（落光标）。
 		// 挂在 hostEl（本编辑器专属 DOM）而非共享的 ownerDoc：作用域天然只覆盖本编辑器，
 		// 不污染同窗口真 Markdown 编辑器（见同文件 §3.4 说明）。
 		const onEditorLinkMouseDown = (event: MouseEvent) => {
