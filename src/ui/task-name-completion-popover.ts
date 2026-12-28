@@ -256,6 +256,10 @@ export class TaskNameCompletionPopover {
 		if (this.destroyed || this.suppress) {
 			return;
 		}
+		if (this.inputEl.value.trim().length === 0) {
+			this.close();
+			return;
+		}
 		const items = getTaskNameCompletionItems(
 			this.inputEl.value,
 			this.options.items,
