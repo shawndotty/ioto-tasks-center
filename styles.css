@@ -4168,6 +4168,13 @@ button.ioto-task-view__section-add-btn:not(.clickable-icon) {
 	border-radius: var(--radius-s);
 }
 
+/* checkbox 内的对号图标不能超过内容盒；受核心 --icon-size 封顶，保持正方形 */
+.ioto-task-view__card-checkbox svg {
+	width: min(100%, var(--icon-size, 20px));
+	height: min(100%, var(--icon-size, 20px));
+	flex: 0 0 auto;
+}
+
 .ioto-task-view__card-checkbox:hover {
 	color: var(--text-normal);
 }
@@ -5115,10 +5122,22 @@ button.ioto-task-view__continuation-toggle.mobile-tap {
 	padding: 6px 16px;
 }
 
-/* 移动端（本期不做真机验证）：加大 checkbox 与卡片的触控热区 */
+/* 手机端不要用 padding 撑热区：主题已锁死外框宽高，border-box 下 padding 会挤压 SVG。
+   保留原视觉盒子，用透明 ::after 提供 36×36 命中区。 */
 .is-phone .ioto-task-view__card-checkbox {
-	padding: 6px;
+	padding: 0;
 	margin: 0; /* 居中后不能再把勾选框整体上移（Plan-20261003-191547） */
+	position: relative;
+}
+
+.is-phone .ioto-task-view__card-checkbox::after {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: calc(50% + 1px);
+	width: var(--ioto-icon-button-size, 36px);
+	height: var(--ioto-icon-button-size, 36px);
+	transform: translate(-50%, -50%);
 }
 
 .is-phone .ioto-task-view__card-text {
