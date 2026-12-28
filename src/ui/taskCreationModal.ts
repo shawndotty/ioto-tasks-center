@@ -9,6 +9,8 @@ import {
 	TASK_PRIORITY_VALUES,
 	type TaskPriorityValue,
 } from '../tasks-center/task-priority';
+import type { TaskNameCompletionItem } from '../tasks-center/task-name-completion';
+import { TaskNameCompletionPopover } from './task-name-completion-popover';
 
 interface TaskCreationModalOptions {
 	descriptionText?: string;
@@ -18,6 +20,8 @@ interface TaskCreationModalOptions {
 	lockedPriority?: TaskPriorityValue;
 	/** 打开弹窗时「核心任务」开关的初始态；默认 false。 */
 	initialStarred?: boolean;
+	/** 当前项目 + 同类型的历史任务名候选；不传或空数组时不显示补全浮层。 */
+	suggestions?: TaskNameCompletionItem[];
 }
 
 export interface TaskCreationModalResult {
@@ -34,7 +38,9 @@ export class TaskCreationModal extends Modal {
 	private readonly includeNameInput: boolean;
 	private readonly lockedPriority: TaskPriorityValue | null;
 	private readonly initialStarred: boolean;
+	private readonly suggestions: TaskNameCompletionItem[];
 	private nameInput: TextComponent | null = null;
+	private nameCompletionPopover: TaskNameCompletionPopover | null = null;
 	private priority: TaskPriorityValue | null = null;
 	private starred = false;
 	private resolvePromise:
@@ -57,6 +63,7 @@ export class TaskCreationModal extends Modal {
 		this.includeNameInput = options.includeNameInput ?? true;
 		this.lockedPriority = options.lockedPriority ?? null;
 		this.initialStarred = options.initialStarred ?? false;
+		this.suggestions = options.suggestions ?? [];
 		this.starred = this.initialStarred;
 	}
 
@@ -79,11 +86,28 @@ export class TaskCreationModal extends Modal {
 			this.nameInput = new TextComponent(this.contentEl);
 			this.nameInput.setPlaceholder(this.placeholder);
 			this.nameInput.inputEl.addClass('ioto-tasks-center__modal-input');
+			if (this.suggestions.length > 0) {
+				this.nameCompletionPopover = new TaskNameCompletionPopover(
+					this.nameInput.inputEl,
+					{
+						items: this.suggestions,
+						parentScope: this.scope,
+						keymap: this.app.keymap,
+						onAccept: (name) => {
+						this.nameInput?.setValue(name);
+					},
+					},
+				);
+			}
 			this.nameInput.inputEl.focus();
 			this.nameInput.inputEl.addEventListener('keydown', (event) => {
 				// 中文输入法上屏中：Enter 是选词，不能提交（同 list-edit-textarea.ts:23-25）
 				// eslint-disable-next-line @typescript-eslint/no-deprecated -- keyCode 229 是旧 IME 上屏的既有判据，无替代
 				if (event.isComposing || event.keyCode === 229) {
+					return;
+				}
+				// 补全浮层优先仲裁；返回 true 表示已消费，绝不走到 Enter 提交
+				if (this.nameCompletionPopover?.handleKeyDown(event)) {
 					return;
 				}
 				if (event.key === 'Enter') {
@@ -141,6 +165,8 @@ export class TaskCreationModal extends Modal {
 	}
 
 	onClose(): void {
+		this.nameCompletionPopover?.destroy();
+		this.nameCompletionPopover = null;
 		this.contentEl.empty();
 		this.resolve(null);
 	}

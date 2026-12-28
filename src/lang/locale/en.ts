@@ -1684,6 +1684,7 @@ const en = {
 	'periodTrace.search.emptyTasks': 'No matching tasks for “{0}”',
 	'periodTrace.search.emptyLinks': 'No matching linked notes for “{0}”',
 	'periodTrace.search.emptyInPeriod': 'No matches in this category within the period',
+	'modal.taskNameCompletion.ariaLabel': 'Historical task name suggestions',
 } as const;
 
 export default en;

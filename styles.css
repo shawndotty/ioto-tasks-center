@@ -10652,12 +10652,14 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 /* 模板项目范围输入框按行补全浮层（Plan-20261216-080909）；
    与条目模板正文补全样式等价，命名独立避免互相耦合 */
 
-.ioto-tasks-center__project-scope-editor {
+.ioto-tasks-center__project-scope-editor,
+.ioto-tasks-center__task-name-completion-editor {
 	position: relative;
 	width: 100%;
 }
 
-.ioto-tasks-center__project-scope-completion {
+.ioto-tasks-center__project-scope-completion,
+.ioto-tasks-center__task-name-completion {
 	position: absolute;
 	z-index: var(--layer-menu, 100);
 	top: calc(100% + 4px);
@@ -10672,7 +10674,12 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 	box-shadow: var(--shadow-s);
 }
 
-.ioto-tasks-center__project-scope-completion.is-hidden {
+.ioto-tasks-center__task-name-completion {
+	max-height: 200px;
+}
+
+.ioto-tasks-center__project-scope-completion.is-hidden,
+.ioto-tasks-center__task-name-completion.is-hidden {
 	display: none;
 }
 
@@ -10681,13 +10688,15 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 	width: 360px;
 }
 
-.ioto-tasks-center__project-scope-completion-list {
+.ioto-tasks-center__project-scope-completion-list,
+.ioto-tasks-center__task-name-completion-list {
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
 }
 
-.ioto-tasks-center__project-scope-completion-item {
+.ioto-tasks-center__project-scope-completion-item,
+.ioto-tasks-center__task-name-completion-item {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -10705,11 +10714,14 @@ button:not(.clickable-icon).ioto-pq-time-panel__action {
 }
 
 .ioto-tasks-center__project-scope-completion-item:hover,
-.ioto-tasks-center__project-scope-completion-item.is-selected {
+.ioto-tasks-center__project-scope-completion-item.is-selected,
+.ioto-tasks-center__task-name-completion-item:hover,
+.ioto-tasks-center__task-name-completion-item.is-selected {
 	background: var(--background-modifier-hover);
 }
 
-.ioto-tasks-center__project-scope-completion-label {
+.ioto-tasks-center__project-scope-completion-label,
+.ioto-tasks-center__task-name-completion-label {
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -10943,7 +10955,8 @@ button:not(.clickable-icon).ioto-tasks-center__entry-template-tab {
 
 @media (max-width: 640px) {
 	.ioto-tasks-center__entry-template-completion,
-	.ioto-tasks-center__project-scope-completion {
+	.ioto-tasks-center__project-scope-completion,
+	.ioto-tasks-center__task-name-completion {
 		max-height: 180px;
 	}
 

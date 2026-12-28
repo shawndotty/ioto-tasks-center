@@ -33,6 +33,7 @@ import {
     type BatchTaskItem,
     type BatchTaskTemplate,
 } from '../../tasks-center/batch-task-template';
+import { collectTaskNameSuggestions } from '../../tasks-center/task-name-completion';
 import type { TaskCreationType } from '../../tasks-center/task-template-config';
 import type { TaskFileEntry } from '../../tasks-center/types';
 import { resolveCurrentTaskContext } from '../../tasks-center/selected-text-subtask';
@@ -465,6 +466,12 @@ export async function handleCreateTask(view: IOTOTasksCenterView, type: TaskCrea
                 descriptionText: t('modal.newTask.desc'),
                 confirmButtonText: t('modal.create'),
                 initialStarred: view.activeTaskFilterTab === 'core',
+                suggestions: collectTaskNameSuggestions(
+                    view.app,
+                    view.getTasksRootPath(),
+                    type,
+                    projectName,
+                ),
             },
         ).openAndGetValue();
         if (!modalResult) {
@@ -491,7 +498,7 @@ export async function handleCreateTask(view: IOTOTasksCenterView, type: TaskCrea
             targetLeaf: previewLeaf,
             sourceLeaf: view.leaf,
         });
-        if (type !== 'date') {
+        if (type !== 'date' && result.created) {
             await applyCreatedTaskSettings(view, result.file, {
                 priority: createdPriority,
                 starred: createdStarred,
@@ -562,6 +569,12 @@ export async function handleCreateSubtask(
                 descriptionText: t('modal.newSubtask.desc'),
                 confirmButtonText: t('modal.create'),
                 initialStarred: view.activeTaskFilterTab === 'core',
+                suggestions: collectTaskNameSuggestions(
+                    view.app,
+                    view.getTasksRootPath(),
+                    type,
+                    currentTaskContext.projectName,
+                ),
             },
         ).openAndGetValue();
         if (!modalResult) {
@@ -590,7 +603,7 @@ export async function handleCreateSubtask(
             targetLeaf: previewLeaf,
             sourceLeaf: view.leaf,
         });
-        if (type !== 'date') {
+        if (type !== 'date' && result.created) {
             // 关键修复（方案 §6.3）：把 Starred / Priority / UpTask 三步写入
             // 收敛到一次原子的 vault.process，消除多次读写之间的竞态窗口，
             // 避免偶发丢失 UpTask 或 Starred 属性。

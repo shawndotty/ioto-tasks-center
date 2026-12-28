@@ -22,6 +22,7 @@ import type {
 	QuadrantProjectScope,
 } from '../../tasks-center/quadrant-data';
 import { createTaskFile } from '../../tasks-center/task-creation';
+import { collectTaskNameSuggestions } from '../../tasks-center/task-name-completion';
 import type {
 	TaskCreationType,
 	TaskTemplateConfig,
@@ -74,6 +75,12 @@ export async function createTaskInQuadrant(
 					descriptionText: t('modal.newTask.desc'),
 					confirmButtonText: t('modal.create'),
 					lockedPriority: priority,
+					suggestions: collectTaskNameSuggestions(
+						deps.app,
+						deps.getTasksRootPath(),
+						type,
+						projectName,
+					),
 				},
 			).openAndGetValue();
 			if (!modalResult) return;
