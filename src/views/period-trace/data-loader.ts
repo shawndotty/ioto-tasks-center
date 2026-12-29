@@ -11,6 +11,7 @@ import { listProjectFolders, listProjectTaskFiles } from '../../tasks-center/dat
 import { firstAlias } from '../../tasks-center/note-display-name';
 import {
 	buildPeriodTraceSnapshot,
+	excludeTechnicalOutlinks,
 	resolvePeriodTraceBounds,
 	type PeriodTraceFilter,
 	type PeriodTraceNoteMeta,
@@ -67,8 +68,8 @@ export async function loadPeriodTraceSnapshot(
 	);
 
 	const tasks: PeriodTraceTaskMeta[] = [];
-	const resolvedLinks: Record<string, Record<string, number>> = {};
-	const linkPaths = new Set<string>();
+	const rawResolvedLinks: Record<string, Record<string, number>> = {};
+	const excludedBySource: Record<string, string[]> = {};
 	for (const list of taskLists) {
 		for (const entry of list.tasks) {
 			tasks.push({
@@ -79,12 +80,40 @@ export async function loadPeriodTraceSnapshot(
 				ctime: entry.ctime,
 				mtime: entry.mtime,
 			});
-			const links = app.metadataCache.resolvedLinks?.[entry.path];
-			if (links) {
-				resolvedLinks[entry.path] = links;
-				for (const destPath of Object.keys(links)) linkPaths.add(destPath);
+			// frontmatter 的 `iotoTemplate` 是技术元数据，不是任务正文里的真实关联。
+			const file = app.vault.getAbstractFileByPath(entry.path);
+			if (file instanceof TFile) {
+				const fmLinks =
+					app.metadataCache.getFileCache(file)?.frontmatterLinks ?? [];
+				const excluded: string[] = [];
+				for (const link of fmLinks) {
+					if (link.key !== 'iotoTemplate') continue;
+					const dest = app.metadataCache.getFirstLinkpathDest(
+						link.link,
+						entry.path,
+					);
+					if (dest) excluded.push(dest.path);
+					else {
+						excluded.push(link.link);
+						if (!/\.md$/i.test(link.link)) {
+							excluded.push(`${link.link}.md`);
+						}
+					}
+				}
+				if (excluded.length > 0) excludedBySource[entry.path] = excluded;
 			}
+			const links = app.metadataCache.resolvedLinks?.[entry.path];
+			if (links) rawResolvedLinks[entry.path] = links;
 		}
+	}
+
+	const resolvedLinks = excludeTechnicalOutlinks(
+		rawResolvedLinks,
+		excludedBySource,
+	);
+	const linkPaths = new Set<string>();
+	for (const targets of Object.values(resolvedLinks)) {
+		for (const destPath of Object.keys(targets)) linkPaths.add(destPath);
 	}
 
 	const notes: Record<string, PeriodTraceNoteMeta> = {};

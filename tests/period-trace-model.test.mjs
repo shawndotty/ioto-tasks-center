@@ -15,12 +15,16 @@ const {
 	collapseOutOfBounds,
 	decodePeriodTraceFilter,
 	encodePeriodTraceFilter,
+	collectInBoundsLinkPaths,
+	compareByActivityDesc,
+	excludeTechnicalOutlinks,
 	pickPeriodTraceDefaultCategory,
 	prunePeriodTraceDrill,
 	resolvePeriodTraceBounds,
 	resolvePeriodTraceLinkCategory,
 	sortPeriodTraceProjects,
 	splitPeriodTraceLinks,
+	timeByField,
 } = await jiti.import('../src/tasks-center/period-trace-model.ts');
 const {
 	DEFAULT_PERIOD_TRACE_DRILL,
@@ -693,4 +697,154 @@ test('解析选中分类：仍有条目则沿用，否则回落默认分类', ()
 	assert.equal(resolvePeriodTraceLinkCategory(links, 'outcome'), 'outcome');
 	assert.equal(resolvePeriodTraceLinkCategory(links, 'input'), 'output');
 	assert.equal(resolvePeriodTraceLinkCategory(links, null), 'output');
+});
+
+test('excludeTechnicalOutlinks：剔除指定 source 的技术出链，不改入参且可驱动并集排除', () => {
+	const template = '0-辅助/IOTO/My-TP-成果-笔记-默认模板.md';
+	const real = '4-成果/P/Report.md';
+	const raw = {
+		'3-任务/P/旧任务.md': { [template]: 1, [real]: 1 },
+		'3-任务/P/新任务.md': { [template]: 1, [real]: 1 },
+	};
+	const rawCopy = structuredClone(raw);
+	const filtered = excludeTechnicalOutlinks(raw, {
+		'3-任务/P/旧任务.md': [template],
+	});
+	assert.deepEqual(raw, rawCopy);
+	assert.deepEqual(filtered['3-任务/P/旧任务.md'], { [real]: 1 });
+	assert.deepEqual(filtered['3-任务/P/新任务.md'], { [template]: 1, [real]: 1 });
+
+	const bounds = resolvePeriodTraceBounds(
+		{ kind: 'preset', value: 'updated-today' },
+		NOW,
+	);
+	const snapshot = buildPeriodTraceSnapshot({
+		bounds,
+		projects: ['P'],
+		tasks: [
+			task('3-任务/P/旧任务.md', 'P', { time: OUT }),
+			task('3-任务/P/新任务.md', 'P', { time: NOW - 3600_000 }),
+		],
+		resolvedLinks: filtered,
+		notes: {
+			[template]: note(template, { time: IN }),
+			[real]: note(real, { time: OUT }),
+		},
+		roots: ROOTS,
+	});
+	assert.deepEqual(
+		snapshot.projects[0].tasks.map((t) => t.path),
+		['3-任务/P/新任务.md'],
+	);
+});
+
+test('lastActivityMs 按 bounds.field 收敛：updated 取 mtime、created 取 ctime、other 不冒充', () => {
+	assert.equal(timeByField({ mtime: 11, ctime: 22 }, 'updated'), 11);
+	assert.equal(timeByField({ mtime: 11, ctime: 22 }, 'created'), 22);
+
+	const tUpdated = task('3-任务/P/T.md', 'P', { time: IN });
+	tUpdated.ctime = IN - 3 * 3600_000;
+	const outcomeUpdated = note('4-成果/P/O.md', { time: IN });
+	outcomeUpdated.ctime = IN - 2 * 3600_000;
+	const otherUpdated = note('0-辅助/P/X.md', { time: NOW });
+	const updated = buildPeriodTraceSnapshot({
+		bounds: resolvePeriodTraceBounds(
+			{ kind: 'preset', value: 'updated-two-weeks' },
+			NOW,
+		),
+		projects: ['P'],
+		tasks: [tUpdated],
+		resolvedLinks: {
+			[tUpdated.path]: {
+				[outcomeUpdated.path]: 1,
+				[otherUpdated.path]: 1,
+			},
+		},
+		notes: {
+			[outcomeUpdated.path]: outcomeUpdated,
+			[otherUpdated.path]: otherUpdated,
+		},
+		roots: ROOTS,
+	});
+	assert.equal(updated.projects[0].lastActivityMs, tUpdated.mtime);
+	assert.equal(updated.projects[0].tasks[0].lastActivityMs, tUpdated.mtime);
+
+	const boundsCreated = resolvePeriodTraceBounds(
+		{ kind: 'custom', field: 'created', start: '2026-12-01', end: '2026-12-25' },
+		NOW,
+	);
+	const tCreated = task('3-任务/P/T.md', 'P', { time: IN });
+	tCreated.mtime = OUT;
+	const outcomeCreated = note('4-成果/P/O.md', { time: IN });
+	outcomeCreated.mtime = OUT;
+	outcomeCreated.ctime = IN + 3600_000;
+	const created = buildPeriodTraceSnapshot({
+		bounds: boundsCreated,
+		projects: ['P'],
+		tasks: [tCreated],
+		resolvedLinks: { [tCreated.path]: { [outcomeCreated.path]: 1 } },
+		notes: { [outcomeCreated.path]: outcomeCreated },
+		roots: ROOTS,
+	});
+	assert.equal(created.projects[0].lastActivityMs, outcomeCreated.ctime);
+	assert.equal(created.projects[0].tasks[0].lastActivityMs, outcomeCreated.ctime);
+
+	const otherOnly = note('0-辅助/P/Only.md', { time: IN });
+	const fallback = buildPeriodTraceSnapshot({
+		bounds: resolvePeriodTraceBounds(
+			{ kind: 'preset', value: 'updated-two-weeks' },
+			NOW,
+		),
+		projects: ['P'],
+		tasks: [task('3-任务/P/Old.md', 'P', { time: OUT })],
+		resolvedLinks: { '3-任务/P/Old.md': { [otherOnly.path]: 1 } },
+		notes: { [otherOnly.path]: otherOnly },
+		roots: ROOTS,
+	});
+	assert.equal(fallback.projects[0].tasks[0].lastActivityMs, otherOnly.mtime);
+	assert.equal(fallback.projects[0].lastActivityMs, otherOnly.mtime);
+});
+
+test('distinctLinkCount：跨任务去重与卡片四类之和一致，累加 inBoundsLinkCount 不变', () => {
+	const bounds = resolvePeriodTraceBounds(DEFAULT_PERIOD_TRACE_FILTER, NOW);
+	const shared = '4-成果/P/共享.md';
+	const inputPath = '1-输入/P/材料.md';
+	const snapshot = buildPeriodTraceSnapshot({
+		bounds,
+		projects: ['P'],
+		tasks: [
+			task('3-任务/P/A.md', 'P', { time: IN }),
+			task('3-任务/P/B.md', 'P', { time: IN }),
+		],
+		resolvedLinks: {
+			'3-任务/P/A.md': { [shared]: 1, [inputPath]: 1 },
+			'3-任务/P/B.md': { [shared]: 1 },
+		},
+		notes: {
+			[shared]: note(shared, { time: IN }),
+			[inputPath]: note(inputPath, { time: IN }),
+		},
+		roots: ROOTS,
+	});
+	const project = snapshot.projects[0];
+	const card = buildPeriodTraceProjectCard(project);
+	const sum = Object.values(card.categoryCounts).reduce((a, b) => a + b, 0);
+	assert.equal(snapshot.summary.distinctLinkCount, 2);
+	assert.equal(sum, 2);
+	assert.equal(collectInBoundsLinkPaths(project).size, 2);
+	assert.equal(project.inBoundsLinkCount, 3);
+	assert.equal(snapshot.summary.linkCount, 3);
+});
+
+test('compareByActivityDesc：活动时间降序 → taskInBounds 降序 → 路径升序', () => {
+	const rows = [
+		{ path: '3-任务/P/B.md', lastActivityMs: IN, taskInBounds: true },
+		{ path: '3-任务/P/A.md', lastActivityMs: IN, taskInBounds: true },
+		{ path: '3-任务/P/C.md', lastActivityMs: IN, taskInBounds: false },
+		{ path: '3-任务/P/D.md', lastActivityMs: IN - DAY_MS, taskInBounds: true },
+	];
+	assert.deepEqual(
+		[...rows].sort(compareByActivityDesc).map((r) => r.path),
+		['3-任务/P/A.md', '3-任务/P/B.md', '3-任务/P/C.md', '3-任务/P/D.md'],
+	);
 });

@@ -11,8 +11,10 @@ import { t, type TranslationKey } from '../../lang/helpter';
 import {
 	PERIOD_TRACE_CATEGORIES,
 	buildPeriodTraceProjectCard,
+	collectInBoundsLinkPaths,
 	resolvePeriodTraceLinkCategory,
 	splitPeriodTraceLinks,
+	timeByField,
 	type PeriodTraceCategory,
 	type PeriodTraceDrill,
 	type PeriodTraceLink,
@@ -264,6 +266,7 @@ function renderTaskCards(
 			String(project.tasks.length),
 			String(project.inBoundsLinkCount),
 			shortDate(toLocalDateString(project.lastActivityMs), nowMs),
+			String(collectInBoundsLinkPaths(project).size),
 		]),
 	});
 	if (project.tasks.length === 0) {
@@ -304,6 +307,7 @@ function renderTaskCards(
 	}
 
 	const gridEl = listEl.createDiv({ cls: 'ioto-pt-task-grid' });
+	const field = ctx.getField();
 	for (const task of filtered.items) {
 		const cardEl = gridEl.createDiv({
 			cls: 'ioto-pt-task-card',
@@ -315,16 +319,30 @@ function renderTaskCards(
 				'data-pt-name': task.title,
 				'data-pt-project': project.name,
 				'data-pt-kind': 'task',
+				'data-task-in-bounds': task.taskInBounds ? 'true' : 'false',
 			},
 		});
+		cardEl.toggleClass('is-task-in-bounds', task.taskInBounds);
+		cardEl.toggleClass('is-link-only', !task.taskInBounds && task.inBoundsCount > 0);
 		const topEl = cardEl.createDiv({ cls: 'ioto-pt-task-card__top' });
 		topEl.createSpan({
 			cls: 'ioto-pt-task__type',
 			text: typeLabel(task.taskType),
 		});
+		const fileDateMs = timeByField(task, field);
 		topEl.createSpan({
 			cls: 'ioto-pt-task-card__date',
-			text: shortDate(toLocalDateString(task.mtime), nowMs),
+			text: shortDate(toLocalDateString(fileDateMs), nowMs),
+			attr: {
+				title: `${t('periodTrace.card.fileDate')} ${formatLocalDateTime(fileDateMs)}`,
+			},
+		});
+		topEl.createSpan({
+			cls: `ioto-pt-task-card__activity ${task.taskInBounds ? 'is-task' : 'is-link'}`,
+			text: task.taskInBounds
+				? t('periodTrace.card.taskInPeriod')
+				: t('periodTrace.card.linkOnly', [String(task.inBoundsCount)]),
+			attr: { title: formatLocalDateTime(task.lastActivityMs) },
 		});
 		const openBtn = topEl.createEl('button', {
 			cls: 'ioto-pt-icon-btn ioto-pt-task-card__open',
@@ -360,7 +378,9 @@ function renderTaskCards(
 
 		const counts = {} as Record<PeriodTraceCategory, number>;
 		for (const category of PERIOD_TRACE_CATEGORIES) {
-			counts[category] = task.links[category].length;
+			counts[category] = task.links[category].filter(
+				(link) => link.inBounds,
+			).length;
 		}
 		renderBadges(cardEl, counts, task.outOfBoundsCount);
 	}

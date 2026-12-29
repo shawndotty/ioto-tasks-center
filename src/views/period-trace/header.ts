@@ -7,6 +7,7 @@ import { Menu, setIcon } from 'obsidian';
 import { t, type TranslationKey } from '../../lang/helpter';
 import {
 	PERIOD_TRACE_PRESET_KEYS,
+	collectInBoundsLinkPaths,
 	encodePeriodTraceFilter,
 	resolvePeriodTraceBounds,
 	type PeriodTraceFilter,
@@ -50,6 +51,7 @@ function summaryText(
 				String(project.tasks.length),
 				String(project.inBoundsLinkCount),
 				shortDate(toLocalDateString(project.lastActivityMs), nowMs),
+				String(collectInBoundsLinkPaths(project).size),
 			]);
 		}
 	}
@@ -71,7 +73,10 @@ function summaryText(
 		String(summary.input),
 		String(summary.output),
 		String(summary.outcome),
-	])} · ${t('periodTrace.summaryLinks', [String(summary.linkCount)])}`;
+	])} · ${t('periodTrace.summaryLinks', [
+		String(summary.linkCount),
+		String(summary.distinctLinkCount),
+	])}`;
 }
 
 export function buildPeriodTraceHeader(

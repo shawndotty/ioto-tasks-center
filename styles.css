@@ -11678,6 +11678,29 @@ button:not(.clickable-icon).ioto-pt-project-card:hover,
 	font-variant-numeric: tabular-nums;
 }
 
+.ioto-pt-task-card__activity {
+	padding: 1px 6px;
+	border: var(--ioto-pt-chip-border);
+	border-radius: var(--ioto-pt-chip-radius);
+	background: var(--ioto-pt-chip-bg);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	white-space: nowrap;
+}
+
+.ioto-pt-task-card__activity.is-task {
+	color: var(--text-accent);
+	border-color: color-mix(in srgb, var(--interactive-accent) 35%, transparent);
+}
+
+.ioto-pt-task-card.is-task-in-bounds:not(:hover) {
+	border-color: color-mix(in srgb, var(--interactive-accent) 40%, transparent);
+}
+
+.ioto-pt-task-card.is-link-only:not(:hover) {
+	border-color: color-mix(in srgb, var(--text-muted) 30%, transparent);
+}
+
 button:not(.clickable-icon).ioto-pt-icon-btn.ioto-pt-task-card__open {
 	flex: 0 0 24px;
 	width: 24px;

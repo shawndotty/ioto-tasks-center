@@ -1651,7 +1651,7 @@ const en = {
 	'periodTrace.time.month': 'Last month',
 	'periodTrace.time.custom': 'Custom range…',
 	'periodTrace.summary': '{0} projects · {1} task files · {2} input / {3} output / {4} outcome',
-	'periodTrace.summaryLinks': '{0} linked files in period',
+	'periodTrace.summaryLinks': '{0} in-period link hits ({1} distinct files)',
 	'periodTrace.category.input': 'Input',
 	'periodTrace.category.output': 'Output',
 	'periodTrace.category.outcome': 'Outcome',
@@ -1668,10 +1668,10 @@ const en = {
 	'periodTrace.nav.back': 'Back',
 	'periodTrace.metric.tasksInPeriod': 'Tasks in period',
 	'periodTrace.metric.taskFilesTotal': '{0} task files total',
-	'periodTrace.metric.lastUpdated': 'Last updated',
+	'periodTrace.metric.lastUpdated': 'Last activity',
 	'periodTrace.card.openFile': 'Open file',
-	'periodTrace.summary.project': '{0} · {1} task files · {2} linked outputs in period · active {3}',
-	'periodTrace.summary.task': '{0} · {1} linked outputs in period · {2} outside period',
+	'periodTrace.summary.project': '{0} · {1} task files · {2} in-period link hits ({4} distinct files) · active {3}',
+	'periodTrace.summary.task': '{0} · {1} in-period link hits · {2} outside period',
 	'periodTrace.empty.project': 'No task files in this project',
 	'periodTrace.empty.task': 'No linked notes in this period',
 	'periodTrace.link.noneInPeriod': 'No links in this category within the period',
@@ -1685,6 +1685,9 @@ const en = {
 	'periodTrace.search.emptyLinks': 'No matching linked notes for “{0}”',
 	'periodTrace.search.emptyInPeriod': 'No matches in this category within the period',
 	'modal.taskNameCompletion.ariaLabel': 'Historical task name suggestions',
+	'periodTrace.card.taskInPeriod': 'Task in period',
+	'periodTrace.card.linkOnly': 'Link only {0}',
+	'periodTrace.card.fileDate': 'File date:',
 } as const;
 
 export default en;

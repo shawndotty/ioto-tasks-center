@@ -86,6 +86,8 @@ export interface PeriodTraceTaskNode {
 	inBoundsCount: number;
 	/** 时段外总数（节尾「另有 N 篇时段外关联」） */
 	outOfBoundsCount: number;
+	/** 按 bounds.field 收敛后的最近活动时间（供排序与小标 tooltip） */
+	lastActivityMs: number;
 }
 
 export interface PeriodTraceProjectNode {
@@ -110,6 +112,8 @@ export interface PeriodTraceSnapshot {
 		outcome: number;
 		other: number;
 		linkCount: number;
+		/** 时段内关联按路径去重后的总篇数（与累加 linkCount 分离） */
+		distinctLinkCount: number;
 	};
 }
 
@@ -270,6 +274,106 @@ function isLinkInBounds(
 }
 
 /**
+ * 按 source path 剔除 frontmatter 技术出链（如 `iotoTemplate`）。
+ * 只复制映射、绝不修改入参对象：`metadataCache.resolvedLinks` 是共享缓存。
+ */
+export function excludeTechnicalOutlinks(
+	resolvedLinks: Readonly<
+		Record<string, Record<string, number> | null | undefined>
+	>,
+	excludedBySource: Readonly<Record<string, readonly string[]>>,
+): Record<string, Record<string, number>> {
+	const result: Record<string, Record<string, number>> = {};
+	for (const [source, targets] of Object.entries(resolvedLinks)) {
+		if (!targets) continue;
+		const excluded = new Set(excludedBySource[source] ?? []);
+		const filtered: Record<string, number> = {};
+		let kept = 0;
+		for (const [dest, count] of Object.entries(targets)) {
+			if (excluded.has(dest)) continue;
+			filtered[dest] = count;
+			kept += 1;
+		}
+		if (kept > 0) result[source] = filtered;
+	}
+	return result;
+}
+
+/** 只取 bounds.field 对应的时间，彻底去掉 mtime/ctime 混用。 */
+export function timeByField(
+	item: { mtime: number; ctime: number },
+	field: TaskTimeField,
+): number {
+	return field === 'created' ? item.ctime : item.mtime;
+}
+
+/** 任务级最近活动：任务自身命中 + 非 other 类时段内命中，兜底 other 与任务自身。 */
+function computeTaskActivityMs(
+	task: PeriodTraceTaskNode,
+	field: TaskTimeField,
+): number {
+	let activity = task.taskInBounds ? timeByField(task, field) : 0;
+	for (const category of PERIOD_TRACE_CATEGORIES) {
+		if (category === 'other') continue;
+		for (const link of task.links[category]) {
+			if (link.inBounds) {
+				activity = Math.max(activity, timeByField(link, field));
+			}
+		}
+	}
+	if (activity > 0) return activity;
+	for (const link of task.links.other) {
+		if (link.inBounds) {
+			activity = Math.max(activity, timeByField(link, field));
+		}
+	}
+	return activity;
+}
+
+/** 项目级最近活动：先按主口径取所有任务最大值，再依次按 other 关联、保留任务自身兜底。 */
+function computeProjectActivityMs(
+	tasks: readonly PeriodTraceTaskNode[],
+	field: TaskTimeField,
+): number {
+	let activity = 0;
+	for (const task of tasks) {
+		activity = Math.max(activity, computeTaskActivityMs(task, field));
+	}
+	if (activity > 0) return activity;
+	for (const task of tasks) {
+		activity = Math.max(activity, timeByField(task, field));
+	}
+	return activity;
+}
+
+/** 按最近活动时间降序 → 任务自身是否命中降序 → 路径升序。 */
+export function compareByActivityDesc(
+	left: Pick<PeriodTraceTaskNode, 'lastActivityMs' | 'taskInBounds' | 'path'>,
+	right: Pick<PeriodTraceTaskNode, 'lastActivityMs' | 'taskInBounds' | 'path'>,
+): number {
+	return (
+		right.lastActivityMs - left.lastActivityMs ||
+		Number(right.taskInBounds) - Number(left.taskInBounds) ||
+		comparePaths(left.path, right.path)
+	);
+}
+
+/** 跨任务按路径收集时段内关联（四类合计去重）。 */
+export function collectInBoundsLinkPaths(
+	project: Pick<PeriodTraceProjectNode, 'tasks'>,
+): Set<string> {
+	const seen = new Set<string>();
+	for (const task of project.tasks) {
+		for (const category of PERIOD_TRACE_CATEGORIES) {
+			for (const link of task.links[category]) {
+				if (link.inBounds) seen.add(link.path);
+			}
+		}
+	}
+	return seen;
+}
+
+/**
  * 正向出链分成四类：「其他」排除 `tasksRootPath` 内条目（含 UpTask / 关联任务）；
  * 同一路径只归入一个分类，四路各自按路径排序。
  */
@@ -380,7 +484,9 @@ export function buildPeriodTraceSnapshot(
 			links,
 			inBoundsCount,
 			outOfBoundsCount,
+			lastActivityMs: 0,
 		};
+		node.lastActivityMs = computeTaskActivityMs(node, input.bounds.field);
 		const list = tasksByProject.get(task.projectName) ?? [];
 		list.push(node);
 		tasksByProject.set(task.projectName, list);
@@ -388,25 +494,12 @@ export function buildPeriodTraceSnapshot(
 
 	const projects: PeriodTraceProjectNode[] = [];
 	for (const [name, tasks] of tasksByProject) {
-		tasks.sort(compareByTimeDesc);
+		tasks.sort(compareByActivityDesc);
 		let inBoundsTaskCount = 0;
 		let inBoundsLinkCount = 0;
-		let lastActivityMs = 0;
 		for (const task of tasks) {
 			if (task.taskInBounds) inBoundsTaskCount += 1;
 			inBoundsLinkCount += task.inBoundsCount;
-			lastActivityMs = Math.max(lastActivityMs, task.mtime, task.ctime);
-			for (const category of PERIOD_TRACE_CATEGORIES) {
-				for (const link of task.links[category]) {
-					if (link.inBounds) {
-						lastActivityMs = Math.max(
-							lastActivityMs,
-							link.mtime,
-							link.ctime,
-						);
-					}
-				}
-			}
 		}
 		projects.push({
 			name,
@@ -414,7 +507,7 @@ export function buildPeriodTraceSnapshot(
 			totalTaskCount: totalTasksByProject.get(name) ?? tasks.length,
 			inBoundsTaskCount,
 			inBoundsLinkCount,
-			lastActivityMs,
+			lastActivityMs: computeProjectActivityMs(tasks, input.bounds.field),
 		});
 	}
 
@@ -427,9 +520,12 @@ export function buildPeriodTraceSnapshot(
 		outcome: 0,
 		other: 0,
 		linkCount: 0,
+		distinctLinkCount: 0,
 	};
+	const distinctLinks = new Set<string>();
 	for (const project of sorted) {
 		summary.taskCount += project.tasks.length;
+		for (const path of collectInBoundsLinkPaths(project)) distinctLinks.add(path);
 		for (const task of project.tasks) {
 			for (const category of PERIOD_TRACE_CATEGORIES) {
 				for (const link of task.links[category]) {
@@ -440,6 +536,7 @@ export function buildPeriodTraceSnapshot(
 			}
 		}
 	}
+	summary.distinctLinkCount = distinctLinks.size;
 
 	return {
 		bounds: input.bounds,
