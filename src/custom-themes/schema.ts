@@ -121,8 +121,60 @@ export interface ThemeValidationError {
 export interface ThemeValidationResult {
 	ok: boolean;
 	errors: ThemeValidationError[];
+	/** 非阻塞提示（不影响 ok）：例如后 4 档 base 仅部分支持、非玻璃基档的 blur/shadow。 */
+	warnings: ThemeValidationError[];
 	manifest?: CustomThemeManifest;
 }
+
+/**
+ * 后 4 档 base 的私有令牌未被编译器全覆盖（色板/几何只半生效），
+ * 校验时给非阻塞警告（[[Plan-20261229-203621]] S6）。
+ */
+export const PARTIAL_SUPPORT_BASES: ReadonlySet<BuiltinAppearanceStyle> = new Set([
+	'morandi',
+	'sage',
+	'nebula',
+	'deepseek',
+]);
+
+/** 内置 8 档在缺 surface/row 时的对比度核算兜底底色（按色板明暗分别取）。 */
+export const BASE_DEFAULT_SURFACE_ROW: Record<
+	BuiltinAppearanceStyle,
+	{ light: { surface: string; row: string }; dark: { surface: string; row: string } }
+> = {
+	glass: {
+		light: { surface: '#FFFFFF', row: '#FFFFFF' },
+		dark: { surface: '#1E1E1E', row: '#1E1E1E' },
+	},
+	modern: {
+		light: { surface: '#FFFFFF', row: '#FFFFFF' },
+		dark: { surface: '#1E1E1E', row: '#1E1E1E' },
+	},
+	simple: {
+		light: { surface: '#FFFFFF', row: '#FFFFFF' },
+		dark: { surface: '#1E1E1E', row: '#1E1E1E' },
+	},
+	card: {
+		light: { surface: '#FFFFFF', row: '#FFFFFF' },
+		dark: { surface: '#1E1E1E', row: '#1E1E1E' },
+	},
+	morandi: {
+		light: { surface: '#F3F0EA', row: '#F7F4EF' },
+		dark: { surface: '#202023', row: '#252528' },
+	},
+	sage: {
+		light: { surface: '#FDFEFC', row: '#FFFFFF' },
+		dark: { surface: '#1B231E', row: '#1E2822' },
+	},
+	nebula: {
+		light: { surface: '#FFFFFF', row: '#FFFFFF' },
+		dark: { surface: '#121629', row: '#151A30' },
+	},
+	deepseek: {
+		light: { surface: '#FFFFFF', row: '#FFFFFF' },
+		dark: { surface: '#121929', row: '#121929' },
+	},
+};
 
 /** 编译器内置徽章墨色前缀表（让任意 8 档都能当 base）。 */
 export const BADGE_INK_PREFIX_BY_BASE: Record<

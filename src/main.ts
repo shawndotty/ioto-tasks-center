@@ -79,12 +79,12 @@ import {
 	normalizeTaskListCustomSortProperty,
 	normalizeTaskListSortMode,
 	normalizeTaskSearchEntryMode,
-	normalizeTaskViewAppearanceStyle,
+	normalizeTaskViewAppearanceStyleOnLoad,
+	revalidateThemeSelection as resolveThemeSelectionRevalidation,
 	normalizeTasksCenterAppearanceMode,
 } from './settings';
 import { CustomThemeLoader } from './custom-themes/loader';
 import {
-	customStyleId,
 	DEFAULT_CUSTOM_THEMES_FOLDER,
 	type CustomThemeManifest,
 } from './custom-themes/schema';
@@ -270,8 +270,8 @@ export default class IOTOTasksCenter extends Plugin {
 	private noteBodyCacheDiskSignature: string | null = null;
 	/** 自定义主题扫描 / 注入 / 热更新（[[Plan-20261229-194827]] S4）。 */
 	customThemeLoader: CustomThemeLoader | null = null;
-	/** onload 阶段发现失效 custom:<id> 时攒一条通知，等 UI 就绪再弹。 */
-	private pendingThemeNotice = false;
+	/** 主题表是否已就绪（onLayoutReady 首扫完成后才允许判回落，[[Plan-20261229-203621]] S1）。 */
+	private themesReady = false;
 
 	async onload() {
 		this.customThemeLoader = new CustomThemeLoader(
@@ -280,20 +280,18 @@ export default class IOTOTasksCenter extends Plugin {
 			() => this.settings?.customThemesFolder ?? DEFAULT_CUSTOM_THEMES_FOLDER,
 		);
 		this.customThemeLoader.attach();
-		// 先扫描出合法主题表，再归一化 appearanceStyle（Research §2.1 既有缺口）。
-		await this.customThemeLoader.rescan();
-		await this.loadSettings(customThemeRegistry.list());
+		// 启动期 vault 文件表尚未建立：只加载设置，不做主题归一化/不落盘。
+		await this.loadSettings();
 		this.customThemeLoader.setOnThemesChanged(() =>
 			this.handleCustomThemesChanged(),
 		);
-		if (this.settings.customThemesFolder !== DEFAULT_CUSTOM_THEMES_FOLDER) {
-			await this.customThemeLoader.rescan();
-		}
-		if (this.pendingThemeNotice) {
-			this.pendingThemeNotice = false;
-			new Notice(t('notice.customTheme.invalidFallback'));
-			void this.saveSettings();
-		}
+		// 首扫与主题选择复验推迟到布局就绪；不能在 onload 里 await layoutReady（会与 vault.load 互锁）。
+		this.app.workspace.onLayoutReady(() => {
+			if (this.unloaded) {
+				return;
+			}
+			void this.initialThemeScan();
+		});
 		this.supportsInlineEdit = probeEmbeddedEditorSupport(this.app);
 		this.registerHoverLinkSource(IOTO_TASKS_CENTER_TASK_HOVER_SOURCE_ID, {
 			display: 'IOTO Tasks Center',
@@ -1434,15 +1432,24 @@ export default class IOTOTasksCenter extends Plugin {
 			id: 'itc-reload-custom-themes',
 			name: t('command.reloadCustomThemes'),
 			callback: async () => {
-				await this.customThemeLoader?.rescan();
-				new Notice(t('notice.customTheme.reloaded'));
+				const loader = this.customThemeLoader;
+				if (!loader) return;
+				try {
+					await loader.rescan();
+					new Notice(t('notice.customTheme.reloaded'));
+				} catch (error) {
+					new Notice(t('notice.customTheme.rescanFailed', [String(error)]));
+				}
 			},
 		});
 		this.addCommand({
 			id: 'itc-copy-theme-agent-spec',
 			name: t('command.copyThemeAgentSpec'),
 			callback: async () => {
-				const spec = this.customThemeLoader?.getAgentSpec() ?? '';
+				const loader = this.customThemeLoader;
+				const spec = loader
+					? loader.getAgentSpec({ folderPath: loader.getFolderPath() })
+					: '';
 				try {
 					await navigator.clipboard.writeText(spec);
 					new Notice(t('notice.customTheme.specCopied'));
@@ -1456,15 +1463,44 @@ export default class IOTOTasksCenter extends Plugin {
 		this.register(installItemControlBridge(this.app));
 	}
 
+	/** onLayoutReady 后首扫主题表并就绪，再复验当前选择（失效才回落并落盘）。 */
+	private async initialThemeScan(): Promise<void> {
+		if (this.unloaded || !this.customThemeLoader) return;
+		await this.customThemeLoader.rescan();
+		if (this.unloaded) return;
+		this.themesReady = true;
+		this.customThemeLoader.setReady(true);
+		this.revalidateThemeSelection(customThemeRegistry.list(), {
+			persistFallback: true,
+		});
+		this.applySettingsToOpenViews();
+	}
+
+	/** 主题表就绪后复验当前选择；失效 `custom:<id>` 回落 `glass` + Notice + 可选落盘。 */
+	private revalidateThemeSelection(
+		themes: readonly CustomThemeManifest[],
+		options: { persistFallback: boolean },
+	): void {
+		if (!this.settings) return;
+		const result = resolveThemeSelectionRevalidation(
+			this.settings.appearanceStyle,
+			themes,
+		);
+		const changed = result.appearanceStyle !== this.settings.appearanceStyle;
+		this.settings.appearanceStyle = result.appearanceStyle;
+		if (!result.fellBack) return;
+		if (changed) {
+			new Notice(t('notice.customTheme.invalidFallback'));
+			if (options.persistFallback) void this.saveSettings();
+		}
+	}
+
 	/** 主题文件增删改后：校验当前选中档，失效则回落 `glass` 并同步摘类。 */
 	private handleCustomThemesChanged(): void {
-		if (!this.settings) return;
-		const id = customStyleId(this.settings.appearanceStyle);
-		if (id !== null && !customThemeRegistry.has(id)) {
-			this.settings.appearanceStyle = 'glass';
-			new Notice(t('notice.customTheme.invalidFallback'));
-			void this.saveSettings();
-		}
+		if (!this.settings || !this.themesReady) return;
+		this.revalidateThemeSelection(customThemeRegistry.list(), {
+			persistFallback: true,
+		});
 		this.applySettingsToOpenViews();
 	}
 
@@ -1492,7 +1528,7 @@ export default class IOTOTasksCenter extends Plugin {
 			.forEach((el) => el.removeClass('is-frame-buttons-hidden'));
 	}
 
-	async loadSettings(themes: readonly CustomThemeManifest[] = []) {
+	async loadSettings() {
 		const loadedData = (await this.loadData()) as
 			| (Partial<IOTOTasksCenterSettings> & {
 					taskTemplatePath?: string;
@@ -1576,17 +1612,11 @@ export default class IOTOTasksCenter extends Plugin {
 		this.settings.customThemesFolder = normalizeCustomThemesFolder(
 			this.settings.customThemesFolder,
 		);
-		const rawAppearanceStyle = this.settings.appearanceStyle;
-		this.settings.appearanceStyle = normalizeTaskViewAppearanceStyle(
-			rawAppearanceStyle,
-			themes,
-		);
-		if (
-			customStyleId(rawAppearanceStyle) !== null &&
-			this.settings.appearanceStyle !== rawAppearanceStyle
-		) {
-			this.pendingThemeNotice = true;
-		}
+		// 启动期不碰主题字段：custom:<id> 原样保留，等 onLayoutReady 首扫后再复验。
+		this.settings.appearanceStyle =
+			normalizeTaskViewAppearanceStyleOnLoad(
+				this.settings.appearanceStyle,
+			);
 		this.settings.tasksCenterAppearanceMode =
 			normalizeTasksCenterAppearanceMode(
 				loadedData?.tasksCenterAppearanceMode,

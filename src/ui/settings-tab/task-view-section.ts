@@ -1,5 +1,8 @@
-import { Notice, Setting } from 'obsidian';
-import { customStyleId, type CustomThemeManifest } from '../../custom-themes/schema';
+import { Notice, Platform, Setting } from 'obsidian';
+import {
+	customStyleId,
+	type ThemeValidationError,
+} from '../../custom-themes/schema';
 import { DEFAULT_EXPORT_SCALE } from '../../export';
 import { t } from '../../lang/helpter';
 import { DEFAULT_SETTINGS, DEFAULT_EXPORT_IMAGE_FIXED_WIDTH } from '../../settings-types';
@@ -15,6 +18,7 @@ import {
 	type AppearanceStyleEntry,
 } from '../../settings-options';
 import type IOTOTasksCenter from '../../main';
+import { openThemesFolder } from './themes-folder-open';
 
 /**
  * 「任务视图」标签页：视图行为（5）/ 外观（1 + 自定义主题管理）/ 导出图片（5）。
@@ -24,10 +28,9 @@ import type IOTOTasksCenter from '../../main';
 export function renderTaskViewSection(
 	containerEl: HTMLElement,
 	plugin: IOTOTasksCenter,
-	refresh?: () => void,
 ): void {
 	renderViewBehaviorSection(containerEl, plugin);
-	renderAppearanceSection(containerEl, plugin, refresh);
+	renderAppearanceSection(containerEl, plugin);
 	renderExportImageSection(containerEl, plugin);
 }
 
@@ -121,11 +124,27 @@ function renderViewBehaviorSection(
 function renderAppearanceSection(
 	containerEl: HTMLElement,
 	plugin: IOTOTasksCenter,
-	refresh?: () => void,
 ): void {
 	new Setting(containerEl)
 		.setName(t('settings.heading.appearance'))
 		.setHeading();
+
+	const hooks: AppearanceSectionHooks = {};
+	let appearanceDropdown: {
+		setValue(value: string): unknown;
+	} | null = null;
+	let appearanceSelectEl: HTMLSelectElement | null = null;
+	const refreshDropdown = (): void => {
+		if (!appearanceSelectEl || !appearanceDropdown) return;
+		const latestThemes = plugin.customThemeLoader?.getThemes() ?? [];
+		appearanceSelectEl.empty();
+		addAppearanceDropdownOptions(
+			appearanceSelectEl,
+			getAppearanceStyleEntries(latestThemes),
+		);
+		appearanceDropdown.setValue(plugin.settings.appearanceStyle);
+	};
+	hooks.refreshDropdown = refreshDropdown;
 
 	const themes = plugin.customThemeLoader?.getThemes() ?? [];
 	const entries = getAppearanceStyleEntries(themes);
@@ -134,15 +153,19 @@ function renderAppearanceSection(
 		.setName(t('settings.appearanceStyle.name'))
 		.setDesc(t('settings.appearanceStyle.desc'))
 		.addDropdown((dropdown) => {
+			appearanceDropdown = dropdown;
+			appearanceSelectEl = dropdown.selectEl;
 			addAppearanceDropdownOptions(dropdown.selectEl, entries);
 			dropdown
 				.setValue(plugin.settings.appearanceStyle)
 				.onChange(async (value) => {
-					if (!isAppearanceStyleId(value, themes)) {
+					const latestThemes = plugin.customThemeLoader?.getThemes() ?? [];
+					if (!isAppearanceStyleId(value, latestThemes)) {
 						return;
 					}
 
 					await plugin.updateAppearanceStyle(value);
+					hooks.onAppearanceStyleChanged?.();
 				});
 		});
 
@@ -166,7 +189,14 @@ function renderAppearanceSection(
 				});
 		});
 
-	renderCustomThemeManagementSection(containerEl, plugin, refresh);
+	renderCustomThemeManagementSection(containerEl, plugin, hooks);
+}
+
+interface AppearanceSectionHooks {
+	/** 外观下拉切换后同步导出行描述。 */
+	onAppearanceStyleChanged?: () => void;
+	/** 主题表变化后刷新外观下拉选项与选中值。 */
+	refreshDropdown?: () => void;
 }
 
 function addAppearanceDropdownOptions(
@@ -195,173 +225,327 @@ function addAppearanceDropdownOptions(
 function renderCustomThemeManagementSection(
 	containerEl: HTMLElement,
 	plugin: IOTOTasksCenter,
-	refresh?: () => void,
+	hooks: AppearanceSectionHooks,
 ): void {
 	const loader = plugin.customThemeLoader;
 	if (!loader) return;
-	const errors = loader.getErrors();
-	const themes: CustomThemeManifest[] = loader.getThemes();
+	const sectionEl = containerEl.createDiv({
+		cls: 'ioto-custom-theme-manager',
+	});
+	let draftJson = '';
+	let lastCreateErrors: ThemeValidationError[] = [];
 
-	new Setting(containerEl)
-		.setName(t('settings.customTheme.section'))
-		.setHeading();
-
-	new Setting(containerEl)
-		.setName(t('settings.customTheme.status'))
-		.setDesc(
-			t('settings.customTheme.statusValue', [
-				String(themes.length),
-				String(errors.length),
-			]),
-		)
-		.addButton((button) =>
-			button
-				.setButtonText(t('settings.customTheme.rescan'))
-				.onClick(async () => {
-					await loader.rescan();
-					refresh?.();
-				}),
+	const updateExportDesc = (descSetting: Setting | null): void => {
+		if (!descSetting) return;
+		const liveId = customStyleId(plugin.settings.appearanceStyle);
+		descSetting.setDesc(
+			liveId
+				? `${liveId}.json`
+				: t('settings.customTheme.exportNone'),
 		);
+	};
 
-	new Setting(containerEl)
-		.setName(t('settings.customTheme.folderPath'))
-		.setDesc(`${loader.getFolderPath()} — ${t('settings.customTheme.folderOpened')}`)
-		.addButton((button) =>
-			button
-				.setButtonText(t('settings.customTheme.openFolder'))
-				.onClick(async () => {
-					const folderPath = await loader.ensureFolder();
-					try {
-						const appWithCommands = plugin.app as unknown as {
-							commands?: { executeCommand: (id: string) => Promise<unknown> };
-						};
-						await appWithCommands.commands?.executeCommand('file-explorer:open');
-						plugin.app.workspace.trigger('file-explorer:reveal-file', folderPath);
-					} catch {
-						// 降级：上方描述已展示文件夹路径，可手动在文件列表打开。
-					}
-					refresh?.();
-				}),
-		);
+	const render = (): void => {
+		sectionEl.empty();
+		const errors = loader.getErrors();
+		const warnings = loader.getWarnings();
+		const themes = loader.getThemes();
 
-	if (errors.length > 0) {
-		new Setting(containerEl)
-			.setName(t('settings.customTheme.errors'))
+		new Setting(sectionEl)
+			.setName(t('settings.customTheme.section'))
 			.setHeading();
-		const list = containerEl.createDiv({ cls: 'ioto-custom-theme-errors' });
-		for (const item of errors) {
-			const block = list.createDiv();
-			block.createEl('strong', { text: item.file });
-			for (const error of item.errors) {
-				block.createDiv({ text: `${error.field}: ${error.message}` });
+
+		new Setting(sectionEl)
+			.setName(t('settings.customTheme.status'))
+			.setDesc(
+				t('settings.customTheme.statusValue', [
+					String(themes.length),
+					String(errors.length),
+				]),
+			)
+			.addButton((button) =>
+				button
+					.setButtonText(t('settings.customTheme.rescan'))
+					.onClick(async () => {
+						lastCreateErrors = [];
+						try {
+							await loader.rescan();
+							new Notice(
+								t('notice.customTheme.rescanDone', [
+									String(loader.getThemes().length),
+									String(loader.getErrors().length),
+								]),
+							);
+						} catch (error) {
+							new Notice(
+								t('notice.customTheme.rescanFailed', [
+									String(error),
+								]),
+							);
+						} finally {
+							render();
+						}
+					}),
+			);
+
+		new Setting(sectionEl)
+			.setName(t('settings.customTheme.folderPath'))
+			.setDesc(
+				`${loader.getFolderPath()} — ${t('settings.customTheme.folderOpened')} ${t('settings.customTheme.folderBoundary')}`,
+			)
+			.addButton((button) =>
+				button
+					.setButtonText(t('settings.customTheme.openFolder'))
+					.onClick(async () => {
+						let folderPath = loader.getFolderPath();
+						try {
+							folderPath = await loader.ensureFolder();
+							const opened = await openThemesFolder(
+								plugin.app,
+								folderPath,
+							);
+							if (opened) return;
+							new Notice(
+								Platform.isMobile
+									? t(
+											'notice.customTheme.folderPathOnly',
+											[folderPath],
+										)
+									: t(
+											'notice.customTheme.folderOpenFailed',
+											[folderPath],
+										),
+							);
+						} catch {
+							new Notice(
+								t('notice.customTheme.folderOpenFailed', [
+									folderPath,
+								]),
+							);
+						}
+					}),
+			);
+
+		new Setting(sectionEl)
+			.setName(t('settings.customTheme.supportNote'))
+			.setDesc(t('settings.customTheme.supportNoteDesc'));
+
+		if (errors.length > 0) {
+			new Setting(sectionEl)
+				.setName(t('settings.customTheme.errors'))
+				.setHeading();
+			const list = sectionEl.createDiv({
+				cls: 'ioto-custom-theme-errors',
+			});
+			for (const item of errors) {
+				const block = list.createDiv();
+				block.createEl('strong', { text: item.file });
+				for (const error of item.errors) {
+					block.createDiv({
+						text: `${error.field}: ${error.message}`,
+					});
+				}
 			}
 		}
-	}
 
-	let draftJson = '';
-	new Setting(containerEl)
-		.setName(t('settings.customTheme.pasteName'))
-		.setDesc(t('settings.customTheme.pasteDesc'))
-		.addTextArea((area) =>
-			area
-				.setPlaceholder('{ "schemaVersion": 1, ... }')
-				.onChange((value) => {
-					draftJson = value;
-				}),
-		)
-		.addButton((button) =>
-			button
-				.setButtonText(t('settings.customTheme.create'))
-				.onClick(async () => {
-					const result = await loader.createTheme(draftJson);
-					if (!result.ok) {
-						const first = result.errors[0];
+		if (warnings.length > 0) {
+			new Setting(sectionEl)
+				.setName(t('settings.customTheme.warnings'))
+				.setHeading();
+			const list = sectionEl.createDiv({
+				cls: 'ioto-custom-theme-warnings',
+			});
+			for (const item of warnings) {
+				const block = list.createDiv();
+				block.createEl('strong', { text: item.file });
+				for (const warning of item.warnings) {
+					block.createDiv({
+						text: `${warning.field}: ${warning.message}`,
+					});
+				}
+			}
+		}
+
+		const submitDraft = async (selectAfter: boolean): Promise<void> => {
+			let result;
+			try {
+				result = await loader.createTheme(draftJson);
+			} catch (error) {
+				const message = String(error);
+				lastCreateErrors = [{ field: '$', message }];
+				new Notice(
+					t('settings.customTheme.createFailed', [message]),
+				);
+				render();
+				return;
+			}
+			if (!result.ok) {
+				const first = result.errors[0];
+				lastCreateErrors = result.errors;
+				new Notice(
+					t('settings.customTheme.createFailed', [
+						first
+							? `${first.field}: ${first.message}`
+							: 'unknown',
+					]),
+				);
+				render();
+				return;
+			}
+			lastCreateErrors = [];
+			draftJson = '';
+			new Notice(
+				t('settings.customTheme.created', [result.id ?? '']),
+			);
+			if (selectAfter && result.id) {
+				await plugin.updateAppearanceStyle(`custom:${result.id}`);
+			}
+			render();
+		};
+
+		new Setting(sectionEl)
+			.setName(t('settings.customTheme.pasteName'))
+			.setDesc(t('settings.customTheme.pasteDesc'))
+			.addTextArea((area) =>
+				area
+					.setPlaceholder('{ "schemaVersion": 1, ... }')
+					.setValue(draftJson)
+					.onChange((value) => {
+						draftJson = value;
+					}),
+			)
+			.addButton((button) =>
+				button
+					.setButtonText(t('settings.customTheme.create'))
+					.onClick(() => submitDraft(false)),
+			)
+			.addButton((button) =>
+				button
+					.setButtonText(
+						t('settings.customTheme.createAndSelect'),
+					)
+					.onClick(() => submitDraft(true)),
+			);
+
+		new Setting(sectionEl)
+			.setName(t('settings.customTheme.copyAgentSpec'))
+			.setDesc(t('settings.customTheme.copyAgentSpecDesc'))
+			.addButton((button) =>
+				button
+					.setButtonText(t('settings.customTheme.copyAgentSpec'))
+					.onClick(async () => {
+						try {
+							await navigator.clipboard.writeText(
+								loader.getAgentSpec({
+									folderPath: loader.getFolderPath(),
+								}),
+							);
+							new Notice(
+								t('notice.customTheme.specCopied'),
+							);
+						} catch {
+							new Notice(
+								t('notice.customTheme.specCopyFailed'),
+							);
+						}
+					}),
+			);
+
+		const initialId = customStyleId(plugin.settings.appearanceStyle);
+		const exportSetting = new Setting(sectionEl)
+			.setName(t('settings.customTheme.exportJson'))
+			.setDesc(
+				initialId
+					? `${initialId}.json`
+					: t('settings.customTheme.exportNone'),
+			)
+			.addButton((button) =>
+				button
+					.setButtonText(t('settings.customTheme.exportJson'))
+					.onClick(async () => {
+						const currentId = customStyleId(
+							plugin.settings.appearanceStyle,
+						);
+						if (!currentId) {
+							new Notice(
+								t('settings.customTheme.exportNone'),
+							);
+							return;
+						}
+						const raw = await loader.exportTheme(currentId);
+						if (!raw) {
+							new Notice(
+								t('settings.customTheme.exportNone'),
+							);
+							return;
+						}
+						try {
+							await navigator.clipboard.writeText(raw);
+							new Notice(
+								t('settings.customTheme.exported'),
+							);
+						} catch {
+							new Notice(
+								t('settings.customTheme.exportFailed'),
+							);
+						}
+					}),
+			);
+		hooks.onAppearanceStyleChanged = () => {
+			updateExportDesc(exportSetting);
+		};
+
+		new Setting(sectionEl)
+			.setName(t('settings.customTheme.selfCheck'))
+			.setDesc(t('settings.customTheme.selfCheckStatic'))
+			.addButton((button) =>
+				button
+					.setButtonText(t('settings.customTheme.selfCheck'))
+					.onClick(() => {
+						const currentId = customStyleId(
+							plugin.settings.appearanceStyle,
+						);
+						const result = loader.selfCheck(currentId);
+						const failed = result.items.filter(
+							(item) => !item.ok,
+						);
+						if (failed.length === 0) {
+							new Notice(
+								t('settings.customTheme.selfCheckPassed', [
+									String(result.items.length),
+								]),
+							);
+							return;
+						}
 						new Notice(
-							t('settings.customTheme.createFailed', [
-								first ? `${first.field}: ${first.message}` : 'unknown',
+							t('settings.customTheme.selfCheckFailed', [
+								failed
+									.map(
+										(item) =>
+											`${t(`settings.customTheme.check.${item.name}`)}${item.detail ? `: ${item.detail}` : ''}`,
+									)
+									.join('; '),
 							]),
 						);
-						return;
-					}
-					new Notice(t('settings.customTheme.created', [result.id ?? '']));
-					refresh?.();
-				}),
-		);
+					}),
+			);
 
-	new Setting(containerEl)
-		.setName(t('settings.customTheme.copyAgentSpec'))
-		.setDesc(t('settings.customTheme.copyAgentSpecDesc'))
-		.addButton((button) =>
-			button
-				.setButtonText(t('settings.customTheme.copyAgentSpec'))
-				.onClick(async () => {
-					try {
-						await navigator.clipboard.writeText(loader.getAgentSpec());
-						new Notice(t('notice.customTheme.specCopied'));
-					} catch {
-						new Notice(t('notice.customTheme.specCopyFailed'));
-					}
-				}),
-		);
+		if (lastCreateErrors.length > 0) {
+			const box = sectionEl.createDiv({
+				cls: 'ioto-custom-theme-create-errors',
+			});
+			for (const error of lastCreateErrors) {
+				box.createDiv({
+					text: `${error.field}: ${error.message}`,
+				});
+			}
+		}
 
-	const currentId = customStyleId(plugin.settings.appearanceStyle);
-	new Setting(containerEl)
-		.setName(t('settings.customTheme.exportJson'))
-		.setDesc(
-			currentId
-				? `${currentId}.json`
-				: t('settings.customTheme.exportNone'),
-		)
-		.addButton((button) =>
-			button
-				.setButtonText(t('settings.customTheme.exportJson'))
-				.onClick(async () => {
-					if (!currentId) {
-						new Notice(t('settings.customTheme.exportNone'));
-						return;
-					}
-					const raw = await loader.exportTheme(currentId);
-					if (!raw) {
-						new Notice(t('settings.customTheme.exportNone'));
-						return;
-					}
-					try {
-						await navigator.clipboard.writeText(raw);
-						new Notice(t('settings.customTheme.exported'));
-					} catch {
-						new Notice(t('settings.customTheme.exportFailed'));
-					}
-				}),
-		);
+		hooks.refreshDropdown?.();
+	};
 
-	new Setting(containerEl)
-		.setName(t('settings.customTheme.selfCheck'))
-		.addButton((button) =>
-			button
-				.setButtonText(t('settings.customTheme.selfCheck'))
-				.onClick(() => {
-					const result = loader.selfCheck(currentId);
-					const failed = result.items.filter((item) => !item.ok);
-					if (failed.length === 0) {
-						new Notice(
-							t('settings.customTheme.selfCheckPassed', [
-								String(result.items.length),
-							]),
-						);
-						return;
-					}
-					new Notice(
-						t('settings.customTheme.selfCheckFailed', [
-							failed
-								.map(
-									(item) =>
-										`${t(`settings.customTheme.check.${item.name}`)}${item.detail ? `: ${item.detail}` : ''}`,
-								)
-								.join('; '),
-						]),
-					);
-				}),
-		);
+	loader.setSettingsUiListener(render);
+	render();
 }
 
 function renderExportImageSection(

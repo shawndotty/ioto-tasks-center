@@ -1717,10 +1717,20 @@ const en = {
 	'settings.customTheme.selfCheckPassed': 'Self-check passed ({0} items)',
 	'settings.customTheme.selfCheckFailed': 'Self-check failed: {0}',
 	'settings.customTheme.check.noTheme': 'No valid custom theme selected',
-	'settings.customTheme.check.canvasOpaque': 'Opaque canvas',
-	'settings.customTheme.check.checkboxRule': 'Checkbox rule',
-	'settings.customTheme.check.canvasBackground': 'Canvas background recapture',
+	'settings.customTheme.check.canvasOpaque': 'Opaque canvas (static)',
+	'settings.customTheme.check.checkboxRule': 'Checkbox rule injected in <style>',
+	'settings.customTheme.check.canvasBackground': 'Canvas background rule injected in <style>',
 	'settings.customTheme.customGroup': 'Custom themes',
+	'notice.customTheme.folderPathOnly': 'Themes folder: {0} (open it manually in the file explorer)',
+	'notice.customTheme.folderOpenFailed': 'Could not open the themes folder automatically; open it manually in the file explorer: {0}',
+	'notice.customTheme.rescanDone': 'Custom themes rescanned: {0} available / {1} errors',
+	'notice.customTheme.rescanFailed': 'Failed to rescan custom themes: {0}',
+	'settings.customTheme.createAndSelect': 'Create and select',
+	'settings.customTheme.folderBoundary': 'Custom themes only apply to the main window; popout windows are not injected.',
+	'settings.customTheme.supportNote': 'Support notes',
+	'settings.customTheme.supportNoteDesc': 'Fully supported base: simple / modern / card. Partially supported: glass (effects.blur / effects.shadow / effects.aurora only take effect on glass), morandi / sage / nebula / deepseek (inherit component styles only, palette coverage incomplete; not recommended for new themes). row / rowHover may not change task row backgrounds under simple / modern. mode light / dark forces that palette on both light and dark UI.',
+	'settings.customTheme.warnings': 'Validation warnings',
+	'settings.customTheme.selfCheckStatic': 'Self-check is a static declaration check: verifies opaque canvas (both palettes when mode=auto) and rules present in the injected <style>; computed-style evidence is appended when a Task View is open.',
 } as const;
 
 export default en;

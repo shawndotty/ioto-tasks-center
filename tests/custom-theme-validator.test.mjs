@@ -160,3 +160,54 @@ test('getThemeDisplayName 按语言回落', () => {
 	assert.equal(getThemeDisplayName(name, 'en', 'oat-paper'), 'Oat Paper');
 	assert.equal(getThemeDisplayName('Plain', 'zh-cn', 'oat-paper'), 'Plain');
 });
+
+// S6：对比度兜底按 base 色板 + 后 4 档 warning（不影响 ok）
+test('S6 对比度兜底：缺失 surface/row 时按 base 的明暗默认底色核算（deepseek 暗底）', () => {
+	const pass = validateThemeManifest(
+		{
+			schemaVersion: 1,
+			id: 'ds-dark',
+			name: 'DS Dark',
+			base: 'deepseek',
+			mode: 'dark',
+			palette: { dark: { canvas: '#0A0F1A', text: '#E8ECF4' } },
+		},
+		'ds-dark',
+	);
+	assert.equal(pass.ok, true, JSON.stringify(pass.errors));
+	assert.ok(pass.warnings.some((w) => w.field === 'base'));
+
+	const fail = validateThemeManifest(
+		{
+			schemaVersion: 1,
+			id: 'ds-dark',
+			name: 'DS Dark',
+			base: 'deepseek',
+			mode: 'dark',
+			palette: { dark: { canvas: '#0A0F1A', text: '#22304A' } },
+		},
+		'ds-dark',
+	);
+	assert.equal(fail.ok, false);
+	assert.ok(fields(fail).includes('palette.dark.text'));
+});
+
+test('S6 后 4 档 base 产生警告但 ok 不变；非玻璃基档的 blur/shadow 产生警告', () => {
+	for (const base of ['morandi', 'sage', 'nebula', 'deepseek']) {
+		const result = validateThemeManifest(validManifest({ base }), 'oat-paper');
+		assert.equal(result.ok, true, `${base}: ${JSON.stringify(result.errors)}`);
+		assert.ok(result.warnings.some((w) => w.field === 'base' && w.message.includes(base)));
+	}
+	const withBlur = validateThemeManifest(
+		validManifest({ effects: { blur: '12px', shadow: '0 2px 4px rgba(0,0,0,.2)' } }),
+		'oat-paper',
+	);
+	assert.equal(withBlur.ok, true);
+	assert.ok(withBlur.warnings.some((w) => w.field === 'effects.blur'));
+	assert.ok(withBlur.warnings.some((w) => w.field === 'effects.shadow'));
+	const glassBlur = validateThemeManifest(
+		validManifest({ base: 'glass', effects: { blur: '12px', shadow: '0 2px 4px rgba(0,0,0,.2)' } }),
+		'oat-paper',
+	);
+	assert.equal(glassBlur.warnings.some((w) => w.field === 'effects.blur'), false);
+});

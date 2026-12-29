@@ -179,3 +179,26 @@ test('normalizeTaskViewAppearanceStyle：已注册自定义档接纳，失效档
 	assert.equal(normalizeWithThemes('sage', themes), 'sage');
 	assert.equal(normalizeWithThemes(undefined, themes), 'glass');
 });
+
+// S1：启动期加载不归一化 custom:<id>；就绪后复验才允许回落
+const {
+	normalizeTaskViewAppearanceStyleOnLoad: normalizeOnLoad,
+	revalidateThemeSelection: revalidateSelection,
+} = await cachedJiti.import('../src/settings-normalizers.ts');
+
+test('normalizeTaskViewAppearanceStyleOnLoad：custom 原样保留，非法非 custom 回落 glass', () => {
+	assert.equal(normalizeOnLoad('custom:oat-paper'), 'custom:oat-paper');
+	assert.equal(normalizeOnLoad('glass'), 'glass');
+	assert.equal(normalizeOnLoad('unknown-style'), 'glass');
+	assert.equal(normalizeOnLoad(undefined), 'glass');
+});
+
+test('revalidateThemeSelection：合法保留、失效 custom 标记 fellBack', () => {
+	const themes = [{ id: 'oat-paper', base: 'simple', name: 'Oat' }];
+	const kept = revalidateSelection('custom:oat-paper', themes);
+	assert.deepEqual(kept, { appearanceStyle: 'custom:oat-paper', fellBack: false });
+	const reverted = revalidateSelection('custom:missing', themes);
+	assert.deepEqual(reverted, { appearanceStyle: 'glass', fellBack: true });
+	const builtin = revalidateSelection('sage', []);
+	assert.deepEqual(builtin, { appearanceStyle: 'sage', fellBack: false });
+});

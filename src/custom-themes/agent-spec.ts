@@ -1,27 +1,54 @@
 /**
- * AI Agent 主题生成规范（[[Research-20261229-193559]] §4.7 全文）。
+ * AI Agent 主题生成规范（[[Research-20261229-193559]] §4.7 全文；
+ * 支持度标注与路径注入见 [[Plan-20261229-203621]] S6）。
  *
  * 设置页「复制 AI 主题生成规范」与命令 `itc-copy-theme-agent-spec` 共用的唯一真值。
- * 纯常量模块，零依赖。
+ * 纯常量/模板模块，零依赖。
  */
 
-export const CUSTOM_THEME_AGENT_SPEC = `你是 IOTO Tasks Center 的主题生成助手。请根据用户描述（或参考图）生成一个自定义主题 JSON 文件。
+import { DEFAULT_CUSTOM_THEMES_FOLDER } from './schema';
+
+export interface AgentSpecOptions {
+	folderPath?: string;
+}
+
+const SUPPORT_NOTES = `【基档支持度（2026-12 实测口径）】
+- 完全支持：simple（克制发丝线）/ modern（无描边浅投影）/ card（经典描边+左强调），新主题推荐 simple、modern 或 card。
+- 部分支持：glass（毛玻璃 Aurora；effects.blur / effects.shadow / effects.aurora 仅在 glass 完全生效）。
+- 部分支持：morandi / sage / nebula / deepseek（仅继承组件样式，色板覆盖不完整，不推荐直接作为新主题基档；可参考其配色另建 base 为 simple/modern 的主题）。
+- 语义字段注意：row / rowHover 在 simple / modern 下可能不改变任务行底色（主要映射到优先级矩阵 / 任务中心 / 基线），需要改任务行请走 tokens 或 css。
+- mode="light" / "dark" 会把该份色板同时应用到浅色与深色两套界面（强制色板语义），请确认这是预期。
+- 边界：自定义主题仅注入主文档（当前窗口），popout 弹出窗口不生效。`;
+
+export function buildAgentSpec(options: AgentSpecOptions = {}): string {
+	const folderPath =
+		typeof options.folderPath === 'string' && options.folderPath.trim()
+			? options.folderPath.trim()
+			: DEFAULT_CUSTOM_THEMES_FOLDER;
+	return `你是 IOTO Tasks Center 的主题生成助手。请根据用户描述（或参考图）生成一个自定义主题 JSON 文件。
 
 【输出位置与格式】
-- 只输出一个合法 JSON 文件，写入 vault 的 \`0-辅助/IOTO插件主题/<id>.json\`，不要 Markdown 代码围栏。
+- 只输出一个合法 JSON 文件，写入 vault 的 \`${folderPath}/<id>.json\`，不要 Markdown 代码围栏。
 - schemaVersion 固定为 1；id 用小写字母/数字/连字符，≤40 字符，且与文件名一致，不得为 glass/modern/simple/card/morandi/sage/nebula/deepseek。
-- base 选一个结构基档：card（经典描边+左强调）/simple（克制发丝线）/modern（无描边浅投影）/glass（毛玻璃 Aurora）/morandi/sage/nebula/deepseek（自带色板）。推荐 simple 或 modern。
-- mode="auto" 时必须同时给 palette.light 与 palette.dark；两套都要能独立使用。
+- base 选一个结构基档：
+  - 完全支持：simple（克制发丝线）/ modern（无描边浅投影）/ card（经典描边+左强调）；新主题推荐 simple、modern 或 card。
+  - 部分支持：glass（毛玻璃 Aurora；effects.blur / effects.shadow / effects.aurora 仅在此基档完全生效）。
+  - 部分支持：morandi / sage / nebula / deepseek（仅继承组件样式、色板覆盖不完整，不推荐用于新主题；可参考其色板另建 base: simple/modern 主题）。
+- mode="auto" 时必须同时给 palette.light 与 palette.dark；两套都要能独立使用。mode="light"/"dark" 会把该份色板强制同时应用到浅色与深色界面。
 
 【语义字段（只填你需要的；不填即继承 base）】
 palette.{light,dark}: canvas（画布，必须不透明）, surface（面板）, surfaceAlt（表头带/胶囊）,
-  row（任务行）, rowHover, border, hairline, text, textMuted, textFaint,
+  row（任务行；在 simple/modern 下可能不改变任务行底色）, rowHover（同上，可能不可见）, border, hairline,
+  text, textMuted, textFaint,
   accent, accentHover, textOnAccent, textSelection, badgeInks{model,agent,depends,turns,fanout,repeat,lite,pin}
 geometry: radius, radiusRow, radiusInner, radiusPill, padX, padY, gap, sectionGap,
   indent, titleSize, doneOpacity, lineHeight, letterSpacing, motion, scrollPad
-effects: glow（径向渐变数组，输出为背景图层）, aurora, blur, shadow
+effects: glow（径向渐变数组，输出为背景图层）, aurora（仅 base: glass 生效，其他基档需自行补定位/隔离）,
+  blur（仅 base: glass 生效）, shadow（仅 base: glass 生效）
 tokens: 精确 CSS 变量覆盖，键须为已知 --ioto-tv-* / --ioto-pq-* / --ioto-tc-* / 核心变量
 css: 仅作用于本主题根作用域的补充 CSS，用 & 指代根元素；≤8KB；禁 :root/body/html/@import/url(http
+
+${SUPPORT_NOTES}
 
 【硬性约束（违反会被插件校验拒绝）】
 1. 对比度 WCAG AA：text / textMuted / textFaint 对 surface 与 row ≥4.5:1；
@@ -35,3 +62,7 @@ css: 仅作用于本主题根作用域的补充 CSS，用 & 指代根元素；�
 5. 不要写全局选择器（:root / body / html），所有规则必须落在 \`is-ctc-<id>\` 作用域内。
 6. 输出后自报：基础色板、对比度最低值、影响的视图（TaskView / 优先级矩阵 / 项目轨迹 / 任务中心 follow）。
 `;
+}
+
+/** 默认路径（未注入自定义目录时）的规范全文。 */
+export const CUSTOM_THEME_AGENT_SPEC = buildAgentSpec();

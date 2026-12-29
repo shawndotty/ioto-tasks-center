@@ -7,6 +7,7 @@
 
 import {
 	BADGE_INK_FIELDS,
+	BASE_DEFAULT_SURFACE_ROW,
 	BUILTIN_APPEARANCE_STYLES,
 	CUSTOM_THEME_CSS_MAX_BYTES,
 	CUSTOM_THEME_ID_RE,
@@ -16,6 +17,7 @@ import {
 	GEOMETRY_FIELDS,
 	KNOWN_THEME_VARIABLES,
 	PALETTE_COLOR_FIELDS,
+	PARTIAL_SUPPORT_BASES,
 	type BadgeInkField,
 	type BuiltinAppearanceStyle,
 	type CustomThemeManifest,
@@ -245,6 +247,7 @@ function validateName(
 function validatePaletteEntry(
 	palette: unknown,
 	path: 'palette.light' | 'palette.dark',
+	base: BuiltinAppearanceStyle,
 	errors: ThemeValidationError[],
 ): ThemePalette | undefined {
 	if (!isPlainObject(palette)) {
@@ -296,8 +299,12 @@ function validatePaletteEntry(
 	}
 
 	// WCAG AA 字面色对比度核算（只核算可解析的字面色；color-mix / var 由作者自行保证）。
-	const bgColor = parseColor(asColor(output.surface) ?? '#FFFFFF');
-	const rowColor = parseColor(asColor(output.row) ?? asColor(output.surface) ?? '#FFFFFF');
+	// 缺失 surface/row 时按 base 对应明暗的默认底色兜底（不再硬编码 #FFFFFF）。
+	const defaults = BASE_DEFAULT_SURFACE_ROW[base][path === 'palette.light' ? 'light' : 'dark'];
+	const bgColor = parseColor(asColor(output.surface) ?? defaults.surface);
+	const rowColor = parseColor(
+		asColor(output.row) ?? asColor(output.surface) ?? defaults.row,
+	);
 	const bgPairs: Array<{ key: PaletteColorField; label: string }> = [
 		{ key: 'text', label: '主文字' },
 		{ key: 'textMuted', label: '次文字' },
@@ -508,8 +515,13 @@ export function validateThemeManifest(
 	expectedId?: string,
 ): ThemeValidationResult {
 	const errors: ThemeValidationError[] = [];
+	const warnings: ThemeValidationError[] = [];
 	if (!isPlainObject(raw)) {
-		return { ok: false, errors: [{ field: '$', message: '根节点必须是 JSON 对象' }] };
+		return {
+			ok: false,
+			errors: [{ field: '$', message: '根节点必须是 JSON 对象' }],
+			warnings,
+		};
 	}
 
 	if (raw.schemaVersion !== CUSTOM_THEME_SCHEMA_VERSION) {
@@ -539,6 +551,12 @@ export function validateThemeManifest(
 			errors.push({ field: 'base', message: 'base 必须是 8 档内置主题之一' });
 		} else {
 			base = raw.base as BuiltinAppearanceStyle;
+			if (PARTIAL_SUPPORT_BASES.has(base)) {
+				warnings.push({
+					field: 'base',
+					message: `base="${base}" 仅继承组件样式、色板覆盖不完整（部分支持），推荐改用 simple / modern / card`,
+				});
+			}
 		}
 	}
 
@@ -555,10 +573,10 @@ export function validateThemeManifest(
 			}
 		}
 		if (paletteRaw.light !== undefined) {
-			palette.light = validatePaletteEntry(paletteRaw.light, 'palette.light', errors);
+			palette.light = validatePaletteEntry(paletteRaw.light, 'palette.light', base, errors);
 		}
 		if (paletteRaw.dark !== undefined) {
-			palette.dark = validatePaletteEntry(paletteRaw.dark, 'palette.dark', errors);
+			palette.dark = validatePaletteEntry(paletteRaw.dark, 'palette.dark', base, errors);
 		}
 	}
 
@@ -577,13 +595,33 @@ export function validateThemeManifest(
 
 	const geometry = validateGeometry(raw.geometry, errors);
 	const effects = validateEffects(raw.effects, errors);
+	if (effects && base !== 'glass') {
+		if (typeof effects.blur === 'string') {
+			warnings.push({
+				field: 'effects.blur',
+				message: 'effects.blur 仅 base: glass 生效',
+			});
+		}
+		if (typeof effects.shadow === 'string') {
+			warnings.push({
+				field: 'effects.shadow',
+				message: 'effects.shadow 仅 base: glass 生效',
+			});
+		}
+		if (effects.aurora !== undefined) {
+			warnings.push({
+				field: 'effects.aurora',
+				message: 'effects.aurora 仅 base: glass 生效（其他基档需自行在 css 中补定位/隔离）',
+			});
+		}
+	}
 	const tokens = validateTokens(raw.tokens, errors);
 	const css = validateCss(raw.css, errors);
 	const exportGlassDegraded =
 		raw.exportGlassDegraded === true ? true : undefined;
 
 	if (errors.length > 0) {
-		return { ok: false, errors };
+		return { ok: false, errors, warnings };
 	}
 
 	const manifest: CustomThemeManifest = {
@@ -600,7 +638,7 @@ export function validateThemeManifest(
 	if (css) manifest.css = css;
 	if (exportGlassDegraded) manifest.exportGlassDegraded = exportGlassDegraded;
 
-	return { ok: true, errors: [], manifest };
+	return { ok: true, errors: [], warnings, manifest };
 }
 
 /** 按当前语言取主题显示名（缺则回落 en → id）。 */

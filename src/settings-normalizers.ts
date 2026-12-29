@@ -17,6 +17,7 @@ import {
 } from './settings-types';
 import {
 	DEFAULT_CUSTOM_THEMES_FOLDER,
+	isCustomThemeStyle,
 	type CustomThemeManifest,
 } from './custom-themes/schema';
 import {
@@ -91,11 +92,40 @@ export function normalizeTaskLinkBadgeBackgroundMode(
 		: 'multicolor';
 }
 
+/** `themes` 必填：杜绝空默认把合法 `custom:<id>` 静默归一成 `glass`（[[Plan-20261229-203621]] S1）。 */
 export function normalizeTaskViewAppearanceStyle(
 	value: unknown,
-	themes: readonly CustomThemeManifest[] = [],
+	themes: readonly CustomThemeManifest[],
 ): TaskViewAppearanceStyle {
 	return isAppearanceStyleId(value, themes) ? value : 'glass';
+}
+
+/**
+ * 启动加载阶段的 appearanceStyle 归一化：`custom:<id>` 原样保留（等 onLayoutReady
+ * 首扫后再用 `revalidateThemeSelection` 复验，不能拿空主题表直接判死）；
+ * 其余值按既有规则回落 `glass`。
+ */
+export function normalizeTaskViewAppearanceStyleOnLoad(
+	value: unknown,
+): TaskViewAppearanceStyle {
+	if (isCustomThemeStyle(value)) return value;
+	return normalizeTaskViewAppearanceStyle(value, []);
+}
+
+export interface ThemeSelectionRevalidation {
+	appearanceStyle: TaskViewAppearanceStyle;
+	fellBack: boolean;
+}
+
+/** 主题表就绪后复验当前选择：合法保留；失效 `custom:<id>` 回落 `glass` 并标记 fellBack。 */
+export function revalidateThemeSelection(
+	value: unknown,
+	themes: readonly CustomThemeManifest[],
+): ThemeSelectionRevalidation {
+	const appearanceStyle = normalizeTaskViewAppearanceStyle(value, themes);
+	const fellBack =
+		isCustomThemeStyle(value) && appearanceStyle !== value;
+	return { appearanceStyle, fellBack };
 }
 
 /** 主题文件夹路径：空白回落默认路径。 */

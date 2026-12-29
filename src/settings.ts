@@ -96,6 +96,8 @@ export {
 	normalizeTaskListSortMode,
 	normalizeTaskSearchEntryMode,
 	normalizeTaskViewAppearanceStyle,
+	normalizeTaskViewAppearanceStyleOnLoad,
+	revalidateThemeSelection,
 	normalizeTasksCenterAppearanceMode,
 } from './settings-normalizers';
 
@@ -114,6 +116,9 @@ export class IOTOTasksCenterSettingTab extends PluginSettingTab {
 		// CSS 作用域锚点：标签条样式全部挂在 .ioto-tasks-center-tab-page 之下，
 		// 避免与 ioto-settings 等插件的同名全局类 .settings-tabs 争加载顺序。
 		containerEl.addClass('ioto-tasks-center-tab-page');
+
+		// 设置页关闭后解除加载器的管理区重绘回调（防指向已卸载 DOM）。
+		this.plugin.customThemeLoader?.setSettingsUiListener(null);
 
 		new Setting(containerEl)
 			.setName(t('settings.heading.main'))
@@ -145,8 +150,7 @@ export class IOTOTasksCenterSettingTab extends PluginSettingTab {
 			{
 				titleKey: 'settings.tabs.taskView',
 				render: (contentEl) => {
-					// eslint-disable-next-line @typescript-eslint/no-deprecated
-					renderTaskViewSection(contentEl, this.plugin, () => this.display());
+					renderTaskViewSection(contentEl, this.plugin);
 				},
 			},
 			{
@@ -166,5 +170,10 @@ export class IOTOTasksCenterSettingTab extends PluginSettingTab {
 		for (const config of configs) {
 			tabbedSettings.addTab(t(config.titleKey), config.render);
 		}
+	}
+
+	hide(): void {
+		this.plugin.customThemeLoader?.setSettingsUiListener(null);
+		super.hide();
 	}
 }
