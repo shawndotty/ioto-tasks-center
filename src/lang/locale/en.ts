@@ -1708,7 +1708,7 @@ const en = {
 	'settings.customTheme.folderPath': 'Themes folder (relative to vault root)',
 	'settings.customTheme.folderOpened': 'Open this folder in the file explorer and drop <id>.json files in it.',
 	'settings.customTheme.copyAgentSpec': 'Copy AI theme spec',
-	'settings.customTheme.copyAgentSpecDesc': 'Copy the spec for an AI Agent, then let it write one JSON file.',
+	'settings.customTheme.copyAgentSpecDesc': 'Copy the spec for an AI Agent. The Agent asks questions to collect your description or reference images first, confirms the plan, then writes one JSON theme file.',
 	'settings.customTheme.exportJson': 'Export current theme JSON',
 	'settings.customTheme.exportNone': 'No custom theme selected',
 	'settings.customTheme.exported': 'Theme JSON copied to clipboard',

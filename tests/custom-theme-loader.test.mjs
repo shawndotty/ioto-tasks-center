@@ -2,6 +2,7 @@
  * CustomThemeLoader 单测（[[Plan-20261229-203621]] S5）：
  * mock vault 时序、并发补扫、文件夹事件、<style> 注入/卸载、
  * selfCheck 静态声明、createTheme 异常、getAgentSpec 路径注入、warnings 透传。
+ * Agent 规范交互流程断言（[[Plan-20261229-215640]] S4）。
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -389,6 +390,16 @@ test('S6 getAgentSpec 注入当前目录并含支持度标注与 popout 边界',
 	assert.ok(spec.includes('仅 base: glass 生效'));
 	const defaultSpec = h.loader.getAgentSpec();
 	assert.ok(defaultSpec.includes(`${DEFAULT_CUSTOM_THEMES_FOLDER}/<id>.json`));
+	assert.ok(spec.includes('先交互、再确认、后生成'));
+	assert.ok(spec.includes('【交互流程'));
+	assert.ok(spec.includes('阶段 1 · 收集需求') && spec.includes('阶段 4 · 迭代'));
+	assert.ok(spec.includes('不要直接生成'));
+	assert.ok(spec.includes('在用户确认方案之前') && spec.includes('不要写入任何文件'));
+	assert.ok(spec.includes('AskUserQuestion') && spec.includes('参考图片'));
+	assert.ok(spec.indexOf('【交互流程') < spec.indexOf('【输出位置与格式】'));
+	assert.ok(spec.includes('确认方案后，只产出一个合法 JSON 文件'));
+	assert.ok(!spec.includes('请根据用户描述（或参考图）生成一个自定义主题 JSON 文件'));
+	assert.ok(defaultSpec.includes('阶段 2 · 方案确认'));
 });
 
 test('openThemesFolder 三分支：openWithDefaultApp → showInFolder → 命令+revealInFolder，全失败返回 false', async () => {
