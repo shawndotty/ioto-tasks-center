@@ -13,6 +13,7 @@ import { renderTemplatesSection } from './ui/settings-tab/templates-section';
 
 // 公共 API barrel：保持外部 `from './settings'` 引用不变。
 export type {
+	BuiltinAppearanceStyle,
 	CustomFilterFieldType,
 	CustomFilterMatchMode,
 	CustomFilterOperator,
@@ -41,7 +42,12 @@ export {
 	normalizeEnabledTaskCreationTypes,
 } from './settings-types';
 
+export { customThemeRegistry } from './custom-themes/registry';
+export type { CustomThemeManifest } from './custom-themes/schema';
+export type { CustomThemeLoader } from './custom-themes/loader';
+
 export {
+	getAppearanceStyleEntries,
 	getProjectListGroupModeOptions,
 	getProjectListSortModeOptions,
 	getTaskFileLinkViewOptions,
@@ -55,6 +61,7 @@ export {
 	getTaskViewAppearanceStyleOptions,
 	getTaskViewExportWidthModeOptions,
 	getTasksCenterAppearanceModeOptions,
+	isAppearanceStyleId,
 	isProjectListGroupMode,
 	isProjectListSortMode,
 	isTaskFileLinkViewMode,
@@ -70,6 +77,7 @@ export {
 } from './settings-options';
 
 export {
+	normalizeCustomThemesFolder,
 	normalizeConfiguredInputRootPath,
 	normalizeConfiguredOutcomeRootPath,
 	normalizeConfiguredOutputRootPath,
@@ -137,7 +145,8 @@ export class IOTOTasksCenterSettingTab extends PluginSettingTab {
 			{
 				titleKey: 'settings.tabs.taskView',
 				render: (contentEl) => {
-					renderTaskViewSection(contentEl, this.plugin);
+					// eslint-disable-next-line @typescript-eslint/no-deprecated
+					renderTaskViewSection(contentEl, this.plugin, () => this.display());
 				},
 			},
 			{

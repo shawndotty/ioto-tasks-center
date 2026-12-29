@@ -14,6 +14,10 @@ import {
 } from './tasks-center/task-entry-template';
 import { ENABLED_TASK_CREATION_TYPE_ORDER } from './tasks-center/enabled-task-creation-types';
 import {
+	DEFAULT_CUSTOM_THEMES_FOLDER,
+	type BuiltinAppearanceStyle,
+} from './custom-themes/schema';
+import {
 	DEFAULT_INPUT_ROOT_PATH,
 	DEFAULT_OUTPUT_ROOT_PATH,
 	DEFAULT_OUTCOME_ROOT_PATH,
@@ -72,15 +76,11 @@ export type TaskLinkBadgeBackgroundMode = 'multicolor' | 'monochrome';
  * - `nebula`：星云（夜幕蓝）（自带深靛蓝 / 淡薰衣草靛双色板 + 悬浮面板 + 紫蓝环境光晕 + 反相胶囊，暗色原生 / 浅色派生）
  * - `deepseek`：探索蓝（DeepSeek 主页雾蓝渐变 + 磨砂面板 + 实白卡片 + 药丸控件，附极夜深蓝暗色适配）
  */
+export type { BuiltinAppearanceStyle };
+/** 8 档内置主题，或 `custom:<id>` 指向 `0-辅助/IOTO插件主题/<id>.json`。 */
 export type TaskViewAppearanceStyle =
-	| 'glass'
-	| 'modern'
-	| 'simple'
-	| 'card'
-	| 'morandi'
-	| 'sage'
-	| 'nebula'
-	| 'deepseek';
+	| BuiltinAppearanceStyle
+	| `custom:${string}`;
 
 /**
  * 任务中心外观模式（[[Plan-20261116-183314]] §3.2）：
@@ -216,8 +216,10 @@ export interface IOTOTasksCenterSettings {
 	 * 跨视图路径，本项只管「任务视图内部的链接往哪开」（[[Plan-20261025-103944]] §5 坑 7）。
 	 */
 	taskFileLinkView: TaskFileLinkViewMode;
-	/** IOTOTask 视图外观风格（glass / modern / simple / card / morandi / sage / nebula / deepseek）。 */
+	/** IOTOTask 视图外观风格（8 档内置或 `custom:<id>`）。 */
 	appearanceStyle: TaskViewAppearanceStyle;
+	/** 自定义主题 JSON 所在 vault 文件夹（默认 `0-辅助/IOTO插件主题`）。 */
+	customThemesFolder?: string;
 	/** 任务中心外观模式：`default` 保持现状；`follow` 跟随 `appearanceStyle`。 */
 	tasksCenterAppearanceMode: TasksCenterAppearanceMode;
 	/** Task View「显示最近任务」保留的顶级任务数。 */
@@ -290,6 +292,7 @@ export const DEFAULT_SETTINGS: IOTOTasksCenterSettings = {
 	useIOTOTaskViewAsDefault: true,
 	taskFileLinkView: 'inherit',
 	appearanceStyle: 'glass',
+	customThemesFolder: DEFAULT_CUSTOM_THEMES_FOLDER,
 	tasksCenterAppearanceMode: 'default',
 	recentTaskCount: 3,
 	exportImageWidthMode: 'view',

@@ -1,4 +1,10 @@
-import { t } from './lang/helpter';
+import { getCurrentLang, t } from './lang/helpter';
+import {
+	customStyleId,
+	isBuiltinAppearanceStyle,
+	type CustomThemeManifest,
+} from './custom-themes/schema';
+import { getThemeDisplayName } from './custom-themes/validator';
 import type {
 	ProjectListGroupMode,
 	ProjectListSortMode,
@@ -227,6 +233,43 @@ export function isTaskViewAppearanceStyle(
 		value === 'nebula' ||
 		value === 'deepseek'
 	);
+}
+
+export interface AppearanceStyleEntry {
+	value: TaskViewAppearanceStyle;
+	label: string;
+	builtin: boolean;
+}
+
+/** 内置 8 档 + 已校验通过的自定义主题（顺序即下拉与右键菜单顺序）。 */
+export function getAppearanceStyleEntries(
+	themes: readonly CustomThemeManifest[] = [],
+): AppearanceStyleEntry[] {
+	const builtin = Object.entries(getTaskViewAppearanceStyleOptions()).map(
+		([value, label]) => ({
+			value: value as TaskViewAppearanceStyle,
+			label,
+			builtin: true,
+		}),
+	);
+	const lang = getCurrentLang();
+	const custom = themes.map((manifest) => ({
+		value: `custom:${manifest.id}` as TaskViewAppearanceStyle,
+		label: getThemeDisplayName(manifest.name, lang, manifest.id),
+		builtin: false,
+	}));
+	return [...builtin, ...custom];
+}
+
+/** 动态出现的值守卫：内置 8 档或已注册自定义主题。 */
+export function isAppearanceStyleId(
+	value: unknown,
+	themes: readonly CustomThemeManifest[] = [],
+): value is TaskViewAppearanceStyle {
+	if (typeof value !== 'string') return false;
+	if (isBuiltinAppearanceStyle(value)) return true;
+	const id = customStyleId(value);
+	return id !== null && themes.some((m) => m.id === id);
 }
 
 export function getTasksCenterAppearanceModeOptions(): Record<

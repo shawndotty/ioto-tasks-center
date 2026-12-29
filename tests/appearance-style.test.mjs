@@ -68,3 +68,58 @@ test('互斥不变量：任一时刻至多一个风格类', () => {
 		);
 	}
 });
+
+// 自定义主题落点（[[Plan-20261229-194827]] S5）：使用带缓存的 jiti 实例，
+// 保证被测 applyAppearanceStyleClasses 与 registry 共享同一个单例。
+const cachedJiti = createJiti(import.meta.url, { moduleCache: true });
+const { applyAppearanceStyleClasses: applyWithRegistry } = await cachedJiti.import(
+	'../src/views/appearance-style.ts',
+);
+const { customThemeRegistry } = await cachedJiti.import(
+	'../src/custom-themes/registry.ts',
+);
+
+function createDomTarget() {
+	const classes = new Set();
+	const attrs = new Map();
+	return {
+		classes,
+		attrs,
+		toggleClass(cls, on) {
+			if (on) classes.add(cls);
+			else classes.delete(cls);
+		},
+		getAttribute(name) {
+			return attrs.get(name) ?? null;
+		},
+		setAttribute(name, value) {
+			attrs.set(name, value);
+		},
+		active() {
+			return [...classes].filter((c) => c.startsWith('is-')).sort();
+		},
+	};
+}
+
+test('custom:<id> 挂 is-<base> + is-ctc-<id> + data-ioto-appearance，切回内置档无残留', () => {
+	customThemeRegistry.replaceAll([
+		{
+			manifest: { id: 'oat-paper', base: 'sage', name: 'Oat' },
+			compiledCss: '',
+			rawJson: '{}',
+		},
+	]);
+	const target = createDomTarget();
+	applyWithRegistry(target, 'glass');
+	assert.deepEqual(target.active(), ['is-glass']);
+
+	applyWithRegistry(target, 'custom:oat-paper');
+	assert.deepEqual(target.active(), ['is-ctc-oat-paper', 'is-sage']);
+	assert.equal(target.getAttribute('data-ioto-appearance'), 'custom:oat-paper');
+
+	applyWithRegistry(target, 'simple');
+	assert.deepEqual(target.active(), ['is-simple']);
+	assert.equal(target.getAttribute('data-ioto-appearance'), 'simple');
+
+	customThemeRegistry.clear();
+});

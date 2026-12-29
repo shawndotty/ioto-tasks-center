@@ -62,6 +62,7 @@ import {
 	type TasksCenterAppearanceMode,
 	normalizeConfiguredInputRootPath,
 	normalizeConfiguredOutcomeRootPath,
+	normalizeCustomThemesFolder,
 	normalizeConfiguredOutputRootPath,
 	normalizeConfiguredTasksRootPath,
 	normalizeEnabledTaskCreationTypes,
@@ -78,8 +79,16 @@ import {
 	normalizeTaskListCustomSortProperty,
 	normalizeTaskListSortMode,
 	normalizeTaskSearchEntryMode,
+	normalizeTaskViewAppearanceStyle,
 	normalizeTasksCenterAppearanceMode,
 } from './settings';
+import { CustomThemeLoader } from './custom-themes/loader';
+import {
+	customStyleId,
+	DEFAULT_CUSTOM_THEMES_FOLDER,
+	type CustomThemeManifest,
+} from './custom-themes/schema';
+import { customThemeRegistry } from './custom-themes/registry';
 import { normalizeHiddenTaskFilterTabs } from './views/task-filter-tabs';
 import { normalizeCustomTaskFilterTabs } from './views/task-custom-filter';
 import type { CustomTaskFilterTabConfig } from './settings-types';
@@ -259,9 +268,32 @@ export default class IOTOTasksCenter extends Plugin {
 	private noteBodyCacheShardPath: string | null = null;
 	private noteBodyCacheFlushTimer: number | null = null;
 	private noteBodyCacheDiskSignature: string | null = null;
+	/** 自定义主题扫描 / 注入 / 热更新（[[Plan-20261229-194827]] S4）。 */
+	customThemeLoader: CustomThemeLoader | null = null;
+	/** onload 阶段发现失效 custom:<id> 时攒一条通知，等 UI 就绪再弹。 */
+	private pendingThemeNotice = false;
 
 	async onload() {
-		await this.loadSettings();
+		this.customThemeLoader = new CustomThemeLoader(
+			this.app,
+			this,
+			() => this.settings?.customThemesFolder ?? DEFAULT_CUSTOM_THEMES_FOLDER,
+		);
+		this.customThemeLoader.attach();
+		// 先扫描出合法主题表，再归一化 appearanceStyle（Research §2.1 既有缺口）。
+		await this.customThemeLoader.rescan();
+		await this.loadSettings(customThemeRegistry.list());
+		this.customThemeLoader.setOnThemesChanged(() =>
+			this.handleCustomThemesChanged(),
+		);
+		if (this.settings.customThemesFolder !== DEFAULT_CUSTOM_THEMES_FOLDER) {
+			await this.customThemeLoader.rescan();
+		}
+		if (this.pendingThemeNotice) {
+			this.pendingThemeNotice = false;
+			new Notice(t('notice.customTheme.invalidFallback'));
+			void this.saveSettings();
+		}
 		this.supportsInlineEdit = probeEmbeddedEditorSupport(this.app);
 		this.registerHoverLinkSource(IOTO_TASKS_CENTER_TASK_HOVER_SOURCE_ID, {
 			display: 'IOTO Tasks Center',
@@ -1398,9 +1430,42 @@ export default class IOTOTasksCenter extends Plugin {
 				});
 			}),
 		);
+		this.addCommand({
+			id: 'itc-reload-custom-themes',
+			name: t('command.reloadCustomThemes'),
+			callback: async () => {
+				await this.customThemeLoader?.rescan();
+				new Notice(t('notice.customTheme.reloaded'));
+			},
+		});
+		this.addCommand({
+			id: 'itc-copy-theme-agent-spec',
+			name: t('command.copyThemeAgentSpec'),
+			callback: async () => {
+				const spec = this.customThemeLoader?.getAgentSpec() ?? '';
+				try {
+					await navigator.clipboard.writeText(spec);
+					new Notice(t('notice.customTheme.specCopied'));
+				} catch {
+					new Notice(t('notice.customTheme.specCopyFailed'));
+				}
+			},
+		});
 		// 「条目控制」桥接：让 IOTOTask 卡片内联编辑态下的 Option+I 可用
 		// （[[Plan-20261003-105625]]）；`register` 会在 onunload 时还原原方法。
 		this.register(installItemControlBridge(this.app));
+	}
+
+	/** 主题文件增删改后：校验当前选中档，失效则回落 `glass` 并同步摘类。 */
+	private handleCustomThemesChanged(): void {
+		if (!this.settings) return;
+		const id = customStyleId(this.settings.appearanceStyle);
+		if (id !== null && !customThemeRegistry.has(id)) {
+			this.settings.appearanceStyle = 'glass';
+			new Notice(t('notice.customTheme.invalidFallback'));
+			void this.saveSettings();
+		}
+		this.applySettingsToOpenViews();
 	}
 
 	onunload(): void {
@@ -1427,7 +1492,7 @@ export default class IOTOTasksCenter extends Plugin {
 			.forEach((el) => el.removeClass('is-frame-buttons-hidden'));
 	}
 
-	async loadSettings() {
+	async loadSettings(themes: readonly CustomThemeManifest[] = []) {
 		const loadedData = (await this.loadData()) as
 			| (Partial<IOTOTasksCenterSettings> & {
 					taskTemplatePath?: string;
@@ -1508,6 +1573,20 @@ export default class IOTOTasksCenter extends Plugin {
 		this.settings.taskFileLinkView = normalizeTaskFileLinkView(
 			loadedData?.taskFileLinkView,
 		);
+		this.settings.customThemesFolder = normalizeCustomThemesFolder(
+			this.settings.customThemesFolder,
+		);
+		const rawAppearanceStyle = this.settings.appearanceStyle;
+		this.settings.appearanceStyle = normalizeTaskViewAppearanceStyle(
+			rawAppearanceStyle,
+			themes,
+		);
+		if (
+			customStyleId(rawAppearanceStyle) !== null &&
+			this.settings.appearanceStyle !== rawAppearanceStyle
+		) {
+			this.pendingThemeNotice = true;
+		}
 		this.settings.tasksCenterAppearanceMode =
 			normalizeTasksCenterAppearanceMode(
 				loadedData?.tasksCenterAppearanceMode,

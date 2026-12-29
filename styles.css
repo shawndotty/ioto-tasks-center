@@ -3120,6 +3120,15 @@ button:not(.clickable-icon).ioto-project-center__icon-button {
 	   不改变单行 / 多行对齐；空正文塌到勾选框高度时手柄也能与勾选框同轴。
 	   各外观在自身根块内按勾选框尺寸覆盖（现代 20px / 莫兰迪 22px / 玻璃 24px）。 */
 	--ioto-tv-card-row-min: 18px;
+	/* 自定义主题前 4 档徽章墨色基线补丁（[[Plan-20261229-194827]] S2） */
+	--ioto-tv-ink-model: #3B6786;
+	--ioto-tv-ink-agent: #346E4C;
+	--ioto-tv-ink-depends: #79601B;
+	--ioto-tv-ink-turns: #4B6680;
+	--ioto-tv-ink-fanout: #8D534B;
+	--ioto-tv-ink-repeat: #7B5E3D;
+	--ioto-tv-ink-lite: #58684A;
+	--ioto-tv-ink-pin: #855663;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;

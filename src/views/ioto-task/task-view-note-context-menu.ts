@@ -10,11 +10,13 @@
 
 import { Menu } from 'obsidian';
 
+import { customThemeRegistry } from '../../custom-themes/registry';
 import { t } from '../../lang/helpter';
 import type { TaskViewAppearanceStyle } from '../../settings';
 import {
-	getTaskViewAppearanceStyleOptions,
-	isTaskViewAppearanceStyle,
+	getAppearanceStyleEntries,
+	isAppearanceStyleId,
+	type AppearanceStyleEntry,
 } from '../../settings-options';
 import {
 	readBooleanProperty,
@@ -256,10 +258,12 @@ export function buildNoteContextMenu(
 	menu.addSeparator();
 	let appearanceFlatten = false;
 	menu.addItem((item) => {
+		const entries = getAppearanceStyleEntries(customThemeRegistry.list());
+		const currentLabel =
+			entries.find((entry) => entry.value === options.appearanceStyle)?.label ??
+			options.appearanceStyle;
 		item.setTitle(
-			t('view.iotoTaskView.noteMenu.appearanceWithValue', [
-				getTaskViewAppearanceStyleOptions()[options.appearanceStyle],
-			]),
+			t('view.iotoTaskView.noteMenu.appearanceWithValue', [currentLabel]),
 		).setIcon('palette');
 		if (typeof item.setSubmenu !== 'function') {
 			appearanceFlatten = true;
@@ -312,24 +316,67 @@ function appendPriorityItems(
 	}
 }
 
+function addAppearanceEntry(
+	target: Menu,
+	entry: AppearanceStyleEntry,
+	options: NoteContextMenuOptions,
+	defer: (run: () => void) => void,
+): void {
+	const title =
+		entry.value === options.appearanceStyle
+			? `${entry.label}${t('menu.currentSuffix')}`
+			: entry.label;
+	target.addItem((item) =>
+		item
+			.setTitle(title)
+			.onClick(() => defer(() => options.onSetAppearanceStyle(entry.value))),
+	);
+}
+
 function appendAppearanceItems(
 	target: Menu,
 	options: NoteContextMenuOptions,
 	defer: (run: () => void) => void,
 ): void {
-	const labels = getTaskViewAppearanceStyleOptions();
-	// 顺序 = `getTaskViewAppearanceStyleOptions()` 的字面量顺序 = 设置页下拉顺序。
-	for (const [value, label] of Object.entries(labels)) {
-		if (!isTaskViewAppearanceStyle(value)) continue;
-		const title =
-			value === options.appearanceStyle
-				? `${label}${t('menu.currentSuffix')}`
-				: label;
-		target.addItem((item) =>
-			item
-				.setTitle(title)
-				.onClick(() => defer(() => options.onSetAppearanceStyle(value))),
-		);
+	const themes = customThemeRegistry.list();
+	const entries = getAppearanceStyleEntries(themes).filter((entry) =>
+		isAppearanceStyleId(entry.value, themes),
+	);
+	const builtin = entries.filter((entry) => entry.builtin);
+	const custom = entries.filter((entry) => !entry.builtin);
+	for (const entry of builtin) {
+		addAppearanceEntry(target, entry, options, defer);
+	}
+	if (custom.length === 0) return;
+
+	// > 5 个自定义主题时在子菜单内再套一层，避免原生菜单过长；
+	// 无 setSubmenu 的降级平铺仍就地在删除之上。
+	if (custom.length > 5) {
+		const nestedEntries: AppearanceStyleEntry[] = [];
+		target.addItem((item) => {
+			item.setTitle(t('settings.customTheme.customGroup')).setIcon('palette');
+			if (typeof item.setSubmenu !== 'function') {
+				nestedEntries.push(...custom);
+				item.setDisabled(true);
+				return;
+			}
+			try {
+				const submenu = item.setSubmenu();
+				for (const entry of custom) {
+					addAppearanceEntry(submenu, entry, options, defer);
+				}
+			} catch {
+				nestedEntries.push(...custom);
+				item.setDisabled(true);
+			}
+		});
+		for (const entry of nestedEntries) {
+			addAppearanceEntry(target, entry, options, defer);
+		}
+		return;
+	}
+	for (const entry of custom) {
+		addAppearanceEntry(target, entry, options, defer);
 	}
 }
 

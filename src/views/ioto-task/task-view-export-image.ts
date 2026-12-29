@@ -1,5 +1,7 @@
 import { Notice } from 'obsidian';
 
+import { customThemeRegistry } from '../../custom-themes/registry';
+import { customStyleId } from '../../custom-themes/schema';
 import { t } from '../../lang/helpter';
 import {
 	buildExportFileName,
@@ -134,7 +136,15 @@ export async function captureForExport(view: TaskViewHost): Promise<{
 		if (result.partial) {
 			new Notice(t('notice.exportTaskViewImage.partial'));
 		}
-		if (view.appearanceStyleProvider() === 'glass') {
+		const style = view.appearanceStyleProvider();
+		const customId = customStyleId(style);
+		const customManifest = customId ? customThemeRegistry.get(customId)?.manifest : undefined;
+		const isGlassDegraded =
+			style === 'glass' ||
+			customManifest?.exportGlassDegraded === true ||
+			(customManifest?.base === 'glass' &&
+				view.contentEl?.classList.contains('is-glass') === true);
+		if (isGlassDegraded) {
 			new Notice(t('notice.exportTaskViewImage.glassDegraded'));
 		}
 

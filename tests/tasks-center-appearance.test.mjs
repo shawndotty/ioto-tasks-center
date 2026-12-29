@@ -153,3 +153,29 @@ test('updateTasksCenterAppearanceMode：异值写盘并广播', async () => {
 	assert.equal(host.saveCalls, 1);
 	assert.equal(host.applyCalls, 1);
 });
+
+// 自定义主题档位（[[Plan-20261229-194827]] S3/S5）
+const cachedJiti = createJiti(import.meta.url, {
+	moduleCache: true,
+	alias: { obsidian: new URL('./stubs/obsidian.mjs', import.meta.url).pathname },
+});
+const { normalizeTaskViewAppearanceStyle: normalizeWithThemes } = await cachedJiti.import(
+	'../src/settings-normalizers.ts',
+);
+const { resolveTasksCenterAppearanceStyle: resolveWithRegistry } = await cachedJiti.import(
+	'../src/views/appearance-style.ts',
+);
+
+test('follow × custom:<id> 返回自身，default 仍返回 null', () => {
+	assert.equal(resolveWithRegistry('follow', 'custom:oat-paper'), 'custom:oat-paper');
+	assert.equal(resolveWithRegistry('default', 'custom:oat-paper'), null);
+});
+
+test('normalizeTaskViewAppearanceStyle：已注册自定义档接纳，失效档回落 glass', () => {
+	const themes = [{ id: 'oat-paper', base: 'simple', name: 'Oat' }];
+	assert.equal(normalizeWithThemes('custom:oat-paper', themes), 'custom:oat-paper');
+	assert.equal(normalizeWithThemes('custom:missing', themes), 'glass');
+	assert.equal(normalizeWithThemes('custom:oat-paper', []), 'glass');
+	assert.equal(normalizeWithThemes('sage', themes), 'sage');
+	assert.equal(normalizeWithThemes(undefined, themes), 'glass');
+});

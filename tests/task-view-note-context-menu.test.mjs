@@ -776,3 +776,95 @@ test('readNoteStarred：显式 true（大小写不敏感）为真', () => {
 	assert.equal(readNoteStarred('---\nStarred: FALSE\n---\n'), false);
 	assert.equal(readNoteStarred('---\nProject: A\n---\n'), false);
 });
+
+// ---- 自定义主题条目（[[Plan-20261229-194827]] S7） ----
+
+const cachedJiti = createJiti(import.meta.url, {
+	moduleCache: true,
+	alias: {
+		obsidian: new URL('./stubs/obsidian.mjs', import.meta.url).pathname,
+	},
+});
+const { buildNoteContextMenu: buildWithRegistry } = await cachedJiti.import(
+	'../src/views/ioto-task/task-view-note-context-menu.ts',
+);
+const { customThemeRegistry: registry } = await cachedJiti.import(
+	'../src/custom-themes/registry.ts',
+);
+
+function registerThemes(count) {
+	const entries = [];
+	for (let i = 1; i <= count; i += 1) {
+		entries.push({
+			manifest: { id: `theme-${i}`, base: 'simple', name: `Theme ${i}` },
+			compiledCss: '',
+			rawJson: '{}',
+		});
+	}
+	registry.replaceAll(entries);
+}
+
+test('C1 自定义主题追加在 8 档之后，当前档带 (current) 后缀', async () => {
+	registerThemes(2);
+	const menu = createFakeMenu();
+	buildWithRegistry(menu, baseOptions({ appearanceStyle: 'custom:theme-1' }));
+	const themeEntry = entryByTitle(
+		menu,
+		'Task view & priority matrix theme: Theme 1',
+	);
+	assert.deepEqual(titlesOf(themeEntry.item.submenu), [
+		'Glass',
+		'Modern',
+		'Simple',
+		'Card (classic)',
+		'Morandi (low-glare)',
+		'Sage (fresh green)',
+		'Nebula (night indigo)',
+		'DeepSeek (Horizon Blue)',
+		'Theme 1 (current)',
+		'Theme 2',
+	]);
+	assert.equal(
+		titlesOf(themeEntry.item.submenu).includes('Theme 2 (current)'),
+		false,
+	);
+});
+
+test('C2 点击自定义主题档：回调收到 custom:<id>', async () => {
+	const received = [];
+	const menu = createFakeMenu();
+	buildWithRegistry(
+		menu,
+		baseOptions({
+			appearanceStyle: 'glass',
+			onSetAppearanceStyle: (style) => received.push(style),
+		}),
+	);
+	const submenu = entryByTitle(menu, 'Task view & priority matrix theme: Glass').item.submenu;
+	entryByTitle(submenu, 'Theme 1').item.click();
+	await wait(80);
+	assert.deepEqual(received, ['custom:theme-1']);
+});
+
+test('C3 自定义主题 > 5 个时在子菜单内再套一层「Custom themes」', () => {
+	registerThemes(6);
+	const menu = createFakeMenu();
+	buildWithRegistry(menu, baseOptions({ appearanceStyle: 'glass' }));
+	const submenu = entryByTitle(menu, 'Task view & priority matrix theme: Glass').item.submenu;
+	assert.equal(titlesOf(submenu).length, 9); // 8 档 + 1 分组
+	const group = entryByTitle(submenu, 'Custom themes');
+	assert.deepEqual(titlesOf(group.item.submenu), [
+		'Theme 1', 'Theme 2', 'Theme 3', 'Theme 4', 'Theme 5', 'Theme 6',
+	]);
+});
+
+test('C4 无 setSubmenu 的降级平铺仍在删除之上', () => {
+	registerThemes(2);
+	const menu = createFakeMenu({ withoutSubmenu: true });
+	buildWithRegistry(menu, baseOptions({ appearanceStyle: 'custom:theme-1' }));
+	const titles = titlesOf(menu);
+	const deleteIndex = titles.findIndex((title) => title.startsWith('Delete current task'));
+	const customIndex = titles.indexOf('Theme 1 (current)');
+	assert.ok(customIndex > 0 && customIndex < deleteIndex);
+	registry.clear();
+});

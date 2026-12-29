@@ -1,30 +1,33 @@
-import { Setting } from 'obsidian';
+import { Notice, Setting } from 'obsidian';
+import { customStyleId, type CustomThemeManifest } from '../../custom-themes/schema';
 import { DEFAULT_EXPORT_SCALE } from '../../export';
 import { t } from '../../lang/helpter';
 import { DEFAULT_SETTINGS, DEFAULT_EXPORT_IMAGE_FIXED_WIDTH } from '../../settings-types';
 import {
+	getAppearanceStyleEntries,
 	getTaskFileLinkViewOptions,
-	getTaskViewAppearanceStyleOptions,
 	getTaskViewExportWidthModeOptions,
 	getTasksCenterAppearanceModeOptions,
+	isAppearanceStyleId,
 	isTaskFileLinkViewMode,
-	isTaskViewAppearanceStyle,
 	isTaskViewExportWidthMode,
 	isTasksCenterAppearanceMode,
+	type AppearanceStyleEntry,
 } from '../../settings-options';
 import type IOTOTasksCenter from '../../main';
 
 /**
- * 「任务视图」标签页：视图行为（5）/ 外观（1）/ 导出图片（5）。
+ * 「任务视图」标签页：视图行为（5）/ 外观（1 + 自定义主题管理）/ 导出图片（5）。
  *
  * 导出图片改设置**无需**即时刷视图，下一次导出时才读取（provider 惰性求值）。
  */
 export function renderTaskViewSection(
 	containerEl: HTMLElement,
 	plugin: IOTOTasksCenter,
+	refresh?: () => void,
 ): void {
 	renderViewBehaviorSection(containerEl, plugin);
-	renderAppearanceSection(containerEl, plugin);
+	renderAppearanceSection(containerEl, plugin, refresh);
 	renderExportImageSection(containerEl, plugin);
 }
 
@@ -118,24 +121,24 @@ function renderViewBehaviorSection(
 function renderAppearanceSection(
 	containerEl: HTMLElement,
 	plugin: IOTOTasksCenter,
+	refresh?: () => void,
 ): void {
 	new Setting(containerEl)
 		.setName(t('settings.heading.appearance'))
 		.setHeading();
 
+	const themes = plugin.customThemeLoader?.getThemes() ?? [];
+	const entries = getAppearanceStyleEntries(themes);
+
 	new Setting(containerEl)
 		.setName(t('settings.appearanceStyle.name'))
 		.setDesc(t('settings.appearanceStyle.desc'))
 		.addDropdown((dropdown) => {
-			const appearanceStyleOptions = getTaskViewAppearanceStyleOptions();
-			for (const [value, label] of Object.entries(appearanceStyleOptions)) {
-				dropdown.addOption(value, label);
-			}
-
+			addAppearanceDropdownOptions(dropdown.selectEl, entries);
 			dropdown
 				.setValue(plugin.settings.appearanceStyle)
 				.onChange(async (value) => {
-					if (!isTaskViewAppearanceStyle(value)) {
+					if (!isAppearanceStyleId(value, themes)) {
 						return;
 					}
 
@@ -162,6 +165,203 @@ function renderAppearanceSection(
 					await plugin.updateTasksCenterAppearanceMode(value);
 				});
 		});
+
+	renderCustomThemeManagementSection(containerEl, plugin, refresh);
+}
+
+function addAppearanceDropdownOptions(
+	selectEl: HTMLSelectElement,
+	entries: AppearanceStyleEntry[],
+): void {
+	for (const entry of entries.filter((item) => item.builtin)) {
+			const option = activeDocument.createElement('option');
+			option.value = entry.value;
+			option.textContent = entry.label;
+			selectEl.appendChild(option);
+		}
+		const custom = entries.filter((item) => !item.builtin);
+		if (custom.length === 0) return;
+		const group = activeDocument.createElement('optgroup');
+		group.label = t('settings.customTheme.customGroup');
+		for (const entry of custom) {
+			const option = activeDocument.createElement('option');
+		option.value = entry.value;
+		option.textContent = entry.label;
+		group.appendChild(option);
+	}
+	selectEl.appendChild(group);
+}
+
+function renderCustomThemeManagementSection(
+	containerEl: HTMLElement,
+	plugin: IOTOTasksCenter,
+	refresh?: () => void,
+): void {
+	const loader = plugin.customThemeLoader;
+	if (!loader) return;
+	const errors = loader.getErrors();
+	const themes: CustomThemeManifest[] = loader.getThemes();
+
+	new Setting(containerEl)
+		.setName(t('settings.customTheme.section'))
+		.setHeading();
+
+	new Setting(containerEl)
+		.setName(t('settings.customTheme.status'))
+		.setDesc(
+			t('settings.customTheme.statusValue', [
+				String(themes.length),
+				String(errors.length),
+			]),
+		)
+		.addButton((button) =>
+			button
+				.setButtonText(t('settings.customTheme.rescan'))
+				.onClick(async () => {
+					await loader.rescan();
+					refresh?.();
+				}),
+		);
+
+	new Setting(containerEl)
+		.setName(t('settings.customTheme.folderPath'))
+		.setDesc(`${loader.getFolderPath()} — ${t('settings.customTheme.folderOpened')}`)
+		.addButton((button) =>
+			button
+				.setButtonText(t('settings.customTheme.openFolder'))
+				.onClick(async () => {
+					const folderPath = await loader.ensureFolder();
+					try {
+						const appWithCommands = plugin.app as unknown as {
+							commands?: { executeCommand: (id: string) => Promise<unknown> };
+						};
+						await appWithCommands.commands?.executeCommand('file-explorer:open');
+						plugin.app.workspace.trigger('file-explorer:reveal-file', folderPath);
+					} catch {
+						// 降级：上方描述已展示文件夹路径，可手动在文件列表打开。
+					}
+					refresh?.();
+				}),
+		);
+
+	if (errors.length > 0) {
+		new Setting(containerEl)
+			.setName(t('settings.customTheme.errors'))
+			.setHeading();
+		const list = containerEl.createDiv({ cls: 'ioto-custom-theme-errors' });
+		for (const item of errors) {
+			const block = list.createDiv();
+			block.createEl('strong', { text: item.file });
+			for (const error of item.errors) {
+				block.createDiv({ text: `${error.field}: ${error.message}` });
+			}
+		}
+	}
+
+	let draftJson = '';
+	new Setting(containerEl)
+		.setName(t('settings.customTheme.pasteName'))
+		.setDesc(t('settings.customTheme.pasteDesc'))
+		.addTextArea((area) =>
+			area
+				.setPlaceholder('{ "schemaVersion": 1, ... }')
+				.onChange((value) => {
+					draftJson = value;
+				}),
+		)
+		.addButton((button) =>
+			button
+				.setButtonText(t('settings.customTheme.create'))
+				.onClick(async () => {
+					const result = await loader.createTheme(draftJson);
+					if (!result.ok) {
+						const first = result.errors[0];
+						new Notice(
+							t('settings.customTheme.createFailed', [
+								first ? `${first.field}: ${first.message}` : 'unknown',
+							]),
+						);
+						return;
+					}
+					new Notice(t('settings.customTheme.created', [result.id ?? '']));
+					refresh?.();
+				}),
+		);
+
+	new Setting(containerEl)
+		.setName(t('settings.customTheme.copyAgentSpec'))
+		.setDesc(t('settings.customTheme.copyAgentSpecDesc'))
+		.addButton((button) =>
+			button
+				.setButtonText(t('settings.customTheme.copyAgentSpec'))
+				.onClick(async () => {
+					try {
+						await navigator.clipboard.writeText(loader.getAgentSpec());
+						new Notice(t('notice.customTheme.specCopied'));
+					} catch {
+						new Notice(t('notice.customTheme.specCopyFailed'));
+					}
+				}),
+		);
+
+	const currentId = customStyleId(plugin.settings.appearanceStyle);
+	new Setting(containerEl)
+		.setName(t('settings.customTheme.exportJson'))
+		.setDesc(
+			currentId
+				? `${currentId}.json`
+				: t('settings.customTheme.exportNone'),
+		)
+		.addButton((button) =>
+			button
+				.setButtonText(t('settings.customTheme.exportJson'))
+				.onClick(async () => {
+					if (!currentId) {
+						new Notice(t('settings.customTheme.exportNone'));
+						return;
+					}
+					const raw = await loader.exportTheme(currentId);
+					if (!raw) {
+						new Notice(t('settings.customTheme.exportNone'));
+						return;
+					}
+					try {
+						await navigator.clipboard.writeText(raw);
+						new Notice(t('settings.customTheme.exported'));
+					} catch {
+						new Notice(t('settings.customTheme.exportFailed'));
+					}
+				}),
+		);
+
+	new Setting(containerEl)
+		.setName(t('settings.customTheme.selfCheck'))
+		.addButton((button) =>
+			button
+				.setButtonText(t('settings.customTheme.selfCheck'))
+				.onClick(() => {
+					const result = loader.selfCheck(currentId);
+					const failed = result.items.filter((item) => !item.ok);
+					if (failed.length === 0) {
+						new Notice(
+							t('settings.customTheme.selfCheckPassed', [
+								String(result.items.length),
+							]),
+						);
+						return;
+					}
+					new Notice(
+						t('settings.customTheme.selfCheckFailed', [
+							failed
+								.map(
+									(item) =>
+										`${t(`settings.customTheme.check.${item.name}`)}${item.detail ? `: ${item.detail}` : ''}`,
+								)
+								.join('; '),
+						]),
+					);
+				}),
+		);
 }
 
 function renderExportImageSection(
