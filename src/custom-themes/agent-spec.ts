@@ -37,7 +37,7 @@ export function buildAgentSpec(options: AgentSpecOptions = {}): string {
 - mode="auto" 时必须同时给 palette.light 与 palette.dark；两套都要能独立使用。mode="light"/"dark" 会把该份色板强制同时应用到浅色与深色界面。
 
 【语义字段（只填你需要的；不填即继承 base）】
-palette.{light,dark}: canvas（画布，必须不透明）, surface（面板）, surfaceAlt（表头带/胶囊）,
+palette.{light,dark}: canvas（画布，必须不透明；不直接作为任务列表底色，列表底跟随所选基档，需调整可用 tokens['--ioto-tc-list-bg']）, surface（面板）, surfaceAlt（表头带/胶囊）,
   row（任务行；在 simple/modern 下可能不改变任务行底色）, rowHover（同上，可能不可见）, border, hairline,
   text, textMuted, textFaint,
   accent, accentHover, textOnAccent, textSelection, badgeInks{model,agent,depends,turns,fanout,repeat,lite,pin}

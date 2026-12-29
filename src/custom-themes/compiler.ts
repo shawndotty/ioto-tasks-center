@@ -24,7 +24,10 @@ function rootSelector(id: string): string {
 
 /** 语义色 → CSS 变量映射（§4.2）。 */
 const PALETTE_VAR_MAP: Record<PaletteColorField, string[]> = {
-	canvas: ['--background-secondary', '--ioto-tv-canvas', '--ioto-tc-list-bg'],
+	// --ioto-tc-list-bg 故意不映射：任务中心列表在 pane 内，列表底由各 base 基档决定
+	// （card 跟随 --background-primary，其余 7 档 transparent）；写 canvas 会在列表底部留白
+	// 与卡片圆角后露出更深的画布色，暗色下表现为黑边（Research-20261229-210157 §1.2/§1.3）。
+	canvas: ['--background-secondary', '--ioto-tv-canvas'],
 	surface: ['--background-primary', '--ioto-tv-surface', '--ioto-pq-panel', '--ioto-tc-pane-bg'],
 	surfaceAlt: ['--background-secondary-alt', '--ioto-tv-header', '--ioto-pq-chip-bg'],
 	row: ['--ioto-tv-bg', '--ioto-pq-card', '--ioto-tc-row-bg'],

@@ -81,7 +81,6 @@ test('语义色与几何字段展开到核心 / 跨视图别名', () => {
 	for (const token of [
 		'--background-secondary: #F1ECE3;',
 		'--ioto-tv-canvas: #F1ECE3;',
-		'--ioto-tc-list-bg: #F1ECE3;',
 		'--background-primary: #FCF9F3;',
 		'--ioto-pq-panel: #FCF9F3;',
 		'--ioto-tc-pane-bg: #FCF9F3;',
@@ -99,6 +98,23 @@ test('语义色与几何字段展开到核心 / 跨视图别名', () => {
 	}
 	assert.equal(css.includes('--ioto-tv-card-text-start'), false);
 	assert.equal(css.includes('--ioto-tv-card-row-min'), false);
+	assert.equal(css.includes('--ioto-tc-list-bg'), false);
+});
+
+test('canvas 不再映射任务列表底，8 档基档编译结果均不含 --ioto-tc-list-bg', () => {
+	for (const base of ['simple', 'modern', 'card', 'glass', 'morandi', 'sage', 'nebula', 'deepseek']) {
+		const css = compileThemeCss(manifest({ base }));
+		assert.equal(css.includes('--ioto-tc-list-bg'), false, `base=${base} 不应输出 --ioto-tc-list-bg`);
+		assert.ok(css.includes('--background-secondary: #F1ECE3;'), `base=${base} 缺 --background-secondary`);
+		assert.ok(css.includes('--ioto-tv-canvas: #F1ECE3;'), `base=${base} 缺 --ioto-tv-canvas`);
+	}
+});
+
+test('tokens 可自定义 --ioto-tc-list-bg 且不再被色板层覆盖', () => {
+	const css = compileThemeCss(manifest({ tokens: { '--ioto-tc-list-bg': 'transparent' } }));
+	const matches = css.match(/--ioto-tc-list-bg\s*:/g) ?? [];
+	assert.equal(matches.length, 1);
+	assert.ok(css.includes('--ioto-tc-list-bg: transparent;'));
 });
 
 test('徽章墨色按 base 前缀映射（前 4 档 + 后 4 档）', () => {
