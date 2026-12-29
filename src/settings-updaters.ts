@@ -55,6 +55,8 @@ export {
 	removeProjectCategoryOption,
 	updateBatchTemplateConfig,
 	updateEntryTemplateConfig,
+	updateCustomThemesFolder,
+	type CustomThemeFolderUpdateResult,
 } from './settings-updaters-extended';
 
 /**
@@ -65,6 +67,10 @@ export interface SettingsUpdaterHost {
 	settings: IOTOTasksCenterSettings;
 	saveSettings(): Promise<void>;
 	applySettingsToOpenViews(): void;
+	/** 自定义主题加载器（可选，结构化依赖，避免引入 loader 值级依赖）。 */
+	customThemeLoader?: { rescan(): Promise<void> } | null;
+	/** 用于路径目标存在性检查的 app 最小结构（可选）。 */
+	app?: { vault: { getAbstractFileByPath(path: string): unknown } };
 }
 
 /**

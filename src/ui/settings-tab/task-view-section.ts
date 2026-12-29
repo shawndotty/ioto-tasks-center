@@ -1,5 +1,6 @@
 import { Notice, Platform, Setting } from 'obsidian';
 import {
+	DEFAULT_CUSTOM_THEMES_FOLDER,
 	customStyleId,
 	type ThemeValidationError,
 } from '../../custom-themes/schema';
@@ -288,10 +289,67 @@ function renderCustomThemeManagementSection(
 					}),
 			);
 
+		const commitFolder = async (raw: string): Promise<void> => {
+			let result;
+			try {
+				result = await plugin.updateCustomThemesFolder(raw);
+			} catch (error) {
+				new Notice(
+					t('notice.customTheme.folderPathInvalid', [
+						raw,
+						String(error),
+					]),
+				);
+				render();
+				return;
+			}
+			if (!result.ok) {
+				new Notice(
+					t('notice.customTheme.folderPathInvalid', [
+						raw,
+						t(`settings.customTheme.folderPathError.${result.error}`),
+					]),
+				);
+				render();
+				return;
+			}
+			new Notice(
+				t('notice.customTheme.folderPathChanged', [result.path]),
+			);
+			render();
+		};
+
 		new Setting(sectionEl)
 			.setName(t('settings.customTheme.folderPath'))
 			.setDesc(
-				`${loader.getFolderPath()} — ${t('settings.customTheme.folderOpened')} ${t('settings.customTheme.folderBoundary')}`,
+				`${t('settings.customTheme.folderPathDesc')} ${t('settings.customTheme.folderOpened')} ${t('settings.customTheme.folderBoundary')}`,
+			)
+			.addText((text) => {
+				text
+					.setPlaceholder(DEFAULT_CUSTOM_THEMES_FOLDER)
+					.setValue(
+						plugin.settings.customThemesFolder ??
+							DEFAULT_CUSTOM_THEMES_FOLDER,
+					);
+				text.inputEl.addEventListener('change', () => {
+					void commitFolder(text.inputEl.value);
+				});
+				text.inputEl.addEventListener('keydown', (event) => {
+					if (event.key === 'Enter') {
+						event.preventDefault();
+						text.inputEl.blur();
+					} else if (event.key === 'Escape') {
+						text.inputEl.value = loader.getFolderPath();
+						text.inputEl.blur();
+					}
+				});
+			})
+			.addButton((button) =>
+				button
+					.setButtonText(t('settings.customTheme.folderPathReset'))
+					.onClick(() => {
+						void commitFolder(DEFAULT_CUSTOM_THEMES_FOLDER);
+					}),
 			)
 			.addButton((button) =>
 				button
@@ -316,7 +374,11 @@ function renderCustomThemeManagementSection(
 											[folderPath],
 										),
 							);
-						} catch {
+						} catch (error) {
+							console.error(
+								'[IOTO Task Center] open themes folder failed',
+								error,
+							);
 							new Notice(
 								t('notice.customTheme.folderOpenFailed', [
 									folderPath,

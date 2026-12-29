@@ -4,6 +4,9 @@
  * 「显式具名再导出」暴露本模块，保持 `from './settings-updaters'` 的外部引用不变。
  */
 import type { SettingsUpdaterHost } from './settings-updaters';
+import { TFile } from 'obsidian';
+import { parseCustomThemesFolder, type CustomThemeFolderError } from './custom-themes/folder-path';
+import { DEFAULT_CUSTOM_THEMES_FOLDER } from './custom-themes/schema';
 import {
 	normalizeConfiguredInputRootPath,
 	normalizeConfiguredOutcomeRootPath,
@@ -146,6 +149,40 @@ export async function updateOutcomeRootPath(
 	host.settings.outcomeRootPath = nextPath;
 	await host.saveSettings();
 	host.applySettingsToOpenViews();
+}
+
+export type CustomThemeFolderUpdateResult =
+	| { ok: true; path: string }
+	| { ok: false; error: CustomThemeFolderError | 'notFolder' };
+
+/**
+ * 更新自定义主题文件夹路径（[[Plan-20261229-212336]] S2 / D2）。
+ * 顺序：校验 → 目标文件类型检查 → 相同早退 → 写设置 → saveSettings → rescan。
+ */
+export async function updateCustomThemesFolder(
+	host: SettingsUpdaterHost,
+	value: unknown,
+): Promise<CustomThemeFolderUpdateResult> {
+	const parsed = parseCustomThemesFolder(value);
+	if (!parsed.ok) {
+		return { ok: false, error: parsed.error };
+	}
+
+	const existing = host.app?.vault.getAbstractFileByPath(parsed.path);
+	if (existing instanceof TFile) {
+		return { ok: false, error: 'notFolder' };
+	}
+
+	const current =
+		host.settings.customThemesFolder ?? DEFAULT_CUSTOM_THEMES_FOLDER;
+	if (current === parsed.path) {
+		return { ok: true, path: parsed.path };
+	}
+
+	host.settings.customThemesFolder = parsed.path;
+	await host.saveSettings();
+	await host.customThemeLoader?.rescan();
+	return { ok: true, path: parsed.path };
 }
 
 export async function setProjectHidden(

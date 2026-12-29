@@ -478,3 +478,46 @@ test('openThemesFolder 三分支：openWithDefaultApp → showInFolder → 命�
 test('Notice 桩可用（确保自检/按钮 Notice 路径可导入）', () => {
 	assert.equal(typeof Notice, 'function');
 });
+
+test('动态 folderPath：切换路径后主题表/错误/Agent 规范跟随，事件过滤按新路径生效', async () => {
+	const h = createHarness();
+	h.loader.attach();
+	h.loader.setReady(true);
+
+	const folderA = '2-输出/我的主题A';
+	const folderB = '2-输出/我的主题B';
+
+	setFolder(h, folderA, {
+		'theme-a.json': JSON.stringify(themeManifest({ id: 'theme-a', name: 'Theme A' })),
+	});
+	await h.loader.rescan();
+	assert.deepEqual(h.loader.getThemes().map((t) => t.id), ['theme-a']);
+	assert.equal(h.loader.getFolderPath(), folderA);
+	assert.equal(h.loader.getErrors().length, 0);
+
+	// 切到 B：仅 B 的主题与错误
+	setFolder(h, folderB, {
+		'theme-b.json': JSON.stringify(themeManifest({ id: 'theme-b', name: 'Theme B' })),
+		'bad.json': '{ broken',
+	});
+	await h.loader.rescan();
+	assert.deepEqual(h.loader.getThemes().map((t) => t.id), ['theme-b']);
+	assert.deepEqual(h.loader.getErrors().map((e) => e.file), ['bad.json']);
+	assert.equal(h.loader.getFolderPath(), folderB);
+	assert.ok(
+		h.loader
+			.getAgentSpec({ folderPath: h.loader.getFolderPath() })
+			.includes(`${folderB}/<id>.json`),
+	);
+
+	// 事件过滤：旧文件夹事件被忽略（不重扫），新文件夹事件触发重扫（+1）
+	const baseline = h.state.readCalls;
+	h.emit('create', new TFile(`${folderA}/new.json`));
+	await delay(340);
+	assert.equal(h.state.readCalls, baseline);
+
+	h.emit('modify', new TFile(`${folderB}/theme-b.json`));
+	await delay(340);
+	// 新文件夹一次重扫会读取 B 里的两个文件（readCalls 按文件计）
+	assert.equal(h.state.readCalls, baseline + 2);
+});

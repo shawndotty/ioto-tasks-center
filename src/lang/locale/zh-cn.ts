@@ -1406,6 +1406,16 @@ const zhCN = [
 	"完全支持 simple / modern / card；glass 部分支持（effects.blur / effects.shadow / effects.aurora 仅 glass 生效）；morandi / sage / nebula / deepseek 仅继承组件样式、色板覆盖不完整（不推荐作新基档）；row / rowHover 在 simple / modern 下可能不改变任务行底色；mode 为 light / dark 时会强制把该色板同时用于浅色与深色界面。",
 	"警告清单",
 	"自检为静态声明检查：核验清单画布实底（mode=auto 时双色板）与注入的 <style> 规则；有已打开任务视图时顺带附上计算样式证据。",
+	"留空恢复默认路径；只扫描该文件夹第一层的 <id>.json；修改后自动重新扫描，当前主题不在新文件夹时会回落到默认主题；不会自动迁移旧主题文件。",
+	"恢复默认",
+	"主题文件夹已切换为：{0}",
+	"主题文件夹路径无效「{0}」：{1}",
+	"不允许绝对路径，请填写相对 vault 根目录的路径",
+	"不允许包含 \"..\" 路径段",
+	"不能把 vault 根目录作为主题文件夹",
+	// eslint-disable-next-line obsidianmd/hardcoded-config-path -- 仅用于提示文案，指代 .obsidian 目录本身
+	"不能使用 .obsidian 目录作为主题文件夹",
+	"该路径指向已存在的文件而不是文件夹",
 ] as const;
 
 export default zhCN;

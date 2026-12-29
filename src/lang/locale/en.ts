@@ -1731,6 +1731,16 @@ const en = {
 	'settings.customTheme.supportNoteDesc': 'Fully supported base: simple / modern / card. Partially supported: glass (effects.blur / effects.shadow / effects.aurora only take effect on glass), morandi / sage / nebula / deepseek (inherit component styles only, palette coverage incomplete; not recommended for new themes). row / rowHover may not change task row backgrounds under simple / modern. mode light / dark forces that palette on both light and dark UI.',
 	'settings.customTheme.warnings': 'Validation warnings',
 	'settings.customTheme.selfCheckStatic': 'Self-check is a static declaration check: verifies opaque canvas (both palettes when mode=auto) and rules present in the injected <style>; computed-style evidence is appended when a Task View is open.',
+	'settings.customTheme.folderPathDesc': 'Leave empty to restore the default folder. Only first-level <id>.json files are scanned. Changes rescan automatically; if the current theme is not in the new folder it falls back to the default theme. Existing theme files are not moved.',
+	'settings.customTheme.folderPathReset': 'Restore default',
+	'notice.customTheme.folderPathChanged': 'Themes folder changed to: {0}',
+	'notice.customTheme.folderPathInvalid': 'Invalid themes folder path "{0}": {1}',
+	'settings.customTheme.folderPathError.absolute': 'absolute paths are not allowed; use a path relative to the vault root',
+	'settings.customTheme.folderPathError.parent': '".." path segments are not allowed',
+	'settings.customTheme.folderPathError.root': 'the vault root cannot be used as the themes folder',
+	// eslint-disable-next-line obsidianmd/hardcoded-config-path -- 仅用于提示文案，指代 .obsidian 目录本身
+	'settings.customTheme.folderPathError.obsidianDir': 'the .obsidian folder cannot be used as the themes folder',
+	'settings.customTheme.folderPathError.notFolder': 'the path points to an existing file, not a folder',
 } as const;
 
 export default en;

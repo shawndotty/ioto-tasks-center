@@ -16,10 +16,10 @@ import {
 	type TasksCenterAppearanceMode,
 } from './settings-types';
 import {
-	DEFAULT_CUSTOM_THEMES_FOLDER,
 	isCustomThemeStyle,
 	type CustomThemeManifest,
 } from './custom-themes/schema';
+import { normalizeCustomThemesFolder } from './custom-themes/folder-path';
 import {
 	isAppearanceStyleId,
 	isProjectListGroupMode,
@@ -128,12 +128,8 @@ export function revalidateThemeSelection(
 	return { appearanceStyle, fellBack };
 }
 
-/** 主题文件夹路径：空白回落默认路径。 */
-export function normalizeCustomThemesFolder(value: unknown): string {
-	return typeof value === 'string' && value.trim()
-		? value.trim()
-		: DEFAULT_CUSTOM_THEMES_FOLDER;
-}
+/** 主题文件夹路径：空白/非法均回落默认路径（见 `custom-themes/folder-path.ts`）。 */
+export { normalizeCustomThemesFolder };
 
 /** 任务中心外观模式：非法值 / 缺键一律回落 `'default'`（保持现状）。 */
 export function normalizeTasksCenterAppearanceMode(

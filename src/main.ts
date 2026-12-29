@@ -186,6 +186,8 @@ import {
 	updateExportImageWithHeader,
 	updateInputRootPath,
 	updateMobileSectionActionsVisible,
+	updateCustomThemesFolder,
+	type CustomThemeFolderUpdateResult,
 	updateOutcomeRootPath,
 	updateOutputRootPath,
 	updateProjectListGroupMode,
@@ -1846,6 +1848,12 @@ export default class IOTOTasksCenter extends Plugin {
 
 	async updateOutcomeRootPath(path: string): Promise<void> {
 		await updateOutcomeRootPath(this, path);
+	}
+
+	async updateCustomThemesFolder(
+		value: unknown,
+	): Promise<CustomThemeFolderUpdateResult> {
+		return updateCustomThemesFolder(this, value);
 	}
 
 	async setProjectHidden(

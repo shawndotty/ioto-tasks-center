@@ -1406,6 +1406,16 @@ const zhTW = [
 	"完全支援 simple / modern / card；glass 部分支援（effects.blur / effects.shadow / effects.aurora 僅 glass 生效）；morandi / sage / nebula / deepseek 僅繼承元件樣式、色板覆蓋不完整（不建議作新基檔）；row / rowHover 在 simple / modern 下可能不改變任務行底色；mode 為 light / dark 時會強制把該色板同時用於淺色與深色介面。",
 	"警告清單",
 	"自我檢查為靜態宣告檢查：核驗清單畫布實底（mode=auto 時雙色板）與注入的 <style> 規則；有已開啟任務檢視時順帶附上計算樣式證據。",
+	"留空還原預設路徑；只掃描該資料夾第一層的 <id>.json；修改後自動重新掃描，目前主題不在新資料夾時會回落到預設主題；不會自動搬移舊主題檔案。",
+	"還原預設",
+	"主題資料夾已切換為：{0}",
+	"主題資料夾路徑無效「{0}」：{1}",
+	"不允許絕對路徑，請填寫相對於 vault 根目錄的路徑",
+	"不允許包含 \"..\" 路徑段",
+	"不能把 vault 根目錄作為主題資料夾",
+	// eslint-disable-next-line obsidianmd/hardcoded-config-path -- 僅用於提示文案，指代 .obsidian 目錄本身
+	"不能使用 .obsidian 目錄作為主題資料夾",
+	"該路徑指向已存在的檔案而不是資料夾",
 ] as const;
 
 export default zhTW;
