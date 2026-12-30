@@ -35,7 +35,21 @@ export interface PdfViewLike {
 	getViewType?: () => string;
 	contentEl?: PdfContainerLike | null;
 	containerEl?: { win?: Window | null } | null;
+	file?: { path?: string } | null;
 }
+
+export interface PdfSelectionSnapshot {
+	text: string;
+	page?: number;
+	capturedAt: number;
+	filePath?: string;
+}
+
+/** 最近一次有效 PDF 选区快照（[[Plan-20261230-103932]] D3）：随视图实例回收。 */
+const pdfSelectionSnapshots = new WeakMap<
+	PdfViewLike,
+	PdfSelectionSnapshot
+>();
 
 export interface PdfSourceActionContext {
 	app: App;
@@ -201,10 +215,153 @@ export function readPdfSelection(view: PdfViewLike): PdfSelectionReadResult {
 }
 
 // ---------------------------------------------------------------------------
+// 选区快照（[[Plan-20261230-103932]] S1）
+// ---------------------------------------------------------------------------
+
+function storePdfSelectionSnapshot(
+	view: PdfViewLike,
+	result: { text: string; page?: number },
+): PdfSelectionSnapshot | null {
+	try {
+		const filePath = view.file?.path;
+		const snapshot: PdfSelectionSnapshot = {
+			text: result.text,
+			...(result.page !== undefined ? { page: result.page } : {}),
+			capturedAt: Date.now(),
+			...(filePath ? { filePath } : {}),
+		};
+		pdfSelectionSnapshots.set(view, snapshot);
+		return snapshot;
+	} catch {
+		return null;
+	}
+}
+
+/** 仅在实时选区可读时写入（覆盖）快照；非 ok 不写也不清。 */
+export function capturePdfSelectionSnapshot(
+	view: PdfViewLike,
+): PdfSelectionSnapshot | null {
+	try {
+		const result = readPdfSelection(view);
+		if (result.status !== 'ok') {
+			return null;
+		}
+		return storePdfSelectionSnapshot(view, result);
+	} catch {
+		return null;
+	}
+}
+
+/** 读取快照；视图切换文件（filePath 不一致）时判旧并清除。 */
+export function peekPdfSelectionSnapshot(
+	view: PdfViewLike,
+): PdfSelectionSnapshot | null {
+	try {
+		const snapshot = pdfSelectionSnapshots.get(view);
+		if (!snapshot) {
+			return null;
+		}
+		const currentPath = view.file?.path;
+		if (
+			snapshot.filePath &&
+			typeof currentPath === 'string' &&
+			snapshot.filePath !== currentPath
+		) {
+			pdfSelectionSnapshots.delete(view);
+			return null;
+		}
+		return snapshot;
+	} catch {
+		return null;
+	}
+}
+
+export function clearPdfSelectionSnapshot(view: PdfViewLike): void {
+	try {
+		pdfSelectionSnapshots.delete(view);
+	} catch {
+		// 清除失败不影响 PDF 阅读
+	}
+}
+
+function collectPdfViews(
+	app: App,
+	extraWorkspaces?: readonly Workspace[],
+): PdfViewLike[] {
+	const views: PdfViewLike[] = [];
+	const seen = new Set<PdfViewLike>();
+	const workspaces: Array<Workspace | null | undefined> = [
+		app?.workspace,
+		...(extraWorkspaces ?? []),
+	];
+	for (const workspace of workspaces) {
+		if (!workspace) {
+			continue;
+		}
+		try {
+			workspace.iterateAllLeaves((leaf) => {
+				const view = getPdfViewFromLeaf(leaf);
+				if (view && !seen.has(view)) {
+					seen.add(view);
+					views.push(view);
+				}
+			});
+		} catch {
+			// 单个 workspace 遍历失败时跳过
+		}
+	}
+	return views;
+}
+
+/** 遍历主工作区 + popout 所有 PDF 视图并捕获快照。 */
+export function capturePdfSelectionSnapshots(
+	app: App,
+	extraWorkspaces?: readonly Workspace[],
+): void {
+	try {
+		for (const view of collectPdfViews(app, extraWorkspaces)) {
+			capturePdfSelectionSnapshot(view);
+		}
+	} catch {
+		// 捕获失败不影响 PDF 阅读
+	}
+}
+
+/** pointerdown 目标落在某 PDF 的 `.pdf-viewer-container` 内时清除该视图快照。 */
+export function clearPdfSelectionSnapshotAtTarget(
+	app: App,
+	extraWorkspaces: readonly Workspace[] | undefined,
+	target: unknown,
+): void {
+	try {
+		if (!target || typeof target !== 'object') {
+			return;
+		}
+		for (const view of collectPdfViews(app, extraWorkspaces)) {
+			const container = view.contentEl?.querySelector?.(
+				'.pdf-viewer-container',
+			);
+			if (!container || typeof container !== 'object') {
+				continue;
+			}
+			const containerLike = container as PdfContainerLike;
+			if (
+				container === target ||
+				containerLike.contains?.(target) === true
+			) {
+				clearPdfSelectionSnapshot(view);
+			}
+		}
+	} catch {
+		// 清除失败不影响 PDF 阅读
+	}
+}
+
+// ---------------------------------------------------------------------------
 // 动作编排
 // ---------------------------------------------------------------------------
 
-/** 执行 PDF 来源动作：读取选区 → 解析目标 → 复用共享文本内核写入。 */
+/** 执行 PDF 来源动作：读取选区（实时 → 快照）→ 解析目标 → 复用共享文本内核写入。 */
 export async function runPdfSourceAction(
 	commandId: PdfSourceCommandId,
 	context: PdfSourceActionContext,
@@ -215,16 +372,27 @@ export async function runPdfSourceAction(
 		return;
 	}
 
-	const result = readPdfSelection(view);
-	if (result.status === 'unavailable') {
-		new Notice(t('notice.pdfSource.selectionUnavailable'));
+	const live = readPdfSelection(view);
+	let text: string | null = null;
+	if (live.status === 'ok') {
+		text = live.text;
+		storePdfSelectionSnapshot(view, live);
+	} else {
+		const snapshot = peekPdfSelectionSnapshot(view);
+		if (snapshot) {
+			text = snapshot.text;
+		}
+	}
+	if (text === null) {
+		new Notice(
+			t(
+				live.status === 'unavailable'
+					? 'notice.pdfSource.selectionUnavailable'
+					: 'notice.pdfSource.noSelection',
+			),
+		);
 		return;
 	}
-	if (result.status === 'empty') {
-		new Notice(t('notice.pdfSource.noSelection'));
-		return;
-	}
-	const text = result.text;
 
 	const targetFile = await resolveExternalSourceTargetFile(context.app, {
 		tasksRootPath: context.tasksRootPath,

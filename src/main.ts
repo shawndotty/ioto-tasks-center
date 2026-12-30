@@ -141,9 +141,10 @@ import {
 } from './tasks-center/web-source-actions';
 import {
 	appendPdfSelectionMenuItems,
+	capturePdfSelectionSnapshots,
+	clearPdfSelectionSnapshotAtTarget,
 	getActivePdfView,
 	getPdfViewFromLeaf,
-	readPdfSelection,
 	runPdfSourceAction,
 	type PdfSourceActionContext,
 	type PdfSourceCommandId,
@@ -285,6 +286,9 @@ export default class IOTOTasksCenter extends Plugin {
 	private readonly popoutWorkspaces = new Set<Workspace>();
 	/** Web viewer 标签页 `⋯` 菜单：popout workspace → leaf-menu 监听 ref。 */
 	private readonly popoutLeafMenuRefs = new Map<Workspace, EventRef>();
+
+	/** PDF 选区快照文档监听：各 window document → 清理函数（[[Plan-20261230-103932]] S2）。 */
+	private readonly pdfSelectionDocCleanups = new Map<Document, () => void>();
 	/** 解析缓存持久化接线（[[Plan-20261127-142715]] §P0-1-3）。 */
 	private taskFileCacheShardPath: string | null = null;
 	private taskFileCacheFlushTimer: number | null = null;
@@ -928,8 +932,8 @@ export default class IOTOTasksCenter extends Plugin {
 				return true;
 			},
 		});
-		// PDF 选区 2 条命令（[[Plan-20261230-100637]] S2）：仅激活叶为 pdf 且存在可读选区时出现。
-		// PDF 选区同步可读，故无选区时命令直接隐藏（而非出现后 Notice）。
+		// PDF 选区 2 条命令（[[Plan-20261230-100637]] S2，口径改见 [[Plan-20261230-103932]] D2）：
+		// 仅激活叶为 pdf 时出现；无选区由动作层给 Notice（不再隐藏命令）。
 		this.addCommand({
 			id: 'itc-create-task-from-pdf-selection',
 			name: t('command.createTaskFromPdfSelection'),
@@ -937,7 +941,7 @@ export default class IOTOTasksCenter extends Plugin {
 				const active = getActivePdfView(this.app, [
 					...this.popoutWorkspaces,
 				]);
-				if (!active || readPdfSelection(active.view).status !== 'ok') {
+				if (!active) {
 					return false;
 				}
 				if (!checking) {
@@ -962,7 +966,7 @@ export default class IOTOTasksCenter extends Plugin {
 				const active = getActivePdfView(this.app, [
 					...this.popoutWorkspaces,
 				]);
-				if (!active || readPdfSelection(active.view).status !== 'ok') {
+				if (!active) {
 					return false;
 				}
 				if (!checking) {
@@ -1533,6 +1537,7 @@ export default class IOTOTasksCenter extends Plugin {
 		this.registerTaskNoteMenuEvent();
 		this.registerFileLinkMenuEvent();
 		this.registerWebSourceMenuEvent();
+		this.registerPdfSelectionCaptureEvents();
 		// 非任务笔记 ↔ 任务文件绑定：自定义图标 + 标签页标题区图标管理器（[[Plan-20261217-213823]] §4.5）。
 		registerLinkedTaskIcon();
 		this.registerPopoutWorkspaceEvents();
@@ -2722,6 +2727,87 @@ export default class IOTOTasksCenter extends Plugin {
 				workspace.offref(ref);
 			}
 			this.popoutLeafMenuRefs.clear();
+		});
+	}
+
+	// PDF 选区快照文档监听（[[Plan-20261230-103932]] S2）：主窗口与每个 popout 的 document
+	// 上挂 selectionchange（捕获）+ pointerdown（容器内清除）；按 document 去重并随卸载清理。
+	private registerPdfSelectionCaptureEvents(): void {
+		const attachDocument = (doc: Document | null | undefined) => {
+			if (!doc || this.pdfSelectionDocCleanups.has(doc)) {
+				return;
+			}
+			try {
+				const onSelectionChange = () => {
+					capturePdfSelectionSnapshots(this.app, [
+						...this.popoutWorkspaces,
+					]);
+				};
+				const onPointerDown = (evt: PointerEvent) => {
+					clearPdfSelectionSnapshotAtTarget(
+						this.app,
+						[...this.popoutWorkspaces],
+						evt.target,
+					);
+				};
+				doc.addEventListener('selectionchange', onSelectionChange);
+				doc.addEventListener('pointerdown', onPointerDown, {
+					capture: true,
+				});
+				this.pdfSelectionDocCleanups.set(doc, () => {
+					doc.removeEventListener(
+						'selectionchange',
+						onSelectionChange,
+					);
+					doc.removeEventListener(
+						'pointerdown',
+						onPointerDown,
+						true,
+					);
+				});
+			} catch {
+				// 挂载失败不影响 PDF 阅读
+			}
+		};
+		const detachDocument = (doc: Document | null | undefined) => {
+			if (!doc) {
+				return;
+			}
+			const cleanup = this.pdfSelectionDocCleanups.get(doc);
+			if (!cleanup) {
+				return;
+			}
+			try {
+				cleanup();
+			} catch {
+				// 清理失败不抛错
+			}
+			this.pdfSelectionDocCleanups.delete(doc);
+		};
+
+		// 主窗口 document 固定为主窗口，不能随活动窗口切换
+		attachDocument(window.document);
+		this.registerEvent(
+			this.app.workspace.on('window-open', (win) => {
+				// popout 窗口自身 document（不随活动窗口切换）
+				attachDocument((win as unknown as Window).document);
+			}),
+		);
+		this.registerEvent(
+			this.app.workspace.on('window-close', (win) => {
+				// popout 窗口自身 document（不随活动窗口切换）
+				detachDocument((win as unknown as Window).document);
+			}),
+		);
+		this.register(() => {
+			for (const cleanup of this.pdfSelectionDocCleanups.values()) {
+				try {
+					cleanup();
+				} catch {
+					// 清理失败不抛错
+				}
+			}
+			this.pdfSelectionDocCleanups.clear();
 		});
 	}
 

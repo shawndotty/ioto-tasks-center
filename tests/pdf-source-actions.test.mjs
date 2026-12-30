@@ -14,8 +14,13 @@ const { TFile, Menu } = await jiti.import('./stubs/obsidian.mjs');
 const { t } = await jiti.import('../src/lang/helpter.ts');
 const {
 	appendPdfSelectionMenuItems,
+	capturePdfSelectionSnapshot,
+	capturePdfSelectionSnapshots,
+	clearPdfSelectionSnapshot,
+	clearPdfSelectionSnapshotAtTarget,
 	getActivePdfView,
 	getPdfViewFromLeaf,
+	peekPdfSelectionSnapshot,
 	readPdfSelection,
 	runPdfSourceAction,
 } = await jiti.import('../src/tasks-center/pdf-source-actions.ts');
@@ -46,12 +51,20 @@ function fakePdfView(options = {}) {
 		ownerDocument: null,
 	};
 	const range = {
-		commonAncestorContainer: options.ancestor ?? 'inside-node',
-		startContainer: options.startContainer ?? 'inside-node',
+		get commonAncestorContainer() {
+			return options.ancestor ?? 'inside-node';
+		},
+		get startContainer() {
+			return options.startContainer ?? 'inside-node';
+		},
 	};
 	const selection = {
-		rangeCount: options.rangeCount ?? 1,
-		isCollapsed: options.isCollapsed ?? false,
+		get rangeCount() {
+			return options.rangeCount ?? 1;
+		},
+		get isCollapsed() {
+			return options.isCollapsed ?? false;
+		},
 		getRangeAt: () => range,
 		toString: () => options.selectionText ?? '  第一行\r\n第二行  ',
 	};
@@ -81,6 +94,7 @@ function fakePdfView(options = {}) {
 		getViewType: () => 'pdf',
 		contentEl,
 		containerEl: options.win === false ? null : { win: doc.defaultView },
+		file: options.filePath ? { path: options.filePath } : null,
 	};
 }
 
@@ -438,4 +452,256 @@ test('runPdfSourceAction：activeLeaf 在 popout 命中时也能动作', async (
 		h.contents.get('3-任务/项目A/任务-甲.md'),
 		/- \[ \] 弹出窗口选区/,
 	);
+});
+
+// ---------------------------------------------------------------------------
+// 选区快照（[[Plan-20261230-103932]] S3）
+// ---------------------------------------------------------------------------
+
+test('capturePdfSelectionSnapshot：仅 ok 时写入，非 ok 不覆盖不清除', () => {
+	const options = {
+		selectionText: '选区A',
+		startContainer: pageStartContainer('2'),
+	};
+	const view = fakePdfView(options);
+	const snapshot = capturePdfSelectionSnapshot(view);
+	assert.equal(snapshot?.text, '选区A');
+	assert.equal(snapshot?.page, 2);
+	assert.equal(typeof snapshot?.capturedAt, 'number');
+	const peeked = peekPdfSelectionSnapshot(view);
+	assert.equal(peeked?.text, '选区A');
+	assert.equal(peeked?.page, 2);
+
+	options.isCollapsed = true;
+	assert.equal(capturePdfSelectionSnapshot(view), null);
+	assert.equal(peekPdfSelectionSnapshot(view)?.text, '选区A');
+
+	const missing = fakePdfView({ container: false });
+	assert.equal(capturePdfSelectionSnapshot(missing), null);
+	assert.equal(peekPdfSelectionSnapshot(missing), null);
+
+	options.isCollapsed = false;
+	options.selectionText = '新选区B';
+	assert.equal(capturePdfSelectionSnapshot(view)?.text, '新选区B');
+	assert.equal(peekPdfSelectionSnapshot(view)?.text, '新选区B');
+
+	clearPdfSelectionSnapshot(view);
+	assert.equal(peekPdfSelectionSnapshot(view), null);
+});
+
+test('peekPdfSelectionSnapshot：filePath 变化判旧并清除', () => {
+	const view = fakePdfView({ selectionText: '文件A选区', filePath: 'a.pdf' });
+	const snapshot = capturePdfSelectionSnapshot(view);
+	assert.equal(snapshot?.filePath, 'a.pdf');
+	assert.equal(peekPdfSelectionSnapshot(view)?.text, '文件A选区');
+
+	view.file = { path: 'b.pdf' };
+	assert.equal(peekPdfSelectionSnapshot(view), null);
+	// 判旧后已删除：切回原路径也读不到
+	view.file = { path: 'a.pdf' };
+	assert.equal(peekPdfSelectionSnapshot(view), null);
+});
+
+test('capturePdfSelectionSnapshots：遍历主工作区 + popout 的 PDF leaf', () => {
+	const mainPdf = pdfLeaf({ selectionText: '主选区' });
+	const nonPdf = { view: { getViewType: () => 'markdown' } };
+	const popoutPdf = pdfLeaf({ selectionText: '弹出选区' });
+	const app = {
+		workspace: {
+			iterateAllLeaves: (callback) => {
+				callback(mainPdf);
+				callback(nonPdf);
+			},
+		},
+	};
+	const popout = {
+		iterateAllLeaves: (callback) => callback(popoutPdf),
+	};
+	capturePdfSelectionSnapshots(app, [popout]);
+	assert.equal(peekPdfSelectionSnapshot(mainPdf.view)?.text, '主选区');
+	assert.equal(peekPdfSelectionSnapshot(popoutPdf.view)?.text, '弹出选区');
+
+	// iterateAllLeaves 缺失 / 抛错不抛
+	const brokenApp = {
+		workspace: {
+			iterateAllLeaves: () => {
+				throw new Error('boom');
+			},
+		},
+	};
+	assert.doesNotThrow(() => capturePdfSelectionSnapshots(brokenApp, []));
+	assert.doesNotThrow(() => capturePdfSelectionSnapshots({}, []));
+});
+
+test('clearPdfSelectionSnapshotAtTarget：容器内目标清除、容器外/空目标保留', () => {
+	const view = fakePdfView({ selectionText: '待清除选区' });
+	const app = {
+		workspace: { iterateAllLeaves: (callback) => callback({ view }) },
+	};
+	capturePdfSelectionSnapshot(view);
+
+	const outsideTarget = { name: 'outside-node' };
+	const insideTarget = { name: 'inside-node' };
+	view.contentEl = {
+		querySelector: () => ({
+			contains: (node) => node === insideTarget,
+		}),
+	};
+	capturePdfSelectionSnapshot(view);
+
+	clearPdfSelectionSnapshotAtTarget(app, [], outsideTarget);
+	assert.equal(peekPdfSelectionSnapshot(view)?.text, '待清除选区');
+	clearPdfSelectionSnapshotAtTarget(app, [], null);
+	clearPdfSelectionSnapshotAtTarget(app, [], 'not-object-placeholder');
+	assert.equal(peekPdfSelectionSnapshot(view)?.text, '待清除选区');
+
+	clearPdfSelectionSnapshotAtTarget(app, [], insideTarget);
+	assert.equal(peekPdfSelectionSnapshot(view), null);
+
+	// contains 返回 false 时不清除
+	const keepTarget = { name: 'keep-node' };
+	const view2 = fakePdfView({ selectionText: '保留选区' });
+	const originalQuery = view2.contentEl.querySelector;
+	capturePdfSelectionSnapshot(view2);
+	view2.contentEl = {
+		querySelector: (selector) => {
+			const container = originalQuery(selector);
+			return container
+				? { ...container, contains: () => false }
+				: container;
+		},
+	};
+	const app2 = {
+		workspace: { iterateAllLeaves: (callback) => callback({ view: view2 }) },
+	};
+	clearPdfSelectionSnapshotAtTarget(app2, [], keepTarget);
+	assert.equal(peekPdfSelectionSnapshot(view2)?.text, '保留选区');
+});
+
+test('runPdfSourceAction：实时选区为空时回退快照写入', async () => {
+	resetObservers();
+	const options = { selectionText: '快照选区' };
+	const view = fakePdfView(options);
+	capturePdfSelectionSnapshot(view);
+	options.isCollapsed = true;
+
+	const h = makeHarness({
+		activeFile: new TFile('3-任务/项目A/任务-甲.md'),
+	});
+	await runPdfSourceAction(
+		'itc-create-task-from-pdf-selection',
+		makeContext(h, { leaf: { view } }),
+	);
+	assert.match(
+		h.contents.get('3-任务/项目A/任务-甲.md'),
+		/- \[ \] 快照选区/,
+	);
+	assert.equal(h.calls.processFrontMatter.length, 0);
+});
+
+test('runPdfSourceAction：实时选区 ok 时使用实时文本并更新快照', async () => {
+	resetObservers();
+	const options = { selectionText: '旧文本' };
+	const view = fakePdfView(options);
+	capturePdfSelectionSnapshot(view);
+	options.selectionText = '实时新文本';
+
+	const h = makeHarness({
+		activeFile: new TFile('3-任务/项目A/任务-甲.md'),
+	});
+	await runPdfSourceAction(
+		'itc-create-task-from-pdf-selection',
+		makeContext(h, { leaf: { view } }),
+	);
+	assert.match(
+		h.contents.get('3-任务/项目A/任务-甲.md'),
+		/- \[ \] 实时新文本/,
+	);
+	assert.equal(peekPdfSelectionSnapshot(view)?.text, '实时新文本');
+});
+
+test('runPdfSourceAction：实时为空且无快照 → noSelection 且不写盘', async () => {
+	resetObservers();
+	const h = makeHarness({
+		activeFile: new TFile('3-任务/项目A/任务-甲.md'),
+	});
+	const before = h.contents.get('3-任务/项目A/任务-甲.md');
+	const view = fakePdfView({ isCollapsed: true });
+	await runPdfSourceAction(
+		'itc-create-task-from-pdf-selection',
+		makeContext(h, { leaf: { view } }),
+	);
+	assert.ok(
+		noticeInstances.some((notice) =>
+			/No text is selected in the PDF|PDF 中没有选中内容/.test(
+				notice.message,
+			),
+		),
+	);
+	assert.equal(h.contents.get('3-任务/项目A/任务-甲.md'), before);
+	assert.equal(h.calls.vaultProcess.length, 0);
+});
+
+test('runPdfSourceAction：unavailable 无快照给 Notice，有快照则按快照写入', async () => {
+	resetObservers();
+	const h = makeHarness({
+		activeFile: new TFile('3-任务/项目A/任务-甲.md'),
+	});
+	const before = h.contents.get('3-任务/项目A/任务-甲.md');
+	const view = fakePdfView({ selectionText: '不可读' });
+	view.contentEl = { querySelector: () => null };
+	await runPdfSourceAction(
+		'itc-create-task-from-pdf-selection',
+		makeContext(h, { leaf: { view } }),
+	);
+	assert.ok(
+		noticeInstances.some((notice) =>
+			/Could not read the selection from the PDF|无法读取 PDF 选中内容/.test(
+				notice.message,
+			),
+		),
+	);
+	assert.equal(h.contents.get('3-任务/项目A/任务-甲.md'), before);
+	assert.equal(h.calls.vaultProcess.length, 0);
+
+	resetObservers();
+	const options = { selectionText: '快照回退文本' };
+	const viewWithSnapshot = fakePdfView(options);
+	capturePdfSelectionSnapshot(viewWithSnapshot);
+	viewWithSnapshot.contentEl = { querySelector: () => null };
+	await runPdfSourceAction(
+		'itc-create-task-from-pdf-selection',
+		makeContext(h, { leaf: { view: viewWithSnapshot } }),
+	);
+	assert.match(
+		h.contents.get('3-任务/项目A/任务-甲.md'),
+		/- \[ \] 快照回退文本/,
+	);
+});
+
+test('runPdfSourceAction：取消选区清除快照后给 noSelection 且不写盘', async () => {
+	resetObservers();
+	const options = { selectionText: '旧选区' };
+	const view = fakePdfView(options);
+	capturePdfSelectionSnapshot(view);
+	clearPdfSelectionSnapshot(view);
+	options.isCollapsed = true;
+
+	const h = makeHarness({
+		activeFile: new TFile('3-任务/项目A/任务-甲.md'),
+	});
+	const before = h.contents.get('3-任务/项目A/任务-甲.md');
+	await runPdfSourceAction(
+		'itc-create-task-from-pdf-selection',
+		makeContext(h, { leaf: { view } }),
+	);
+	assert.ok(
+		noticeInstances.some((notice) =>
+			/No text is selected in the PDF|PDF 中没有选中内容/.test(
+				notice.message,
+			),
+		),
+	);
+	assert.equal(h.contents.get('3-任务/项目A/任务-甲.md'), before);
+	assert.equal(h.calls.vaultProcess.length, 0);
 });
