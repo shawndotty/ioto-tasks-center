@@ -1741,6 +1741,18 @@ const en = {
 	// eslint-disable-next-line obsidianmd/hardcoded-config-path -- 仅用于提示文案，指代 .obsidian 目录本身
 	'settings.customTheme.folderPathError.obsidianDir': 'the .obsidian folder cannot be used as the themes folder',
 	'settings.customTheme.folderPathError.notFolder': 'the path points to an existing file, not a folder',
+	'command.createTaskFromWebPage': 'Create task from web page URL',
+	'command.insertEntryTemplateFromWebPage': 'Use entry template from web page URL',
+	'command.createTaskFromWebSelection': 'Create task from web page selection',
+	'command.insertEntryTemplateFromWebSelection': 'Use entry template from web page selection',
+	'webSource.menu.createTaskFromPage': 'Create task from page URL',
+	'webSource.menu.useEntryTemplateFromPage': 'Use entry template from page URL',
+	'webSource.menu.createTaskFromSelection': 'Create task from page selection',
+	'webSource.menu.useEntryTemplateFromPageSelection': 'Use entry template from page selection',
+	'notice.webSource.noPageUrl': 'This web tab has no valid page URL.',
+	'notice.webSource.noSelection': 'No text is selected on the web page.',
+	'notice.webSource.selectionUnavailable':
+		'Could not read the selection from the web page. Try again after the page loads, or copy the text first.',
 } as const;
 
 export default en;

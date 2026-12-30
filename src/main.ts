@@ -4,7 +4,10 @@ import {
 	Platform,
 	Plugin,
 	TFile,
+	type EventRef,
+	type Menu,
 	type Workspace,
+	type WorkspaceLeaf,
 	type WorkspaceWindow,
 } from 'obsidian';
 import { t } from './lang/helpter';
@@ -127,6 +130,15 @@ import {
 	type FileLinkCommandContext,
 	type FileLinkCommandId,
 } from './tasks-center/file-link-actions';
+import {
+	appendWebSourceMenuItems,
+	getActiveWebViewer,
+	getWebViewerFromLeaf,
+	readWebPageUrl,
+	runWebSourceAction,
+	type WebSourceActionContext,
+	type WebSourceCommandId,
+} from './tasks-center/web-source-actions';
 import {
 	LinkedTaskIconManager,
 	registerLinkedTaskIcon,
@@ -262,6 +274,8 @@ export default class IOTOTasksCenter extends Plugin {
 	private linkedTaskIconManager: LinkedTaskIconManager | null = null;
 	/** 非任务笔记 ↔ 任务文件绑定：popout 等主工作区之外的工作区集合。 */
 	private readonly popoutWorkspaces = new Set<Workspace>();
+	/** Web viewer 标签页 `⋯` 菜单：popout workspace → leaf-menu 监听 ref。 */
+	private readonly popoutLeafMenuRefs = new Map<Workspace, EventRef>();
 	/** 解析缓存持久化接线（[[Plan-20261127-142715]] §P0-1-3）。 */
 	private taskFileCacheShardPath: string | null = null;
 	private taskFileCacheFlushTimer: number | null = null;
@@ -803,6 +817,108 @@ export default class IOTOTasksCenter extends Plugin {
 			},
 		});
 		// 基于选中卡的交付物使用条目模板（[[Plan-20261216-055711]]）：右键入口的命令化薄包装。
+		// 网页来源 4 条命令（[[Plan-20261230-093510]] S3）：仅激活叶为 webviewer 时出现。
+		// page 类额外要求有效 http(s) 网址；selection 类只门控到视图类型（选区异步）。
+		this.addCommand({
+			id: 'itc-create-task-from-web-page',
+			name: t('command.createTaskFromWebPage'),
+			checkCallback: (checking) => {
+				const active = getActiveWebViewer(this.app, [
+					...this.popoutWorkspaces,
+				]);
+				if (!active || readWebPageUrl(active.view) === null) {
+					return false;
+				}
+				if (!checking) {
+					this.runWebSourceCommand(
+						'itc-create-task-from-web-page',
+						{
+							app: this.app,
+							leaf: active.leaf,
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						},
+					);
+				}
+				return true;
+			},
+		});
+		this.addCommand({
+			id: 'itc-insert-entry-template-from-web-page',
+			name: t('command.insertEntryTemplateFromWebPage'),
+			checkCallback: (checking) => {
+				const active = getActiveWebViewer(this.app, [
+					...this.popoutWorkspaces,
+				]);
+				if (!active || readWebPageUrl(active.view) === null) {
+					return false;
+				}
+				if (!checking) {
+					this.runWebSourceCommand(
+						'itc-insert-entry-template-from-web-page',
+						{
+							app: this.app,
+							leaf: active.leaf,
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						},
+					);
+				}
+				return true;
+			},
+		});
+		this.addCommand({
+			id: 'itc-create-task-from-web-selection',
+			name: t('command.createTaskFromWebSelection'),
+			checkCallback: (checking) => {
+				const active = getActiveWebViewer(this.app, [
+					...this.popoutWorkspaces,
+				]);
+				if (!active) {
+					return false;
+				}
+				if (!checking) {
+					this.runWebSourceCommand(
+						'itc-create-task-from-web-selection',
+						{
+							app: this.app,
+							leaf: active.leaf,
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						},
+					);
+				}
+				return true;
+			},
+		});
+		this.addCommand({
+			id: 'itc-insert-entry-template-from-web-selection',
+			name: t('command.insertEntryTemplateFromWebSelection'),
+			checkCallback: (checking) => {
+				const active = getActiveWebViewer(this.app, [
+					...this.popoutWorkspaces,
+				]);
+				if (!active) {
+					return false;
+				}
+				if (!checking) {
+					this.runWebSourceCommand(
+						'itc-insert-entry-template-from-web-selection',
+						{
+							app: this.app,
+							leaf: active.leaf,
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						},
+					);
+				}
+				return true;
+			},
+		});
 		this.addCommand({
 			id: 'itc-create-task-from-deliverable',
 			name: t('command.createTaskFromDeliverable'),
@@ -1355,6 +1471,7 @@ export default class IOTOTasksCenter extends Plugin {
 		this.registerViewToggleEvents();
 		this.registerTaskNoteMenuEvent();
 		this.registerFileLinkMenuEvent();
+		this.registerWebSourceMenuEvent();
 		// 非任务笔记 ↔ 任务文件绑定：自定义图标 + 标签页标题区图标管理器（[[Plan-20261217-213823]] §4.5）。
 		registerLinkedTaskIcon();
 		this.registerPopoutWorkspaceEvents();
@@ -2419,6 +2536,98 @@ export default class IOTOTasksCenter extends Plugin {
 	// 文件浏览器右键 / 移动端长按单个文件，以及笔记视图标题栏 `⋯`（`more-options`）：
 	// 基于文件链接创建任务或使用条目模板。仅放行 `file-explorer-context-menu` 与
 	// `more-options` 来源；文件夹与多选右键不在本入口范围内。
+	private runWebSourceCommand(
+		commandId: WebSourceCommandId,
+		context: Omit<WebSourceActionContext, 'extraWorkspaces'>,
+	): void {
+		void runWebSourceAction(commandId, {
+			...context,
+			extraWorkspaces: [...this.popoutWorkspaces],
+		})
+			.catch((error: unknown) => {
+				const message =
+					error instanceof Error ? error.message : String(error);
+				new Notice(message);
+			})
+			.finally(() => {
+				this.linkedTaskIconManager?.syncAll();
+			});
+	}
+
+	// Web viewer 标签页 `⋯` 菜单（[[Plan-20261230-093510]] S3）：`leaf-menu` 是核心事实
+	// 行为事件（核心书签在用），未在 obsidian.d.ts 声明，用本地最小类型做鸭子类型监听。
+	// 主工作区直接监听；popout workspace 在 window-open 时挂、window-close 时 offref。
+	private registerWebSourceMenuEvent(): void {
+		type LeafMenuWorkspaceLike = Workspace & {
+			on(
+				name: 'leaf-menu',
+				callback: (menu: Menu, leaf: WorkspaceLeaf) => unknown,
+				ctx?: unknown,
+			): EventRef;
+		};
+		const handleLeafMenu = (menu: Menu, leaf: WorkspaceLeaf) => {
+			const view = getWebViewerFromLeaf(leaf);
+			if (!view) {
+				return;
+			}
+			appendWebSourceMenuItems(menu, {
+				onRun: (commandId) => {
+					if (typeof menu.hide === 'function') {
+						menu.hide();
+					}
+					this.runWebSourceCommand(commandId, {
+						app: this.app,
+						leaf,
+						tasksRootPath: this.settings.tasksRootPath,
+						entryTemplateConfig:
+							this.settings.entryTemplateConfig,
+					});
+				},
+			});
+		};
+		this.registerEvent(
+			(
+				this.app.workspace as unknown as LeafMenuWorkspaceLike
+			).on('leaf-menu', handleLeafMenu),
+		);
+		this.registerEvent(
+			this.app.workspace.on('window-open', (win) => {
+				const workspace = (
+					win as WorkspaceWindow & { workspace?: Workspace }
+				).workspace;
+				if (!workspace || this.popoutLeafMenuRefs.has(workspace)) {
+					return;
+				}
+				const ref = (
+					workspace as unknown as LeafMenuWorkspaceLike
+				).on('leaf-menu', handleLeafMenu);
+				this.popoutLeafMenuRefs.set(workspace, ref);
+			}),
+		);
+		this.registerEvent(
+			this.app.workspace.on('window-close', (win) => {
+				const workspace = (
+					win as WorkspaceWindow & { workspace?: Workspace }
+				).workspace;
+				if (!workspace) {
+					return;
+				}
+				const ref = this.popoutLeafMenuRefs.get(workspace);
+				if (!ref) {
+					return;
+				}
+				workspace.offref(ref);
+				this.popoutLeafMenuRefs.delete(workspace);
+			}),
+		);
+		this.register(() => {
+			for (const [workspace, ref] of this.popoutLeafMenuRefs) {
+				workspace.offref(ref);
+			}
+			this.popoutLeafMenuRefs.clear();
+		});
+	}
+
 	private registerFileLinkMenuEvent(): void {
 		this.registerEvent(
 			this.app.workspace.on('file-menu', (menu, file, source) => {

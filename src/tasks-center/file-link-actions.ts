@@ -20,17 +20,16 @@ import {
 
 import { t } from '../lang/helpter';
 import {
+	resolveExternalSourceTargetFile,
+} from './external-source-target';
+import {
 	runCreateTaskFromLinkedText,
 	runInsertEntryTemplateFromLinkedText,
-	pickTaskFile,
 } from './linked-task-actions';
 import { buildFileWikilink } from './note-link-target';
-import {
-	collectOpenTaskViewFiles,
-	orderTaskCandidates,
-} from './open-task-views';
 import type { EntryTemplateConfig } from './task-entry-template';
-import { isTaskSwitchTargetFile } from './task-note-menu';
+
+export { resolveActiveTaskNoteFile } from './external-source-target';
 
 export const FILE_EXPLORER_MENU_SOURCE = 'file-explorer-context-menu';
 /** 笔记视图标题栏 `⋯`（更多选项）触发的 file-menu 来源。 */
@@ -40,10 +39,6 @@ export const FILE_LINK_MENU_SOURCES: ReadonlySet<string> = new Set([
 	FILE_EXPLORER_MENU_SOURCE,
 	NOTE_VIEW_MORE_OPTIONS_SOURCE,
 ]);
-
-// 与 views/iotoTasksCenterView.ts、views/quadrant/constants.ts 的视图类型同值。
-const TASKS_CENTER_VIEW_TYPE = 'IOTOTasksCenter';
-const PRIORITY_QUADRANT_VIEW_TYPE = 'IOTOPriorityQuadrant';
 
 export type FileLinkCommandId =
 	| 'itc-create-task-from-file-link'
@@ -57,15 +52,6 @@ export interface FileLinkCommandContext {
 	tasksRootPath: string;
 	entryTemplateConfig: EntryTemplateConfig;
 	extraWorkspaces?: readonly Workspace[];
-}
-
-interface ActiveLeafViewLike {
-	getViewType?: () => string;
-	openedTaskPath?: unknown;
-}
-
-interface ActiveLeafLike {
-	view?: ActiveLeafViewLike | null;
 }
 
 /** 菜单来源门控：文件浏览器右键 / 长按或笔记视图标题栏 `⋯` 的文件返回该文件。 */
@@ -103,47 +89,6 @@ export function appendFileLinkMenuItems(
 	);
 }
 
-function resolveOpenedTaskFile(
-	app: App,
-	leaf: ActiveLeafLike | null | undefined,
-	tasksRootPath: string,
-): TFile | null {
-	const view = leaf?.view;
-	const viewType = view?.getViewType?.();
-	if (
-		viewType !== TASKS_CENTER_VIEW_TYPE &&
-		viewType !== PRIORITY_QUADRANT_VIEW_TYPE
-	) {
-		return null;
-	}
-	const path = view?.openedTaskPath;
-	if (typeof path !== 'string' || path.length === 0) {
-		return null;
-	}
-	const file = app.vault.getAbstractFileByPath(path);
-	if (!(file instanceof TFile)) {
-		return null;
-	}
-	return isTaskSwitchTargetFile(file, tasksRootPath) ? file : null;
-}
-
-/** 解析当前激活的任务笔记：合法活动文件优先，其次任务中心 / 矩阵当前打开的任务。 */
-export function resolveActiveTaskNoteFile(
-	app: App,
-	tasksRootPath: string,
-): TFile | null {
-	const activeFile = app.workspace.getActiveFile();
-	if (activeFile && isTaskSwitchTargetFile(activeFile, tasksRootPath)) {
-		return activeFile;
-	}
-	// activeLeaf 只用于读取当前激活叶的视图类型与 openedTaskPath，公开 API 不暴露该状态。
-	const leaf =
-		// eslint-disable-next-line @typescript-eslint/no-deprecated
-		(app.workspace.activeLeaf as unknown as ActiveLeafLike | null | undefined) ??
-		null;
-	return resolveOpenedTaskFile(app, leaf, tasksRootPath);
-}
-
 /** 解析写入目标：激活任务笔记优先，否则按打开任务视图 / 选择器回退（不绑定）。 */
 export async function resolveFileLinkTargetFile(
 	app: App,
@@ -153,39 +98,11 @@ export async function resolveFileLinkTargetFile(
 		extraWorkspaces?: readonly Workspace[];
 	},
 ): Promise<TFile | null> {
-	const active = resolveActiveTaskNoteFile(app, options.tasksRootPath);
-	if (active) {
-		return active;
-	}
-
-	const openFiles = collectOpenTaskViewFiles(app, {
+	return resolveExternalSourceTargetFile(app, {
 		tasksRootPath: options.tasksRootPath,
-		sourcePath: sourceFile.path,
 		extraWorkspaces: options.extraWorkspaces,
+		sourcePath: sourceFile.path,
 	});
-	if (openFiles.length === 1) {
-		return openFiles[0] ?? null;
-	}
-
-	const candidates = app.vault
-		.getMarkdownFiles()
-		.filter((file) =>
-			isTaskSwitchTargetFile(file, options.tasksRootPath),
-		);
-	if (candidates.length === 0) {
-		new Notice(t('notice.linkedTask.noTaskFile'));
-		return null;
-	}
-
-	if (openFiles.length >= 2) {
-		const openPaths = new Set(openFiles.map((file) => file.path));
-		const ordered = orderTaskCandidates(
-			candidates,
-			openFiles.map((file) => file.path),
-		);
-		return pickTaskFile(app, ordered, { openPaths });
-	}
-	return pickTaskFile(app, candidates);
 }
 
 /** 执行文件链接动作：解析目标 → 自引用守卫 → 普通链接文本 → 共享文本内核。 */
