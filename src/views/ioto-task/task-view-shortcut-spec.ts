@@ -189,6 +189,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
 					['Shift', 'Tab'],
 				],
 				labelKey: 'shortcutHelp.action.select.indent',
+				noteKeys: ['shortcutHelp.note.select.indentMulti'],
 			},
 			{
 				chords: [TOGGLE_DONE_CHORD],

@@ -200,6 +200,7 @@ The task view (card layout) can select several cards at once, mainly for bulk de
 - **`Shift` + edit gesture to place the caret** — `Shift` + double-click a card title, `Shift` + click a continuation or a zoomed card, or `Shift` + double-click section body text → enter editing with the caret where you clicked (Section titles still select all on `Shift` + double-click); without `Shift` nothing changes
 - **Drag on an empty area** — pull a dashed box; every card the box touches is selected (a partial overlap counts). Dragging to the top or bottom edge scrolls automatically
 - **`Esc`** — narrow back to the anchor card (a second `Esc` falls through to the existing "only this section" chain)
+- **`Tab` / `Shift` + `Tab`** — indent all selected cards by +1 level / outdent them by -1 from their own levels (a selected parent and child keep their relative levels; a card already at level 0 / 8 or a non-task line is left unchanged)
 - **`Delete` / `Backspace` or the toolbar delete button** — one shared confirmation dialog, then a **single** write deletes everything selected
 - Deletion works per **block**: each card disappears together with its subtasks and continuation text
 - **Drag the handle of any selected card** — the whole group moves together, keeping its original relative order (the ghost reads "N tasks")
@@ -210,6 +211,7 @@ Limits:
 - The anchor card gets an extra outline while several cards are selected — it is both the start of `Shift`-clicking and the landing point of `↑↓` / `Enter` / editing; a single selection has no such outline (its focus ring is the marker)
 - Multi-select is inactive while zoomed, while any editor is open, and in read-only mode (Markdown view)
 - **A multi-selection can be dragged across files**: onto another task-view pane — the whole group is inserted at the drop position; onto an in-card task-file link or a task row in the tasks center — the group is appended after the last task of the target's `任务` section (created at the end of the file if missing)
+- Indenting only changes the selected task lines; unselected subtasks and continuation text are not cascaded. If every selected item is already at its boundary, nothing changes and the selection and focus stay put
 - After a cross-file group move the source selection is cleared, and the target file selects the **first** block of the group and scrolls it into view (select more cards to keep going)
 - No marquee on mobile (touch drag is scrolling); `Cmd` / `Ctrl` clicking is limited by the platform as well
 - The selection is transient: it is dropped when you switch files or close the view

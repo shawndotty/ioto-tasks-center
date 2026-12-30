@@ -1396,7 +1396,7 @@ const en = {
 	'shortcutHelp.action.select.shiftEnter': 'Insert a sibling task below',
 	'shortcutHelp.action.select.arrows': 'Select the previous / next card',
 	'shortcutHelp.action.select.jumpEdges': 'Jump to the first / last card',
-	'shortcutHelp.action.select.indent': 'Indent / outdent the task',
+	'shortcutHelp.action.select.indent': 'Indent / outdent the selected task(s)',
 	'shortcutHelp.action.select.toggleDone': 'Toggle done',
 	'shortcutHelp.action.select.requestDelete': 'Ask before deleting',
 	'shortcutHelp.action.select.multiToggle':
@@ -1442,6 +1442,8 @@ const en = {
 		'Ignored while zoomed, editing, or read-only',
 	'shortcutHelp.note.select.multiRange':
 		'The anchor stays put; each click re-computes the range',
+	'shortcutHelp.note.select.indentMulti':
+		'With several cards selected, each indents / outdents from its own level',
 	'shortcutHelp.note.select.zoom': 'Card keys are off in zoomed view',
 	'shortcutHelp.note.select.escZoomOnly':
 		'Only while "only this section" is active',

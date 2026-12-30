@@ -6,6 +6,9 @@ import {
 	setTaskIndent,
 } from '../../tasks-center/note-structure';
 import {
+	buildMultiIndentEdit,
+} from '../../tasks-center/note-task-multi-indent';
+import {
 	buildMultiRemovalEdit,
 	remapLineAfterMultiDelete,
 } from '../../tasks-center/note-task-multi-delete';
@@ -27,6 +30,7 @@ import type { TaskViewHost } from './task-view-host';
 import { isCardEditing } from './task-view-editing-state';
 import {
 	clearMultiSelection,
+	currentMultiSelection,
 	resolveMultiMembers,
 } from './task-view-multi-selection';
 import { isCardInZoomedSection } from './task-view-section-zoom';
@@ -315,7 +319,29 @@ function pickEdgeAtOrAfter(order: readonly number[], start: number): number | nu
  * 负责 clamp 到 `[0, 8]` 并规整为「每级 2 空格」。到边界时 transform 返回同一行，
  * `commitTaskLineAction` 记为 `unchanged`，无写入、无重绘（幂等）。
  */
-export async function indentSelected(
+const indentQueues = new WeakMap<TaskViewHost, Promise<void>>();
+
+/**
+ * 选择态 `Tab` / `Shift+Tab` 入口：按视图串行，避免连按两次时第二次读到尚未
+ * `applyOutcome` 的旧 `view.data`，把 +2 写成 +1；错误不污染后续队列。
+ *
+ * 多选态（[[Plan-20261230-204257]]）：对当前多选集合内的全部任务行各自在
+ * 原层级上 ±1，一次原子写 + 一次重绘，不调用会清空多选的 `applySelection`。
+ */
+export function indentSelected(
+	view: TaskViewHost,
+	line: number,
+	delta: number,
+): Promise<void> {
+	const prev = indentQueues.get(view) ?? Promise.resolve();
+	const run = prev
+		.catch(() => undefined)
+		.then(() => runIndentSelected(view, line, delta));
+	indentQueues.set(view, run);
+	return run;
+}
+
+async function runIndentSelected(
 	view: TaskViewHost,
 	line: number,
 	delta: number,
@@ -325,6 +351,59 @@ export async function indentSelected(
 		return;
 	}
 
+	// 多选分支：只在确有附加成员且传入行属于当前集合时生效；其余落回单行路径。
+	const selection = currentMultiSelection(view);
+	if (selection.members.length > 0) {
+		const anchor = selection.anchor;
+		const targetSet =
+			anchor === null ? selection.members : [anchor, ...selection.members];
+		if (targetSet.includes(line)) {
+			if (!view.supportsInlineEdit()) {
+				return; // 只读降级：静默
+			}
+			await view.flushInlineEdits(); // 在册编辑器先落盘
+
+			const targets = [...new Set(targetSet)].sort((a, b) => a - b);
+			const plan = buildMultiIndentEdit(view.data, targets, delta);
+			if (!plan || plan.changedLines.length === 0) {
+				return; // 零改动：不写盘、不重绘、不移动焦点
+			}
+
+			const outcome = await commitBlockRange(view.app, file, {
+				...plan.edit,
+				nextText: '', // `nextLines` 通道优先，这里只为满足选项形状
+			});
+			// 🔴 红线：data / lastLoadedText 必须同步
+			view.applyOutcome(outcome);
+
+			if (outcome.status === 'conflict') {
+				// 行数不变：selectedLine / multiAnchor / multiLines 仍有效，不清多选
+				await view.reloadFromVault();
+				view.renderNote(view.data);
+				const focusLine = view.selectedLine ?? anchor;
+				if (focusLine !== null) {
+					view.queryCard(focusLine)?.focus({ preventScroll: true });
+				}
+				return;
+			}
+			if (outcome.status !== 'ok') {
+				// unchanged：已到缩进边界，选中与焦点原样保留
+				return;
+			}
+
+			// 一次重绘；**不**调 applySelection / select（会清掉多选）。
+			// `syncSelectionClass` 按锚点 + 成员回填 `.is-selected` / 锚点描边；
+			// `renderNote` 内部捕获-恢复滚动位置。
+			view.renderNote(view.data);
+			const focusLine = view.selectedLine ?? anchor;
+			if (focusLine !== null) {
+				view.queryCard(focusLine)?.focus({ preventScroll: true });
+			}
+			return;
+		}
+	}
+
+	// ——— 以下为既有单行路径，行为不变（仅被外层队列串行化） ———
 	const outcome = await commitTaskLineAction(view.app, file, {
 		line,
 		originalLine: view.lineAt( line),
