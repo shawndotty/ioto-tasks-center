@@ -1762,6 +1762,9 @@ const en = {
 	'notice.pdfSource.noSelection': 'No text is selected in the PDF.',
 	'notice.pdfSource.selectionUnavailable':
 		'Could not read the selection from the PDF. Make sure it has a text layer and try again.',
+	'command.createTaskFromFileLink': 'Create task from file link',
+	'command.insertEntryTemplateFromFileLink':
+		'Use entry template from file link',
 } as const;
 
 export default en;

@@ -310,11 +310,12 @@ Select text in a non-task note and run **Create task from selection in linked ta
 
 ### File link context menu
 
-There are three entries for **Create task from file link** and **Use entry template from file link**:
+There are four entries for **Create task from file link** and **Use entry template from file link**:
 
 - **File explorer**: right-click any single file (long-press on mobile)
 - **Note editor right-click**: right-click in an editable non-task Markdown note (source mode / live preview); the two items always appear above the selection / block / heading groups, whether or not there is a selection and regardless of whether the cursor is on a heading, paragraph, or blank line
 - **Note view title bar `⋯` (More options)**: with a note open (editing or reading mode, also on mobile), the two items appear in that menu
+- **Command palette**: when there is an active file, the two commands **Create task from file link** and **Use entry template from file link** appear; they are hidden when no file is active. You can bind hotkeys in Settings → Hotkeys, and use them from the mobile command palette or toolbar.
 
 Limits and behavior:
 
@@ -326,6 +327,7 @@ Limits and behavior:
 - When there is no active task note: exactly one open task view is used directly; several open task views open the task file picker (open files first and marked **Currently open**); no open task view opens the full picker. Fallback targets never write any binding property
 - Canceling or having no task file changes nothing; if the source file is the resolved target task note itself (self-reference), a notice is shown and nothing is written
 - **Never reads or writes the `ioto-linked-task` binding**: unlike the neighboring selection / heading / block entries, the file link commands ignore any existing binding and resolve the target only via "active task note → fallback"; the source note's content and frontmatter are left untouched
+- **Command palette source**: the current active file (any `TFile`, including PDF / image attachments and task notes); if the source file is the target task note itself, the self-reference notice blocks it and nothing is written; the `ioto-linked-task` binding is still never read or written
 - Task line placement, entry template filtering, variable injection, and success notices match the selection / heading link / block link entries
 
 ## Settings Reference

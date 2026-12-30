@@ -1517,6 +1517,53 @@ export default class IOTOTasksCenter extends Plugin {
 			},
 		});
 
+		// 文件链接 2 条命令（[[Plan-20261230-105346]]）：命令面板来源取当前活动文件
+		// （任意 TFile，与文件浏览器 / 标题栏 `⋯` 同口径）；无活动文件时隐藏。
+		// 执行复用 runFileLinkCommand，不改写盘内核，也不读写 ioto-linked-task 绑定。
+		this.addCommand({
+			id: 'itc-create-task-from-file-link',
+			name: t('command.createTaskFromFileLink'),
+			checkCallback: (checking) => {
+				const file = this.app.workspace.getActiveFile();
+				if (!file) {
+					return false;
+				}
+				if (!checking) {
+					this.runFileLinkCommand('itc-create-task-from-file-link', {
+						app: this.app,
+						sourceFile: file,
+						tasksRootPath: this.settings.tasksRootPath,
+						entryTemplateConfig:
+							this.settings.entryTemplateConfig,
+					});
+				}
+				return true;
+			},
+		});
+		this.addCommand({
+			id: 'itc-insert-entry-template-from-file-link',
+			name: t('command.insertEntryTemplateFromFileLink'),
+			checkCallback: (checking) => {
+				const file = this.app.workspace.getActiveFile();
+				if (!file) {
+					return false;
+				}
+				if (!checking) {
+					this.runFileLinkCommand(
+						'itc-insert-entry-template-from-file-link',
+						{
+							app: this.app,
+							sourceFile: file,
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						},
+					);
+				}
+				return true;
+			},
+		});
+
 		this.addSettingTab(new IOTOTasksCenterSettingTab(this.app, this));
 		// vault 刷新事件与悬浮按钮首扫延后到布局就绪：启动期任务文件的
 		// create/modify 事件风暴不再进入 queueVaultRefresh，去抖全量刷新不再

@@ -1433,6 +1433,8 @@ const zhCN = [
 	"基于 PDF 选中内容应用条目模板",
 	"PDF 中没有选中内容。",
 	"无法读取 PDF 选中内容，请确认 PDF 带有文本层后重试。",
+	"基于文件链接创建任务",
+	"基于文件链接使用条目模板",
 ] as const;
 
 export default zhCN;

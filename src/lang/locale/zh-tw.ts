@@ -1433,6 +1433,8 @@ const zhTW = [
 	"基於 PDF 選取內容套用條目範本",
 	"PDF 中沒有選取內容。",
 	"無法讀取 PDF 選取內容，請確認 PDF 帶有文字層後重試。",
+	"基於檔案連結建立任務",
+	"基於檔案連結使用條目模板",
 ] as const;
 
 export default zhTW;

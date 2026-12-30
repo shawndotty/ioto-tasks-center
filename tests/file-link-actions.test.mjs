@@ -711,3 +711,90 @@ test('执行链路：不读取旧绑定（失效绑定不提示）且不调用�
 	);
 	assert.equal(h.calls.processFrontMatter.length, 0);
 });
+
+// ---------------------------------------------------------------------------
+// 命令面板注册（[[Plan-20261230-105346]]）
+// ---------------------------------------------------------------------------
+
+async function readMainSource() {
+	const { readFileSync } = await import('node:fs');
+	return readFileSync(
+		new URL('../src/main.ts', import.meta.url),
+		'utf8',
+	);
+}
+
+function extractCommandBlock(source, id) {
+	const marker = `id: '${id}'`;
+	const start = source.indexOf(marker);
+	if (start < 0) {
+		return null;
+	}
+	const nextCommand = source.indexOf('this.addCommand(', start);
+	const nextSettingTab = source.indexOf('this.addSettingTab(', start);
+	const candidates = [nextCommand, nextSettingTab].filter((i) => i > 0);
+	const end = candidates.length > 0 ? Math.min(...candidates) : source.length;
+	return source.slice(start, end);
+}
+
+test('命令面板：两条文件链接命令均通过 addCommand 注册且复用内核', async () => {
+	const source = await readMainSource();
+	for (const id of [
+		'itc-create-task-from-file-link',
+		'itc-insert-entry-template-from-file-link',
+	]) {
+		const block = extractCommandBlock(source, id);
+		assert.ok(block, `未找到 addCommand 注册：${id}`);
+		assert.match(block, /checkCallback/);
+		assert.match(block, /this\.app\.workspace\.getActiveFile\(\)/);
+		assert.match(block, /if \(!file\)/);
+		assert.match(block, /return false/);
+		assert.match(block, /this\.runFileLinkCommand\(/);
+		assert.ok(
+			block.includes(`'${id}'`),
+			`runFileLinkCommand 应传入命令 ID ${id}`,
+		);
+		assert.ok(
+			!block.includes('vault.process') &&
+				!block.includes('processFrontMatter') &&
+				!block.includes('new Notice('),
+			`命令块不应直接读写 vault / 弹 Notice：${id}`,
+		);
+	}
+});
+
+test('命令面板：文件链接命令名称 key 三语齐备且文案正确', async () => {
+	const { createJiti } = await import('jiti');
+	const localeJiti = createJiti(import.meta.url, { moduleCache: false });
+	const en = (await localeJiti.import('../src/lang/locale/en.ts'))
+		.default;
+	const zhCN = (
+		await localeJiti.import('../src/lang/locale/zh-cn.ts')
+	).default;
+	const zhTW = (
+		await localeJiti.import('../src/lang/locale/zh-tw.ts')
+	).default;
+	const keys = Object.keys(en);
+
+	const expectation = {
+		'command.createTaskFromFileLink': {
+			en: 'Create task from file link',
+			zhCN: '基于文件链接创建任务',
+			zhTW: '基於檔案連結建立任務',
+		},
+		'command.insertEntryTemplateFromFileLink': {
+			en: 'Use entry template from file link',
+			zhCN: '基于文件链接使用条目模板',
+			zhTW: '基於檔案連結使用條目模板',
+		},
+	};
+
+	for (const [key, expected] of Object.entries(expectation)) {
+		assert.equal(en[key], expected.en, `en.${key}`);
+		const index = keys.indexOf(key);
+		assert.ok(index >= 0, `缺少 key：${key}`);
+		assert.equal(zhCN[index], expected.zhCN, `zh-cn.${key}`);
+		assert.equal(zhTW[index], expected.zhTW, `zh-tw.${key}`);
+		assert.ok(t(key).length > 0, `t(${key}) 应为非空文案`);
+	}
+});
