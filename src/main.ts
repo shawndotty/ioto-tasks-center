@@ -140,6 +140,15 @@ import {
 	type WebSourceCommandId,
 } from './tasks-center/web-source-actions';
 import {
+	appendPdfSelectionMenuItems,
+	getActivePdfView,
+	getPdfViewFromLeaf,
+	readPdfSelection,
+	runPdfSourceAction,
+	type PdfSourceActionContext,
+	type PdfSourceCommandId,
+} from './tasks-center/pdf-source-actions';
+import {
 	LinkedTaskIconManager,
 	registerLinkedTaskIcon,
 } from './ui/linked-task-icon';
@@ -907,6 +916,58 @@ export default class IOTOTasksCenter extends Plugin {
 				if (!checking) {
 					this.runWebSourceCommand(
 						'itc-insert-entry-template-from-web-selection',
+						{
+							app: this.app,
+							leaf: active.leaf,
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						},
+					);
+				}
+				return true;
+			},
+		});
+		// PDF 选区 2 条命令（[[Plan-20261230-100637]] S2）：仅激活叶为 pdf 且存在可读选区时出现。
+		// PDF 选区同步可读，故无选区时命令直接隐藏（而非出现后 Notice）。
+		this.addCommand({
+			id: 'itc-create-task-from-pdf-selection',
+			name: t('command.createTaskFromPdfSelection'),
+			checkCallback: (checking) => {
+				const active = getActivePdfView(this.app, [
+					...this.popoutWorkspaces,
+				]);
+				if (!active || readPdfSelection(active.view).status !== 'ok') {
+					return false;
+				}
+				if (!checking) {
+					this.runPdfSourceCommand(
+						'itc-create-task-from-pdf-selection',
+						{
+							app: this.app,
+							leaf: active.leaf,
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						},
+					);
+				}
+				return true;
+			},
+		});
+		this.addCommand({
+			id: 'itc-insert-entry-template-from-pdf-selection',
+			name: t('command.insertEntryTemplateFromPdfSelection'),
+			checkCallback: (checking) => {
+				const active = getActivePdfView(this.app, [
+					...this.popoutWorkspaces,
+				]);
+				if (!active || readPdfSelection(active.view).status !== 'ok') {
+					return false;
+				}
+				if (!checking) {
+					this.runPdfSourceCommand(
+						'itc-insert-entry-template-from-pdf-selection',
 						{
 							app: this.app,
 							leaf: active.leaf,
@@ -2554,6 +2615,24 @@ export default class IOTOTasksCenter extends Plugin {
 			});
 	}
 
+	private runPdfSourceCommand(
+		commandId: PdfSourceCommandId,
+		context: Omit<PdfSourceActionContext, 'extraWorkspaces'>,
+	): void {
+		void runPdfSourceAction(commandId, {
+			...context,
+			extraWorkspaces: [...this.popoutWorkspaces],
+		})
+			.catch((error: unknown) => {
+				const message =
+					error instanceof Error ? error.message : String(error);
+				new Notice(message);
+			})
+			.finally(() => {
+				this.linkedTaskIconManager?.syncAll();
+			});
+	}
+
 	// Web viewer 标签页 `⋯` 菜单（[[Plan-20261230-093510]] S3）：`leaf-menu` 是核心事实
 	// 行为事件（核心书签在用），未在 obsidian.d.ts 声明，用本地最小类型做鸭子类型监听。
 	// 主工作区直接监听；popout workspace 在 window-open 时挂、window-close 时 offref。
@@ -2567,15 +2646,33 @@ export default class IOTOTasksCenter extends Plugin {
 		};
 		const handleLeafMenu = (menu: Menu, leaf: WorkspaceLeaf) => {
 			const view = getWebViewerFromLeaf(leaf);
-			if (!view) {
+			if (view) {
+				appendWebSourceMenuItems(menu, {
+					onRun: (commandId) => {
+						if (typeof menu.hide === 'function') {
+							menu.hide();
+						}
+						this.runWebSourceCommand(commandId, {
+							app: this.app,
+							leaf,
+							tasksRootPath: this.settings.tasksRootPath,
+							entryTemplateConfig:
+								this.settings.entryTemplateConfig,
+						});
+					},
+				});
 				return;
 			}
-			appendWebSourceMenuItems(menu, {
+			const pdfView = getPdfViewFromLeaf(leaf);
+			if (!pdfView) {
+				return;
+			}
+			appendPdfSelectionMenuItems(menu, {
 				onRun: (commandId) => {
 					if (typeof menu.hide === 'function') {
 						menu.hide();
 					}
-					this.runWebSourceCommand(commandId, {
+					this.runPdfSourceCommand(commandId, {
 						app: this.app,
 						leaf,
 						tasksRootPath: this.settings.tasksRootPath,

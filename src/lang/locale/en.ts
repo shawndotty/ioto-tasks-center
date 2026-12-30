@@ -1753,6 +1753,15 @@ const en = {
 	'notice.webSource.noSelection': 'No text is selected on the web page.',
 	'notice.webSource.selectionUnavailable':
 		'Could not read the selection from the web page. Try again after the page loads, or copy the text first.',
+	'command.createTaskFromPdfSelection': 'Create task from PDF selection',
+	'command.insertEntryTemplateFromPdfSelection':
+		'Use entry template from PDF selection',
+	'pdfSource.menu.createTaskFromSelection': 'Create task from PDF selection',
+	'pdfSource.menu.useEntryTemplateFromSelection':
+		'Use entry template from PDF selection',
+	'notice.pdfSource.noSelection': 'No text is selected in the PDF.',
+	'notice.pdfSource.selectionUnavailable':
+		'Could not read the selection from the PDF. Make sure it has a text layer and try again.',
 } as const;
 
 export default en;
