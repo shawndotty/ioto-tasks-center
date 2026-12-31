@@ -7796,11 +7796,18 @@ body:not(.is-phone) .ioto-project-note-modal {
    `.view-content … .cm-scroller { padding-top: var(--view-top-spacing-markdown) }` 在本元素后代
    求值时取到归零值 → 顶距消失（不参与特异度竞争，核心选择器再长也不怕）。
    实测：.cm-scroller padding-top 99.71px → 0px，编辑态卡片 177.4px → 79.3px。 */
-/* 2-A 修正：键盘修复只需归零底部/左右；顶部保留核心 .view-content 的 12px，
-   否则有主题画布的任务视图 toolbar 会贴顶（[[Research-20261226-203840]]）。 */
+/* 2-A 修正：键盘修复只需归零底部/左右；顶部保留 12px 画布内 padding（原口径 [[Research-20261226-203840]]），
+   仅去掉核心 --view-top-spacing 的 8px 底色带（[[Research-20261231-112746]] / [[Research-20261231-115109]]）。 */
 .is-phone .ioto-task-view {
 	padding: var(--size-4-3, 12px) 0 0;
 	--view-top-spacing-markdown: 0;
+}
+
+/* [[Plan-20261231-113843]] S2：手机端任务视图 / 任务中心视图根去掉核心
+   --view-top-spacing 的 8px 余量 → 视图顶边直接贴住顶栏底边（[[Research-20261231-112746]]）。
+   特异性 (0,5,0)，压过核心 `.is-phone .mod-root .workspace-leaf-content .view-content` (0,4,0)。 */
+.is-phone .mod-root .workspace-leaf-content .view-content:is(.ioto-task-view, .ioto-tasks-center-view) {
+	margin-top: calc(var(--view-top-spacing) - var(--size-4-2, 8px));
 }
 
 /* 🔴 5-A：视图根**绝不能是可滚动容器**（[[Research-20261007-224625]]）。

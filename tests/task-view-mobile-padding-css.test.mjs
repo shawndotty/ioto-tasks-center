@@ -54,6 +54,33 @@ test('手机端视图根顶部恢复 12px，顶部间距 token 仍归零', () =>
 	assert.doesNotMatch(body, /(?:^|[;\s])padding\s*:\s*0\s*;/);
 });
 
+test('手机端视图根保留贴住顶栏底边的 margin-top 规则，任务中心不再覆盖 padding-top', () => {
+	const marginBody = findRuleBody(
+		css,
+		'\\.is-phone\\s+\\.mod-root\\s+\\.workspace-leaf-content\\s+\\.view-content:is\\(\\.ioto-task-view,\\s*\\.ioto-tasks-center-view\\)',
+	);
+	assert.ok(marginBody, '缺少手机端视图根 margin-top 贴顶规则');
+	assert.match(
+		marginBody,
+		/margin-top\s*:\s*calc\(var\(--view-top-spacing\)\s*-\s*var\(--size-4-2,\s*8px\)\)\s*;/,
+	);
+
+	const centerRoot = findRuleBody(
+		css,
+		'\\.is-phone\\s+\\.mod-root\\s+\\.workspace-leaf-content\\s+\\.view-content\\.ioto-tasks-center-view',
+	);
+	assert.ok(!centerRoot || !/padding-top\s*:\s*0\s*;/.test(centerRoot), '任务中心根不应再 padding-top 归零');
+
+	const compactToolbar = findRuleBody(
+		css,
+		'\\.is-phone\\s+\\.ioto-tasks-center__compact-toolbar',
+	);
+	assert.ok(
+		!compactToolbar || !/padding-top\s*:\s*0\s*;/.test(compactToolbar),
+		'手机端紧凑工具栏不应再 padding-top 归零',
+	);
+});
+
 test('手机端 padding 规则位于七档主题皮肤段之后（源序赢同特异度）', () => {
 	const rule = findPhoneBasePaddingRule();
 	for (const skin of SKINS) {
