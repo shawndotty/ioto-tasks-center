@@ -135,6 +135,10 @@ export interface OpenTaskViewLike {
 	setExternalSectionZoomPreserve?: (
 		target: { path: string; expectedData: string } | null,
 	) => void;
+	/** 外部写盘后选中新任务的一次性标记（[[Research-20270101-224118]] 方案 A）。 */
+	setExternalTaskSelection?: (
+		target: { path: string; expectedData: string; line: number } | null,
+	) => void;
 }
 
 /** 收集当前打开在 `targetPath` 上的活 `IOTOTask` 视图实例（主工作区 + popout，按实例去重）。 */

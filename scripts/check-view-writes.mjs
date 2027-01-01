@@ -117,6 +117,10 @@ const WHITELIST = new Set([
 	// 唯一读写点在本模块，与三个 `sectionZoom*` 字段同理由。
 	'task-view-section-zoom.ts :: pendingExternalSectionZoomPreserve',
 	'task-view-section-zoom.ts :: selectedLine',
+	// 外部写盘后选中新任务的一次性标记与选中回填（[[Research-20270101-224118]] 方案 A）：
+	// 唯一读写点在本模块，与「只看本节」标记同理由。
+	'task-view-external-selection.ts :: pendingExternalTaskSelection',
+	'task-view-external-selection.ts :: selectedLine',
 	'task-view-selection.ts :: editingLine',
 	'task-view-selection.ts :: editingOriginalLine',
 	'task-view-selection.ts :: pendingDeleteEl',

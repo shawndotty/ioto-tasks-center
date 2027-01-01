@@ -26,6 +26,7 @@ import type { AutosaveScheduler } from './edit-autosave';
 import type { EmbeddedEditorHandle } from './embedded-editor';
 import type { SectionTitleEditorHandle } from './task-view-section-title-edit';
 import type { ExternalSectionZoomPreserveTarget } from './task-view-section-zoom';
+import type { ExternalTaskSelectionTarget } from './task-view-external-selection';
 import type { EditingKind } from './task-view-editing-state';
 import type {
 	EditCaretPoint,
@@ -206,6 +207,11 @@ export interface TaskViewHost extends Component {
 	 * `null` = 无标记。瞬态，不进 `getState`。
 	 */
 	pendingExternalSectionZoomPreserve: ExternalSectionZoomPreserveTarget | null;
+	/**
+	 * 外部写盘后选中新任务的一次性标记（[[Research-20270101-224118]] 方案 A）；
+	 * `null` = 无标记。瞬态，不进 `getState`。
+	 */
+	pendingExternalTaskSelection: ExternalTaskSelectionTarget | null;
 
 	// ---- 可变状态：续行编辑 ----
 	continuationLine: number | null;
@@ -302,6 +308,8 @@ export interface TaskViewHost extends Component {
 	setExternalSectionZoomPreserve(
 		target: ExternalSectionZoomPreserveTarget | null,
 	): void;
+	/** 外部写盘后选中新任务的一次性标记（[[Research-20270101-224118]] 方案 A）。 */
+	setExternalTaskSelection(target: ExternalTaskSelectionTarget | null): void;
 
 	/** 只读态（切 Markdown / 关内联编辑）：无 flag 按钮、命令不可用。 */
 	canTogglePrimarySection(): boolean;

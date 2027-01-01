@@ -51,6 +51,7 @@ import {
 } from './task-entry-template';
 import { buildTopLevelTaskLine } from './note-task-line';
 import { armOpenTaskViewsForExternalSectionZoom } from './external-section-zoom-preserve';
+import { armOpenTaskViewsForExternalTaskSelection } from './external-task-selection';
 
 export type LinkedTaskResolution =
 	| { status: 'ok'; file: TFile }
@@ -342,6 +343,15 @@ async function insertTaskLinesIntoFile(
 		const nextContent = applyTaskInsertion(content, computed);
 		// 必须在回调内、写盘完成 / `modify` 重载之前打标记（核心 onModify 异步读盘）。
 		armOpenTaskViewsForExternalSectionZoom(app, {
+			path: targetFile.path,
+			preWriteContent: content,
+			nextContent,
+			plan: computed,
+			extraWorkspaces,
+		});
+		// 同一写盘窗口内交接「写后选中新任务」意图（[[Research-20270101-224118]]）：
+		// 必须在回调内、`modify` 重载之前，视图 `setViewData` 才消费得到。
+		armOpenTaskViewsForExternalTaskSelection(app, {
 			path: targetFile.path,
 			preWriteContent: content,
 			nextContent,

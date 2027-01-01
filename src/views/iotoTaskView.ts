@@ -157,6 +157,14 @@ import {
 	type ExternalSectionZoomPreserveTarget,
 } from './ioto-task/task-view-section-zoom';
 import {
+	applyExternalTaskSelection,
+	canApplyExternalTaskSelection,
+	consumeExternalTaskSelection,
+	finalizeExternalTaskSelection,
+	setExternalTaskSelection as setExternalTaskSelectionFn,
+	type ExternalTaskSelectionTarget,
+} from './ioto-task/task-view-external-selection';
+import {
 	areCardActionCommandsReady,
 	awaitCommandReadiness,
 	canDispatch,
@@ -410,6 +418,11 @@ export class IOTOTaskView extends TextFileView {
 	pendingExternalSectionZoomPreserve: ExternalSectionZoomPreserveTarget | null =
 		null;
 	/**
+	 * 外部写盘后选中新任务的一次性标记（[[Research-20270101-224118]] 方案 A）；
+	 * `null` = 无标记。瞬态，不进 `getState`，由 `task-view-external-selection.ts` 读写。
+	 */
+	pendingExternalTaskSelection: ExternalTaskSelectionTarget | null = null;
+	/**
 	 * 选择态行号（[[Plan-20261003-194909]] §四）。
 	 *
 	 * `idle → selected → editing` 显式状态机的载体：**同一时刻只有一张卡片被选中**，
@@ -636,6 +649,11 @@ export class IOTOTaskView extends TextFileView {
 		// （[[Research-20270101-222155]]）。`clear === true`（换文件 / 重载）不消费。
 		const preserveSectionZoom =
 			!clear && consumeExternalSectionZoomPreserve(this, data);
+		// 外部写盘后选中新任务：独立标记、同样只在 clear=false 消费
+		// （[[Research-20270101-224118]] 方案 A）。
+		const externalSelectionLine = !clear
+			? consumeExternalTaskSelection(this, data)
+			: null;
 		if (clear) {
 			this.clear();
 		}
@@ -663,7 +681,22 @@ export class IOTOTaskView extends TextFileView {
 			// 卡片构建期才拿得到正确的过滤词（[[Plan-20261112-153653]] D6）。
 			hydrateSearchQuery(this);
 		}
+		// 渲染前落选中意图，让 `renderNote → syncSelectionClass` 按新行号回填 `.is-selected`；
+		// 编辑中的视图不打扰（标记已消费清空）。
+		const applyExternalSelection =
+			externalSelectionLine !== null && canApplyExternalTaskSelection(this);
+		const prevSelectedLine = this.selectedLine;
+		if (applyExternalSelection) {
+			applyExternalTaskSelection(this, externalSelectionLine);
+		}
 		this.renderNote(data);
+		if (applyExternalSelection && externalSelectionLine !== null) {
+			finalizeExternalTaskSelection(
+				this,
+				externalSelectionLine,
+				prevSelectedLine,
+			);
+		}
 	}
 
 	clear(): void {
@@ -678,6 +711,7 @@ export class IOTOTaskView extends TextFileView {
 		this.zoomLine = null;
 		resetSectionZoomState(this);
 		setExternalSectionZoomPreserveFn(this, null);
+		setExternalTaskSelectionFn(this, null);
 		this.primarySectionLine = null;
 		this.continuationOriginalLines = [];
 		this.selectedLine = null;
@@ -713,6 +747,7 @@ export class IOTOTaskView extends TextFileView {
 		this.clearCommandReadinessTimer();
 		clearAllPolishRunning(this);
 		setExternalSectionZoomPreserveFn(this, null);
+		setExternalTaskSelectionFn(this, null);
 		this.autosave.dispose();
 		super.onunload();
 	}
@@ -886,6 +921,9 @@ export class IOTOTaskView extends TextFileView {
 		target: ExternalSectionZoomPreserveTarget | null,
 	): void {
 		setExternalSectionZoomPreserveFn(this, target);
+	}
+	setExternalTaskSelection(target: ExternalTaskSelectionTarget | null): void {
+		setExternalTaskSelectionFn(this, target);
 	}
 
 	// ---- 命令就绪补偿 ----
