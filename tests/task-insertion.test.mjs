@@ -16,8 +16,13 @@ const { quoteYamlString } = await jiti.import(
 const { PRIMARY_SECTION_PROPERTY } = await jiti.import(
 	'../src/tasks-center/primary-section.ts',
 );
-const { computeTaskBlockInsertion, applyTaskInsertion } = await jiti.import(
-	'../src/tasks-center/task-insertion.ts',
+const {
+	computeTaskBlockInsertion,
+	applyTaskInsertion,
+	isTaskInsertionInsideSection,
+} = await jiti.import('../src/tasks-center/task-insertion.ts');
+const { parseSections } = await jiti.import(
+	'../src/tasks-center/note-structure.ts',
 );
 
 const OPTIONS = { tasksSectionTitle: '任务' };
@@ -112,4 +117,133 @@ test('无任务且无任务节（末行非空）：追加空行 + 任务节 + �
 	assert.equal(plan.newStartLine, 3);
 	assert.equal(lines[plan.newStartLine], NEW_TASK);
 	assert.deepEqual(lines, ['# 笔记', '', '# 任务', NEW_TASK]);
+});
+
+
+/* ------------------------------------------------------------------ *
+ * 节内判定：isTaskInsertionInsideSection（[[Plan-20270101-220500]] S3）
+ * ------------------------------------------------------------------ */
+
+function sectionByTitle(content, title) {
+	const section = parseSections(content).find((item) => item.title === title);
+	assert.ok(section, `未找到节：${title}`);
+	return section;
+}
+
+test('节内判定（last-task）：末条任务在任务节内 → 仅该节判真', () => {
+	const content = [
+		'# 目标',
+		'目标内容',
+		'',
+		'# 任务',
+		'',
+		'- [ ] 甲',
+		'- [ ] 乙',
+		'',
+		'# 复盘',
+		'复盘内容',
+	].join('\n');
+	const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'last-task');
+	assert.equal(
+		isTaskInsertionInsideSection(sectionByTitle(content, '任务'), plan),
+		true,
+	);
+	assert.equal(
+		isTaskInsertionInsideSection(sectionByTitle(content, '目标'), plan),
+		false,
+	);
+	assert.equal(
+		isTaskInsertionInsideSection(sectionByTitle(content, '复盘'), plan),
+		false,
+	);
+});
+
+test('节内判定（last-task）：末条任务在另一节 → 聚焦任务节判假', () => {
+	const content = ['# 任务', '', '# 复盘', '- [ ] 甲'].join('\n');
+	const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'last-task');
+	assert.equal(
+		isTaskInsertionInsideSection(sectionByTitle(content, '任务'), plan),
+		false,
+	);
+	assert.equal(
+		isTaskInsertionInsideSection(sectionByTitle(content, '复盘'), plan),
+		true,
+	);
+});
+
+test('节内判定（primary-ok 有内容）：段落结尾 newStartLine 可达 endLine+2 仍判节内', () => {
+	const content = withPrimaryMark(
+		'任务',
+		'# 任务\n段落正文\n# 其他\n内容\n',
+	);
+	const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'primary-ok');
+	const primary = sectionByTitle(content, '任务');
+	assert.equal(plan.newStartLine, primary.endLine + 2);
+	assert.equal(isTaskInsertionInsideSection(primary, plan), true);
+	assert.equal(
+		isTaskInsertionInsideSection(sectionByTitle(content, '其他'), plan),
+		false,
+	);
+});
+
+test('节内判定（primary-ok 空主任务区）：edit.startLine === section.startLine 判真', () => {
+	const content = withPrimaryMark('任务', '# 任务\n\n# 其他\n内容\n');
+	const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'primary-ok');
+	const primary = sectionByTitle(content, '任务');
+	assert.equal(plan.edit.startLine, primary.startLine);
+	assert.equal(isTaskInsertionInsideSection(primary, plan), true);
+	assert.equal(
+		isTaskInsertionInsideSection(sectionByTitle(content, '其他'), plan),
+		false,
+	);
+});
+
+test('节内判定（tasks-section）：聚焦任务节判真，其它节判假', () => {
+	const content = '# 任务\n正文\n# 复盘\n无任务\n';
+	const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'tasks-section');
+	assert.equal(
+		isTaskInsertionInsideSection(sectionByTitle(content, '任务'), plan),
+		true,
+	);
+	assert.equal(
+		isTaskInsertionInsideSection(sectionByTitle(content, '复盘'), plan),
+		false,
+	);
+});
+
+test('节内判定（new-section）：edit.startLine 落在末节区间内仍判假', () => {
+	const content = '# 目标\n内容';
+	const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'new-section');
+	const lastSection = sectionByTitle(content, '目标');
+	assert.ok(
+		plan.edit.startLine >= lastSection.startLine &&
+			plan.edit.startLine <= lastSection.endLine,
+	);
+	assert.equal(isTaskInsertionInsideSection(lastSection, plan), false);
+});
+
+test('节内判定（primary-missing 兜底 new-section）：kind 被改写仍判假', () => {
+	const content = withPrimaryMark('不存在', '# 目标\n内容');
+	const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'primary-missing');
+	assert.equal(
+		isTaskInsertionInsideSection(sectionByTitle(content, '目标'), plan),
+		false,
+	);
+});
+
+test('节内判定（primary-missing 兜底 last-task）：末条任务在任务节内判真', () => {
+	const content = withPrimaryMark('不存在', '# 任务\n- [ ] 甲\n# 复盘\n');
+	const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'primary-missing');
+	assert.equal(
+		isTaskInsertionInsideSection(sectionByTitle(content, '任务'), plan),
+		true,
+	);
 });

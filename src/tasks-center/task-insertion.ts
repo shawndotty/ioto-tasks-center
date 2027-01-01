@@ -17,6 +17,7 @@ import {
 } from './note-continuation';
 import { buildTasksSectionHeading } from './note-task-line';
 import { findSectionByTitle } from './note-sections';
+import type { NoteSection } from './note-sections';
 import {
 	computeSectionEndInsertion,
 	resolvePrimarySection,
@@ -44,6 +45,8 @@ export interface TaskInsertionPlan {
 	dropFollowingLines?: number;
 	/** 末条任务之后落点：新增行须插到该任务的续行之后。 */
 	insertAfterContinuations?: boolean;
+	/** 落点是「文末新建节」（`primary-missing` 兜底改写 `kind` 后仍须保留此标记）。 */
+	createsNewSection?: boolean;
 }
 
 /** 末条任务之后紧邻的续行行数（续行口径复用 note-continuation）。 */
@@ -129,6 +132,7 @@ export function computeTaskBlockInsertion(
 			if (content.length === 0) {
 				plan = {
 					kind: 'new-section',
+					createsNewSection: true,
 					edit: {
 						startLine: 0,
 						endLine: 0,
@@ -144,6 +148,7 @@ export function computeTaskBlockInsertion(
 					// 末行已是空行：直接复用为分隔，避免双空行。
 					plan = {
 						kind: 'new-section',
+						createsNewSection: true,
 						edit: {
 							startLine: lastIndex,
 							endLine: lastIndex,
@@ -155,6 +160,7 @@ export function computeTaskBlockInsertion(
 				} else {
 					plan = {
 						kind: 'new-section',
+						createsNewSection: true,
 						edit: {
 							startLine: lastIndex,
 							endLine: lastIndex,
@@ -179,6 +185,26 @@ export function computeTaskBlockInsertion(
 	}
 
 	return plan;
+}
+
+/**
+ * 新任务落点是否在给定 Section 内（闭区间 [startLine, endLine]），用于
+ * 「只看本节」聚焦态决定添加任务后是否保持放大（[[Plan-20270101-220500]] S1）。
+ *
+ * 口径：`createsNewSection` 一律判假（文末新建节不在任何既有节内；
+ * `primary-missing` 兜底改写 `kind` 后仍靠该标记识别）；否则取
+ * `plan.edit.startLine` 落在节闭区间内。不额外限制 `newStartLine <= endLine + 1`：
+ * 主任务区以段落结尾时插入前置空行会使 `newStartLine` 达 `endLine + 2`，但仍在该节内。
+ */
+export function isTaskInsertionInsideSection(
+	section: Pick<NoteSection, 'startLine' | 'endLine'>,
+	plan: Pick<TaskInsertionPlan, 'edit' | 'createsNewSection'>,
+): boolean {
+	if (plan.createsNewSection === true) {
+		return false;
+	}
+	const line = plan.edit.startLine;
+	return line >= section.startLine && line <= section.endLine;
 }
 
 /**

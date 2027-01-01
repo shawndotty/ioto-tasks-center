@@ -26,7 +26,11 @@ import {
 	readPrimarySectionTitle,
 	resolvePrimarySection,
 } from '../../tasks-center/primary-section';
-import { computeTaskBlockInsertion } from '../../tasks-center/task-insertion';
+import {
+	computeTaskBlockInsertion,
+	isTaskInsertionInsideSection,
+} from '../../tasks-center/task-insertion';
+import { resolveSectionZoomTarget } from './task-view-section-zoom';
 import { sectionFoldKey } from './section-fold-key';
 import { persistSectionFolds } from './task-view-section-fold';
 import { shiftTrackedLines } from './task-view-filters';
@@ -285,19 +289,24 @@ export async function appendTaskBlock(
 		return;
 	}
 
-	// 落点可能是文件级（末条任务之后 / `任务` 段首 / 文末新建段），通常不在聚焦节内：
-	// 先退出「只看本节」，否则新任务插在隐藏区、用户看不到
-	// （[[Research-20261019-131228]] §4.6）。
-	if (view.sectionZoomLine !== null) {
-		view.exitSectionZoom();
-	}
-
 	// 先落盘未提交正文，否则 runLineAction 里的 destroyActiveEditor 会丢弃它。
 	await view.commitEdit();
 
 	const plan = computeTaskBlockInsertion(view.data, buildNewLines('- '), {
 		tasksSectionTitle: t('view.iotoTaskView.tasksSectionTitle'),
 	});
+
+	// 只看本节：落点在聚焦节内就保持放大（新任务可见、节锚点 startLine 不漂移），
+	// 落点在节外或文末新建节才退出（[[Plan-20270101-220500]] S2）。
+	if (view.sectionZoomLine !== null) {
+		const zoomSection = resolveSectionZoomTarget(
+			parseSections(view.data),
+			view.sectionZoomLine,
+		);
+		if (!zoomSection || !isTaskInsertionInsideSection(zoomSection, plan)) {
+			view.exitSectionZoom();
+		}
+	}
 
 	if (plan.kind === 'primary-ok') {
 		// 折叠态不展开 → 新任务落进看不见的块，紧随的 beginEdit 打在隐藏卡上
