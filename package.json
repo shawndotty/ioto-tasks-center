@@ -1,6 +1,6 @@
 {
 	"name": "ioto-tasks-center",
-	"version": "3.0.0",
+	"version": "3.0.1",
 	"description": "IOTO Tasks Center",
 	"main": "main.js",
 	"type": "module",
