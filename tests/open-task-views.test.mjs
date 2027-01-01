@@ -252,3 +252,81 @@ test('collectOpenTaskViewFiles：activeLeaf 缺失时保持扫描顺序', () => 
 		[first.path, second.path],
 	);
 });
+
+/* ------------------------------------------------------------------ *
+ * 按目标路径收集活任务视图：collectOpenTaskViewsForFile
+ * （[[Research-20270101-222155]] 方案 A / [[Plan-20270101-222555]] S5）
+ * ------------------------------------------------------------------ */
+
+const { collectOpenTaskViewsForFile } = await jiti.import(
+	'../src/tasks-center/open-task-views.ts',
+);
+
+function liveTaskLeaf(path, view) {
+	return {
+		parent: null,
+		view: view ?? {
+			getViewType: () => 'IOTOTask',
+			file: path ? file(path) : null,
+		},
+		getViewState: () => ({
+			type: 'IOTOTask',
+			state: path ? { file: path } : {},
+		}),
+	};
+}
+
+test('collectOpenTaskViewsForFile：主工作区 + popout 命中同一路径都收集，按实例去重', () => {
+	const main = {
+		getViewType: () => 'IOTOTask',
+		file: { path: '3-任务/项目/t1.md' },
+	};
+	const pop = {
+		getViewType: () => 'IOTOTask',
+		file: { path: '3-任务/项目/t1.md' },
+	};
+	const app = {
+		workspace: {
+			iterateAllLeaves: (cb) => {
+				cb(liveTaskLeaf('3-任务/项目/t1.md', main));
+				cb(liveTaskLeaf('3-任务/项目/t1.md', main));
+			},
+		},
+	};
+	const extraWorkspaces = [
+		{
+			iterateAllLeaves: (cb) => {
+				cb(liveTaskLeaf('3-任务/项目/t1.md', pop));
+			},
+		},
+	];
+
+	const views = collectOpenTaskViewsForFile(
+		app,
+		'3-任务/项目/t1.md',
+		extraWorkspaces,
+	);
+	assert.equal(views.length, 2);
+	assert.equal(views[0], main);
+	assert.equal(views[1], pop);
+});
+
+test('collectOpenTaskViewsForFile：其它文件 / markdown / 延迟 / 占位叶不收集也不报错', () => {
+	const other = {
+		getViewType: () => 'IOTOTask',
+		file: { path: '3-任务/项目/其它.md' },
+	};
+	const app = {
+		workspace: {
+			iterateAllLeaves: (cb) => {
+				cb(liveTaskLeaf('3-任务/项目/其它.md', other));
+				cb(markdownLeaf('3-任务/项目/t1.md'));
+				cb(delayedTaskLeaf('3-任务/项目/t1.md'));
+				cb(placeholderTaskLeaf('3-任务/项目/t1.md'));
+			},
+		},
+	};
+
+	const views = collectOpenTaskViewsForFile(app, '3-任务/项目/t1.md');
+	assert.deepEqual(views, []);
+});

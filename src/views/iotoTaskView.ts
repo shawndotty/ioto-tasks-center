@@ -147,11 +147,14 @@ import {
 	toggleZoomCard,
 } from './ioto-task/task-view-zoom';
 import {
+	consumeExternalSectionZoomPreserve,
 	enterSectionZoom,
 	exitSectionZoom,
 	resetSectionZoomState,
 	restoreSectionZoom,
+	setExternalSectionZoomPreserve as setExternalSectionZoomPreserveFn,
 	toggleSectionZoom,
+	type ExternalSectionZoomPreserveTarget,
 } from './ioto-task/task-view-section-zoom';
 import {
 	areCardActionCommandsReady,
@@ -401,6 +404,12 @@ export class IOTOTaskView extends TextFileView {
 	/** 进入聚焦前选中的行（退出时尽力回填）。 */
 	sectionZoomPrevSelectedLine: number | null = null;
 	/**
+	 * 外部写盘保留「只看本节」的一次性标记（[[Research-20270101-222155]] 方案 A）；
+	 * `null` = 无标记。瞬态，不进 `getState`，由 `task-view-section-zoom.ts` 读写。
+	 */
+	pendingExternalSectionZoomPreserve: ExternalSectionZoomPreserveTarget | null =
+		null;
+	/**
 	 * 选择态行号（[[Plan-20261003-194909]] §四）。
 	 *
 	 * `idle → selected → editing` 显式状态机的载体：**同一时刻只有一张卡片被选中**，
@@ -623,6 +632,10 @@ export class IOTOTaskView extends TextFileView {
 	}
 
 	setViewData(data: string, clear: boolean): void {
+		// 同文件外部写盘且落点在聚焦节内：写盘侧已预先打了匹配的一次性标记
+		// （[[Research-20270101-222155]]）。`clear === true`（换文件 / 重载）不消费。
+		const preserveSectionZoom =
+			!clear && consumeExternalSectionZoomPreserve(this, data);
 		if (clear) {
 			this.clear();
 		}
@@ -630,8 +643,11 @@ export class IOTOTaskView extends TextFileView {
 		this.data = data;
 		this.lastLoadedText = data;
 		this.zoomLine = null;
-		// 换文件 / 重载不带旧的「只看本节」状态（与 `zoomLine` 同口径）。
-		resetSectionZoomState(this);
+		// 换文件 / 重载不带旧的「只看本节」状态（与 `zoomLine` 同口径）；
+		// 仅「外部写盘 + 落点在聚焦节内」这一条路径跳过清零。
+		if (!preserveSectionZoom) {
+			resetSectionZoomState(this);
+		}
 		// 主任务区行号随后由 `renderNote → reloadFilters` 按新 `data` 重算，先归零防串态。
 		this.primarySectionLine = null;
 		if (clear) {
@@ -661,6 +677,7 @@ export class IOTOTaskView extends TextFileView {
 		resetEditingLines(this);
 		this.zoomLine = null;
 		resetSectionZoomState(this);
+		setExternalSectionZoomPreserveFn(this, null);
 		this.primarySectionLine = null;
 		this.continuationOriginalLines = [];
 		this.selectedLine = null;
@@ -695,6 +712,7 @@ export class IOTOTaskView extends TextFileView {
 		this.resetSearchState();
 		this.clearCommandReadinessTimer();
 		clearAllPolishRunning(this);
+		setExternalSectionZoomPreserveFn(this, null);
 		this.autosave.dispose();
 		super.onunload();
 	}
@@ -864,6 +882,11 @@ export class IOTOTaskView extends TextFileView {
 	enterSectionZoom(startLine: number): void { enterSectionZoom(this, startLine); }
 	exitSectionZoom(): void { exitSectionZoom(this); }
 	restoreSectionZoom(): void { restoreSectionZoom(this); }
+	setExternalSectionZoomPreserve(
+		target: ExternalSectionZoomPreserveTarget | null,
+	): void {
+		setExternalSectionZoomPreserveFn(this, target);
+	}
 
 	// ---- 命令就绪补偿 ----
 	canDispatch(commandId: string): boolean { return canDispatch(this, commandId); }

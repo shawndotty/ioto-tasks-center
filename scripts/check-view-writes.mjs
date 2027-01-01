@@ -113,6 +113,9 @@ const WHITELIST = new Set([
 	'task-view-section-zoom.ts :: sectionZoomLine',
 	'task-view-section-zoom.ts :: sectionZoomScrollTop',
 	'task-view-section-zoom.ts :: sectionZoomPrevSelectedLine',
+	// 外部写盘保留聚焦态的一次性标记（[[Research-20270101-222155]] 方案 A）：
+	// 唯一读写点在本模块，与三个 `sectionZoom*` 字段同理由。
+	'task-view-section-zoom.ts :: pendingExternalSectionZoomPreserve',
 	'task-view-section-zoom.ts :: selectedLine',
 	'task-view-selection.ts :: editingLine',
 	'task-view-selection.ts :: editingOriginalLine',

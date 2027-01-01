@@ -403,8 +403,14 @@ export async function runPdfSourceAction(
 		return;
 	}
 
+	const writeOptions = { extraWorkspaces: context.extraWorkspaces };
 	if (commandId === 'itc-create-task-from-pdf-selection') {
-		await runCreateTaskFromLinkedText(context.app, targetFile, text);
+		await runCreateTaskFromLinkedText(
+			context.app,
+			targetFile,
+			text,
+			writeOptions,
+		);
 		return;
 	}
 	await runInsertEntryTemplateFromLinkedText(
@@ -412,6 +418,7 @@ export async function runPdfSourceAction(
 		targetFile,
 		text,
 		context.entryTemplateConfig,
+		writeOptions,
 	);
 }
 

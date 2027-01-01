@@ -359,8 +359,14 @@ export async function runWebSourceAction(
 		return;
 	}
 
+	const writeOptions = { extraWorkspaces: context.extraWorkspaces };
 	if (isCreateTaskCommand(commandId)) {
-		await runCreateTaskFromLinkedText(context.app, targetFile, text);
+		await runCreateTaskFromLinkedText(
+			context.app,
+			targetFile,
+			text,
+			writeOptions,
+		);
 		return;
 	}
 	await runInsertEntryTemplateFromLinkedText(
@@ -368,6 +374,7 @@ export async function runWebSourceAction(
 		targetFile,
 		text,
 		context.entryTemplateConfig,
+		writeOptions,
 	);
 }
 

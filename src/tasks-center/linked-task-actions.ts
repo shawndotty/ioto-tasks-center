@@ -50,6 +50,7 @@ import {
 	type EntryTemplateConfig,
 } from './task-entry-template';
 import { buildTopLevelTaskLine } from './note-task-line';
+import { armOpenTaskViewsForExternalSectionZoom } from './external-section-zoom-preserve';
 
 export type LinkedTaskResolution =
 	| { status: 'ok'; file: TFile }
@@ -80,6 +81,8 @@ export interface LinkedTargetResolution {
 export interface LinkedTextWriteOptions {
 	/** 真正写任务前执行（用于延迟提交自动绑定）。 */
 	beforeWrite?: () => Promise<void>;
+	/** popout 等主工作区之外的工作区（用于外部写盘保留聚焦态）。 */
+	extraWorkspaces?: readonly Workspace[];
 }
 
 /** 当前文件能否作为「非任务笔记」绑定源：md 且不在任务根下。 */
@@ -327,6 +330,7 @@ async function insertTaskLinesIntoFile(
 	app: App,
 	targetFile: TFile,
 	newLines: readonly string[],
+	extraWorkspaces?: readonly Workspace[],
 ): Promise<TaskInsertionPlan> {
 	await flushDirtyOpenMarkdownViews(app, targetFile);
 	let plan: TaskInsertionPlan | null = null;
@@ -335,7 +339,16 @@ async function insertTaskLinesIntoFile(
 			tasksSectionTitle: t('view.iotoTaskView.tasksSectionTitle'),
 		});
 		plan = computed;
-		return applyTaskInsertion(content, computed);
+		const nextContent = applyTaskInsertion(content, computed);
+		// 必须在回调内、写盘完成 / `modify` 重载之前打标记（核心 onModify 异步读盘）。
+		armOpenTaskViewsForExternalSectionZoom(app, {
+			path: targetFile.path,
+			preWriteContent: content,
+			nextContent,
+			plan: computed,
+			extraWorkspaces,
+		});
+		return nextContent;
 	});
 	if (!plan) {
 		throw new Error('Task insertion plan was not computed');
@@ -370,7 +383,12 @@ export async function runCreateTaskFromLinkedText(
 
 	await options?.beforeWrite?.();
 	const newLines = [buildTopLevelTaskLine('- ', input)];
-	const plan = await insertTaskLinesIntoFile(app, targetFile, newLines);
+	const plan = await insertTaskLinesIntoFile(
+		app,
+		targetFile,
+		newLines,
+		options?.extraWorkspaces,
+	);
 	notifyPrimaryMissing(plan);
 	new Notice(t('notice.linkedTask.taskCreated', [targetFile.basename]));
 }
@@ -466,7 +484,12 @@ export async function runInsertEntryTemplateFromLinkedText(
 	}
 
 	await options?.beforeWrite?.();
-	const plan = await insertTaskLinesIntoFile(app, targetFile, built.lines);
+	const plan = await insertTaskLinesIntoFile(
+		app,
+		targetFile,
+		built.lines,
+		options?.extraWorkspaces,
+	);
 	notifyPrimaryMissing(plan);
 	new Notice(t('notice.linkedTask.entryCreated', [targetFile.basename]));
 	if (candidate.commands.length > 0) {
@@ -568,11 +591,15 @@ export async function runCreateTaskFromLinkedSelection(
 		return;
 	}
 
+	const writeOptions: LinkedTextWriteOptions = {
+		extraWorkspaces: options.extraWorkspaces,
+		...(resolution.commitBind ? { beforeWrite: resolution.commitBind } : {}),
+	};
 	await runCreateTaskFromLinkedText(
 		app,
 		resolution.file,
 		normalized,
-		resolution.commitBind ? { beforeWrite: resolution.commitBind } : undefined,
+		writeOptions,
 	);
 }
 
@@ -596,12 +623,16 @@ export async function runInsertEntryTemplateFromLinkedSelection(
 		return;
 	}
 
+	const writeOptions: LinkedTextWriteOptions = {
+		extraWorkspaces: options.extraWorkspaces,
+		...(resolution.commitBind ? { beforeWrite: resolution.commitBind } : {}),
+	};
 	await runInsertEntryTemplateFromLinkedText(
 		app,
 		resolution.file,
 		normalized,
 		entryTemplateConfig,
-		resolution.commitBind ? { beforeWrite: resolution.commitBind } : undefined,
+		writeOptions,
 	);
 }
 

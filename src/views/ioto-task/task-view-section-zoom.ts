@@ -200,6 +200,34 @@ export function restoreSectionZoom(view: TaskViewHost): void {
 	applySectionZoomDom(view, line);
 }
 
+export interface ExternalSectionZoomPreserveTarget {
+	path: string;
+	expectedData: string;
+}
+
+export function setExternalSectionZoomPreserve(
+	view: TaskViewHost,
+	target: ExternalSectionZoomPreserveTarget | null,
+): void {
+	view.pendingExternalSectionZoomPreserve = target;
+}
+
+/** 消费一次性保留标记并**总是清空**；仅路径与写入结果双双匹配时返回 true。 */
+export function consumeExternalSectionZoomPreserve(
+	view: TaskViewHost,
+	data: string,
+): boolean {
+	const pending = view.pendingExternalSectionZoomPreserve;
+	if (!pending) {
+		return false;
+	}
+	view.pendingExternalSectionZoomPreserve = null;
+	if (view.file?.path !== pending.path) {
+		return false;
+	}
+	return data === pending.expectedData;
+}
+
 /** 静默清零聚焦状态（不碰 DOM：调用方要么已重建，要么正在重建）。 */
 export function resetSectionZoomState(view: TaskViewHost): void {
 	view.sectionZoomLine = null;

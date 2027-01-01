@@ -16,7 +16,7 @@ import {
 	parentIndentLevelOfTaskLine,
 } from './note-continuation';
 import { buildTasksSectionHeading } from './note-task-line';
-import { findSectionByTitle } from './note-sections';
+import { findSectionByTitle, parseSections } from './note-sections';
 import type { NoteSection } from './note-sections';
 import {
 	computeSectionEndInsertion,
@@ -205,6 +205,30 @@ export function isTaskInsertionInsideSection(
 	}
 	const line = plan.edit.startLine;
 	return line >= section.startLine && line <= section.endLine;
+}
+
+/**
+ * 外部写盘后是否应为某个打开的任务视图保留「只看本节」聚焦态
+ * （[[Research-20270101-222155]] §3.1）。
+ *
+ * 口径与视图侧 `resolveSectionZoomTarget` 一致：`zoomLine` 必须是 `level > 0`
+ * 的节标题行；未聚焦 / 聚焦锚点失效一律判假（退回现状清零）。
+ */
+export function shouldPreserveSectionZoomOnExternalWrite(
+	content: string,
+	zoomLine: number | null,
+	plan: Pick<TaskInsertionPlan, 'edit' | 'createsNewSection'>,
+): boolean {
+	if (zoomLine === null) {
+		return false;
+	}
+	const section = parseSections(content).find(
+		(item) => item.startLine === zoomLine && item.level > 0,
+	);
+	if (!section) {
+		return false;
+	}
+	return isTaskInsertionInsideSection(section, plan);
 }
 
 /**

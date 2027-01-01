@@ -127,6 +127,7 @@ export async function runClipboardExternalAction(
 	if (commandId === 'itc-create-task-from-clipboard') {
 		await runCreateTaskFromLinkedText(context.app, targetFile, text, {
 			beforeWrite,
+			extraWorkspaces: context.extraWorkspaces,
 		});
 		return;
 	}
@@ -135,6 +136,6 @@ export async function runClipboardExternalAction(
 		targetFile,
 		text,
 		context.entryTemplateConfig,
-		{ beforeWrite },
+		{ beforeWrite, extraWorkspaces: context.extraWorkspaces },
 	);
 }

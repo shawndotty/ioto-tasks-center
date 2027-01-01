@@ -127,6 +127,45 @@ export function collectOpenTaskViewFiles(
 	return result;
 }
 
+export interface OpenTaskViewLike {
+	getViewType?: () => string;
+	file?: { path?: string } | null;
+	data?: string;
+	sectionZoomLine?: number | null;
+	setExternalSectionZoomPreserve?: (
+		target: { path: string; expectedData: string } | null,
+	) => void;
+}
+
+/** 收集当前打开在 `targetPath` 上的活 `IOTOTask` 视图实例（主工作区 + popout，按实例去重）。 */
+export function collectOpenTaskViewsForFile(
+	app: App,
+	targetPath: string,
+	extraWorkspaces?: readonly OpenTaskWorkspaceLike[],
+): OpenTaskViewLike[] {
+	const views = new Set<OpenTaskViewLike>();
+	const visit = (leaf: unknown): void => {
+		const taskLeaf = leaf as OpenTaskLeafLike;
+		if (readOpenTaskViewPath(taskLeaf) !== targetPath) {
+			return;
+		}
+		const view = taskLeaf.view;
+		// 延迟视图 / 占位叶没有活实例可标记，直接跳过；以活的 getViewType 为准。
+		if (!view || typeof view.getViewType !== 'function') {
+			return;
+		}
+		if (view.getViewType() !== OPEN_TASK_VIEW_TYPE) {
+			return;
+		}
+		views.add(view);
+	};
+	app.workspace.iterateAllLeaves(visit);
+	for (const workspace of extraWorkspaces ?? []) {
+		workspace.iterateAllLeaves(visit);
+	}
+	return [...views];
+}
+
 /** 稳定分区：打开项在前（按给定顺序），其余保持原顺序；按路径去重；忽略不在候选中的路径。 */
 export function orderTaskCandidates(
 	files: readonly TFile[],

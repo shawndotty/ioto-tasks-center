@@ -247,3 +247,207 @@ test('节内判定（primary-missing 兜底 last-task）：末条任务在任务
 		true,
 	);
 });
+
+/* ------------------------------------------------------------------ *
+ * 外部写盘保留聚焦态判定：shouldPreserveSectionZoomOnExternalWrite
+ * （[[Research-20270101-222155]] §3.1 / [[Plan-20270101-222555]] S4）
+ * ------------------------------------------------------------------ */
+
+const {
+	shouldPreserveSectionZoomOnExternalWrite,
+} = await jiti.import('../src/tasks-center/task-insertion.ts');
+const { resolveSectionZoomTarget } = await jiti.import(
+	'../src/views/ioto-task/task-view-section-zoom.ts',
+);
+
+const NO_MARK_CONTENT = [
+	'# 目标',
+	'目标内容',
+	'',
+	'# 任务',
+	'',
+	'- [ ] 甲',
+	'- [ ] 乙',
+	'',
+	'# 复盘',
+	'复盘内容',
+].join('\n');
+
+test('外部写盘保留判定：未聚焦（zoomLine=null）一律判假', () => {
+	const plan = computeTaskBlockInsertion(NO_MARK_CONTENT, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'last-task');
+	assert.equal(
+		shouldPreserveSectionZoomOnExternalWrite(NO_MARK_CONTENT, null, plan),
+		false,
+	);
+});
+
+test('外部写盘保留判定：level 0 引导区 / 不存在的行号判假', () => {
+	const plan = computeTaskBlockInsertion(NO_MARK_CONTENT, [NEW_TASK], OPTIONS);
+	assert.equal(
+		shouldPreserveSectionZoomOnExternalWrite(NO_MARK_CONTENT, 0, plan),
+		false,
+	);
+	assert.equal(
+		shouldPreserveSectionZoomOnExternalWrite(NO_MARK_CONTENT, 999, plan),
+		false,
+	);
+});
+
+test('外部写盘保留判定（last-task）：聚焦任务节保持，其它节退出', () => {
+	const plan = computeTaskBlockInsertion(NO_MARK_CONTENT, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'last-task');
+	assert.equal(
+		shouldPreserveSectionZoomOnExternalWrite(
+			NO_MARK_CONTENT,
+			sectionByTitle(NO_MARK_CONTENT, '任务').startLine,
+			plan,
+		),
+		true,
+	);
+	assert.equal(
+		shouldPreserveSectionZoomOnExternalWrite(
+			NO_MARK_CONTENT,
+			sectionByTitle(NO_MARK_CONTENT, '目标').startLine,
+			plan,
+		),
+		false,
+	);
+	assert.equal(
+		shouldPreserveSectionZoomOnExternalWrite(
+			NO_MARK_CONTENT,
+			sectionByTitle(NO_MARK_CONTENT, '复盘').startLine,
+			plan,
+		),
+		false,
+	);
+});
+
+test('外部写盘保留判定（primary-ok 有内容）：聚焦主任务区保持，其它节退出', () => {
+	const content = withPrimaryMark(
+		'任务',
+		'# 任务\n段落正文\n# 其他\n内容\n',
+	);
+	const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'primary-ok');
+	assert.equal(
+		shouldPreserveSectionZoomOnExternalWrite(
+			content,
+			sectionByTitle(content, '任务').startLine,
+			plan,
+		),
+		true,
+	);
+	assert.equal(
+		shouldPreserveSectionZoomOnExternalWrite(
+			content,
+			sectionByTitle(content, '其他').startLine,
+			plan,
+		),
+		false,
+	);
+});
+
+test('外部写盘保留判定（primary-ok 空主任务区）：聚焦主任务区保持', () => {
+	const content = withPrimaryMark('任务', '# 任务\n\n# 其他\n内容\n');
+	const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'primary-ok');
+	assert.equal(
+		shouldPreserveSectionZoomOnExternalWrite(
+			content,
+			sectionByTitle(content, '任务').startLine,
+			plan,
+		),
+		true,
+	);
+});
+
+test('外部写盘保留判定（tasks-section）：聚焦任务节保持，其它节退出', () => {
+	const content = '# 任务\n正文\n# 复盘\n无任务\n';
+	const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'tasks-section');
+	assert.equal(
+		shouldPreserveSectionZoomOnExternalWrite(
+			content,
+			sectionByTitle(content, '任务').startLine,
+			plan,
+		),
+		true,
+	);
+	assert.equal(
+		shouldPreserveSectionZoomOnExternalWrite(
+			content,
+			sectionByTitle(content, '复盘').startLine,
+			plan,
+		),
+		false,
+	);
+});
+
+test('外部写盘保留判定（new-section）：落点行号在末节内仍判假', () => {
+	const content = '# 目标\n内容';
+	const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'new-section');
+	assert.equal(
+		shouldPreserveSectionZoomOnExternalWrite(
+			content,
+			sectionByTitle(content, '目标').startLine,
+			plan,
+		),
+		false,
+	);
+});
+
+test('外部写盘保留判定（primary-missing 兜底 new-section）：kind 改写仍判假', () => {
+	const content = withPrimaryMark('不存在', '# 目标\n内容');
+	const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'primary-missing');
+	assert.equal(
+		shouldPreserveSectionZoomOnExternalWrite(
+			content,
+			sectionByTitle(content, '目标').startLine,
+			plan,
+		),
+		false,
+	);
+});
+
+test('外部写盘保留判定（primary-missing 兜底 last-task）：聚焦任务节保持', () => {
+	const content = withPrimaryMark('不存在', '# 任务\n- [ ] 甲\n# 复盘\n');
+	const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+	assert.equal(plan.kind, 'primary-missing');
+	assert.equal(
+		shouldPreserveSectionZoomOnExternalWrite(
+			content,
+			sectionByTitle(content, '任务').startLine,
+			plan,
+		),
+		true,
+	);
+});
+
+test('外部写盘保留判定与视图侧 resolveSectionZoomTarget 口径一致（不漂移）', () => {
+	for (const content of [
+		NO_MARK_CONTENT,
+		withPrimaryMark('任务', '# 任务\n段落正文\n# 其他\n内容\n'),
+		'# 任务\n正文\n# 复盘\n无任务\n',
+		'# 任务\n- [ ] 甲\n# 复盘\n无任务\n',
+	]) {
+		const plan = computeTaskBlockInsertion(content, [NEW_TASK], OPTIONS);
+		const sections = parseSections(content);
+		for (const section of sections) {
+			const expected =
+				resolveSectionZoomTarget(sections, section.startLine) !== null &&
+				isTaskInsertionInsideSection(section, plan);
+			assert.equal(
+				shouldPreserveSectionZoomOnExternalWrite(
+					content,
+					section.startLine,
+					plan,
+				),
+				expected,
+				`节「${section.title}」(${section.startLine}) 与视图侧口径不一致`,
+			);
+		}
+	}
+});

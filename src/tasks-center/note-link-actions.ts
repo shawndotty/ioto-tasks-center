@@ -569,9 +569,10 @@ export async function runNoteLinkAction(
 		link = buildHeadingWikilink(linktext, target.heading);
 	}
 
-	const writeOptions = resolution.commitBind
-		? { beforeWrite: resolution.commitBind }
-		: undefined;
+	const writeOptions = {
+		extraWorkspaces: context.extraWorkspaces,
+		...(resolution.commitBind ? { beforeWrite: resolution.commitBind } : {}),
+	};
 	if (output === 'create-task') {
 		await runCreateTaskFromLinkedText(
 			app,

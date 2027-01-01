@@ -129,8 +129,9 @@ export async function runFileLinkAction(
 		true,
 	);
 	const link = buildFileWikilink(linktext);
+	const writeOptions = { extraWorkspaces: context.extraWorkspaces };
 	if (output === 'create-task') {
-		await runCreateTaskFromLinkedText(app, targetFile, link);
+		await runCreateTaskFromLinkedText(app, targetFile, link, writeOptions);
 		return;
 	}
 	await runInsertEntryTemplateFromLinkedText(
@@ -138,6 +139,7 @@ export async function runFileLinkAction(
 		targetFile,
 		link,
 		entryTemplateConfig,
+		writeOptions,
 	);
 }
 
