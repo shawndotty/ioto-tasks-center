@@ -276,12 +276,13 @@ The convert-to-subtask command:
 
 The two clipboard commands:
 
-- work only when the active leaf is an IOTO task view that can be edited inline (the same condition as **Add task in IOTO task view** / **Insert entry template in task view**), so they are hidden in reading mode or read-only views; bind hotkeys under **Settings → Hotkeys**
+- are available in all views (bind hotkeys under **Settings → Hotkeys**); when the active leaf is an IOTO task view that can be edited inline, behavior is identical to the original in-view path; in ordinary Markdown notes, PDF views, the built-in browser, the tasks center, and other views, the target task file is resolved with the same rules as **Create task from web/PDF selection** (active task note first → task opened in the tasks center → the single open task view → task file picker), and a notice names the target file without switching the current view
+- the external-view path neither reads nor writes the current note's `ioto-linked-task` binding; if the target task note is also open in a task view with inline editing, the edit is committed and editing exited before writing so the external write is not overwritten
 - read the system clipboard only when the command runs (desktop tries the Electron clipboard first and falls back to `navigator.clipboard.readText()`, covering mobile and popout windows); merely checking the command list reads nothing
 - fold multi-line clipboard text into a single line (line breaks become spaces, whitespace is collapsed, edges are trimmed) and insert one top-level task; list prefixes and Markdown structure are kept as plain text, and `[[wikilinks]]` / `@[[deliverables]]` are injected as-is
 - show a notice and leave the note unchanged when the clipboard is empty, contains no text (for example an image), or cannot be read
 - for entry templates, offer only templates available for the current project with at least one prompt variable (templates without prompt variables are not candidates); a single prompt variable is filled automatically with the clipboard text (overriding any default), multiple prompt variables open the variable dialog without prefill
-- insert at the same position as **Add task** / **Insert entry template** without using the selected or editing card as an anchor, keep the `{{cursor}}` / `%%Cursor%%` caret offset, enter inline editing, and dispatch `{{command}}` / `{{hotkey}}` / action placeholders the same way as **Insert entry template in task view** (cancel in any dialog changes nothing)
+- insert at the same position as **Add task** / **Insert entry template** without using the selected or editing card as an anchor, keep the `{{cursor}}` / `%%Cursor%%` caret offset, enter inline editing in task views, and dispatch `{{command}}` / `{{hotkey}}` / action placeholders the same way as **Insert entry template in task view** (cancel in any dialog changes nothing)
 
 ### Heading and block link commands
 

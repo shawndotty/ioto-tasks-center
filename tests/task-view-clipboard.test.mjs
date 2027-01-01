@@ -585,7 +585,7 @@ test('readClipboardText：API 缺失 / 全部拒绝 → unavailable 且不抛出
 });
 
 /* ------------------------------------------------------------------ *
- * 命令门控（源码断言：与既有命令同口径，checking 阶段不读剪贴板）
+ * 命令门控（源码断言：任意视图可用 + 双路径分派，命令注册块不读剪贴板）
  * ------------------------------------------------------------------ */
 
 function extractCommandBlock(source, id) {
@@ -595,7 +595,15 @@ function extractCommandBlock(source, id) {
 	return source.slice(start, end > 0 ? end : undefined);
 }
 
-test('命令门控：两条命令与 itc-add-task / itc-insert-entry-template 同口径', () => {
+function extractMethodBlock(source, signature) {
+	const start = source.indexOf(signature);
+	assert.ok(start >= 0, `${signature} should exist`);
+	const rest = source.slice(start + signature.length);
+	const end = rest.search(/\n\t(?:private |public |protected |async )/);
+	return source.slice(start, end > 0 ? start + signature.length + end : undefined);
+}
+
+test('命令门控：两条命令改全局 callback，不在注册块读取剪贴板或做视图门控', () => {
 	const mainSource = readFileSync(
 		new URL('../src/main.ts', import.meta.url),
 		'utf8',
@@ -604,15 +612,55 @@ test('命令门控：两条命令与 itc-add-task / itc-insert-entry-template �
 		mainSource,
 		'itc-create-task-from-clipboard',
 	);
-	assert.match(createBlock, /view\.canAddTask\(\)/);
-	assert.match(createBlock, /view\.createTaskFromClipboard\(\)/);
+	assert.match(createBlock, /callback:/);
+	assert.doesNotMatch(createBlock, /checkCallback/);
+	assert.match(
+		createBlock,
+		/this\.runClipboardCommand\('itc-create-task-from-clipboard'\)/,
+	);
+	assert.doesNotMatch(createBlock, /getActiveViewOfType/);
+	assert.doesNotMatch(createBlock, /view\.canAddTask\(\)/);
 	assert.doesNotMatch(createBlock, /readClipboard/i);
+	assert.doesNotMatch(createBlock, /runClipboardExternalAction/);
 
 	const insertBlock = extractCommandBlock(
 		mainSource,
 		'itc-insert-entry-template-from-clipboard',
 	);
-	assert.match(insertBlock, /view\.canInsertEntryTemplate\(\)/);
-	assert.match(insertBlock, /view\.insertEntryTemplateFromClipboard\(\)/);
+	assert.match(insertBlock, /callback:/);
+	assert.doesNotMatch(insertBlock, /checkCallback/);
+	assert.match(
+		insertBlock,
+		/this\.runClipboardCommand\(\s*'itc-insert-entry-template-from-clipboard',?\s*\)/,
+	);
+	assert.doesNotMatch(insertBlock, /getActiveViewOfType/);
+	assert.doesNotMatch(insertBlock, /view\.canInsertEntryTemplate\(\)/);
 	assert.doesNotMatch(insertBlock, /readClipboard/i);
+	assert.doesNotMatch(insertBlock, /runClipboardExternalAction/);
+});
+
+test('双路径分派：runClipboardCommand 保留视图分支并对外部路径注入读取器', () => {
+	const mainSource = readFileSync(
+		new URL('../src/main.ts', import.meta.url),
+		'utf8',
+	);
+	const commandBlock = extractMethodBlock(
+		mainSource,
+		'private runClipboardCommand(',
+	);
+	assert.match(commandBlock, /view\.canAddTask\(\)/);
+	assert.match(commandBlock, /view\.createTaskFromClipboard\(\)/);
+	assert.match(commandBlock, /view\.canInsertEntryTemplate\(\)/);
+	assert.match(commandBlock, /view\.insertEntryTemplateFromClipboard\(\)/);
+	assert.match(commandBlock, /runClipboardExternalAction/);
+	assert.match(commandBlock, /readClipboard:\s*readClipboardText/);
+	assert.match(commandBlock, /popoutWorkspaces/);
+
+	const probeBlock = extractMethodBlock(
+		mainSource,
+		'private findActiveTaskView(',
+	);
+	assert.match(probeBlock, /getActiveViewOfType\(IOTOTaskView\)/);
+	assert.match(probeBlock, /popoutWorkspaces/);
+	assert.match(probeBlock, /instanceof IOTOTaskView/);
 });

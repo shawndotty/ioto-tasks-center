@@ -140,6 +140,10 @@ import {
 	type WebSourceCommandId,
 } from './tasks-center/web-source-actions';
 import {
+	runClipboardExternalAction,
+	type ClipboardSourceCommandId,
+} from './tasks-center/clipboard-source-actions';
+import {
 	appendPdfSelectionMenuItems,
 	capturePdfSelectionSnapshots,
 	clearPdfSelectionSnapshotAtTarget,
@@ -172,6 +176,7 @@ import { IOTO_PRIORITY_QUADRANT_VIEW_TYPE } from './views/quadrant/constants';
 import { IOTOPeriodTraceView } from './views/period-trace/periodTraceView';
 import { IOTO_PERIOD_TRACE_VIEW_TYPE } from './views/period-trace/constants';
 import { probeEmbeddedEditorSupport } from './views/ioto-task/embedded-editor';
+import { readClipboardText } from './views/ioto-task/clipboard-read';
 import {
 	createFoldStorage,
 	pruneContinuationFolds,
@@ -657,23 +662,12 @@ export default class IOTOTasksCenter extends Plugin {
 				return true;
 			},
 		});
+		// 剪贴板两条命令（[[Plan-20270101-173457]] S2）：任意视图可用，按活动叶双路径分派。
 		this.addCommand({
 			id: 'itc-create-task-from-clipboard',
 			name: t('command.createTaskFromClipboard'),
-			checkCallback: (checking) => {
-				const view = this.app.workspace.getActiveViewOfType(
-					IOTOTaskView,
-				);
-				// 与 itc-add-task 同口径门控；checking 阶段不读剪贴板
-				if (!view || !view.canAddTask()) {
-					return false;
-				}
-
-				if (!checking) {
-					void view.createTaskFromClipboard();
-				}
-
-				return true;
+			callback: () => {
+				this.runClipboardCommand('itc-create-task-from-clipboard');
 			},
 		});
 		// 同级任务互换（[[Plan-20261014-194115]] §4.6）：低频操作走命令面板，不加视图内键位
@@ -810,23 +804,14 @@ export default class IOTOTasksCenter extends Plugin {
 				return true;
 			},
 		});
+		// 剪贴板两条命令（[[Plan-20270101-173457]] S2）：任意视图可用，按活动叶双路径分派。
 		this.addCommand({
 			id: 'itc-insert-entry-template-from-clipboard',
 			name: t('command.insertEntryTemplateFromClipboard'),
-			checkCallback: (checking) => {
-				const view = this.app.workspace.getActiveViewOfType(
-					IOTOTaskView,
+			callback: () => {
+				this.runClipboardCommand(
+					'itc-insert-entry-template-from-clipboard',
 				);
-				// 与 itc-insert-entry-template 同口径门控；checking 阶段不读剪贴板
-				if (!view || !view.canInsertEntryTemplate()) {
-					return false;
-				}
-
-				if (!checking) {
-					void view.insertEntryTemplateFromClipboard();
-				}
-
-				return true;
 			},
 		});
 		// 基于选中卡的交付物使用条目模板（[[Plan-20261216-055711]]）：右键入口的命令化薄包装。
@@ -2674,6 +2659,84 @@ export default class IOTOTasksCenter extends Plugin {
 		void runPdfSourceAction(commandId, {
 			...context,
 			extraWorkspaces: [...this.popoutWorkspaces],
+		})
+			.catch((error: unknown) => {
+				const message =
+					error instanceof Error ? error.message : String(error);
+				new Notice(message);
+			})
+			.finally(() => {
+				this.linkedTaskIconManager?.syncAll();
+			});
+	}
+
+	// 剪贴板两条命令（[[Plan-20270101-173457]] S2）：活动叶是可内联编辑的
+	// IOTOTaskView 走视图链路（行为不变），其余情况走外部来源管道。
+	private readWorkspaceActiveLeaf(
+		workspace: Workspace | null | undefined,
+	): WorkspaceLeaf | null {
+		if (!workspace) {
+			return null;
+		}
+		// activeLeaf 是核心事实行为，公开替代 API 不暴露「当前激活叶」。
+		// eslint-disable-next-line @typescript-eslint/no-deprecated
+		return workspace.activeLeaf ?? null;
+	}
+
+	private findActiveTaskView(): IOTOTaskView | null {
+		const mainView =
+			this.app.workspace.getActiveViewOfType(IOTOTaskView);
+		if (mainView) {
+			return mainView;
+		}
+		for (const workspace of this.popoutWorkspaces) {
+			const leaf = this.readWorkspaceActiveLeaf(workspace);
+			if (leaf?.view instanceof IOTOTaskView) {
+				return leaf.view;
+			}
+		}
+		return null;
+	}
+
+	private resolveClipboardSourceLeaf(): WorkspaceLeaf | null {
+		const mainLeaf = this.readWorkspaceActiveLeaf(this.app.workspace);
+		if (mainLeaf) {
+			return mainLeaf;
+		}
+		for (const workspace of this.popoutWorkspaces) {
+			const leaf = this.readWorkspaceActiveLeaf(workspace);
+			if (leaf) {
+				return leaf;
+			}
+		}
+		return null;
+	}
+
+	private runClipboardCommand(commandId: ClipboardSourceCommandId): void {
+		const view = this.findActiveTaskView();
+		if (view) {
+			if (
+				commandId === 'itc-create-task-from-clipboard' &&
+				view.canAddTask()
+			) {
+				void view.createTaskFromClipboard();
+				return;
+			}
+			if (
+				commandId === 'itc-insert-entry-template-from-clipboard' &&
+				view.canInsertEntryTemplate()
+			) {
+				void view.insertEntryTemplateFromClipboard();
+				return;
+			}
+		}
+		void runClipboardExternalAction(commandId, {
+			app: this.app,
+			tasksRootPath: this.settings.tasksRootPath,
+			entryTemplateConfig: this.settings.entryTemplateConfig,
+			extraWorkspaces: [...this.popoutWorkspaces],
+			sourceLeaf: this.resolveClipboardSourceLeaf(),
+			readClipboard: readClipboardText,
 		})
 			.catch((error: unknown) => {
 				const message =
